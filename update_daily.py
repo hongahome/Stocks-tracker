@@ -258,16 +258,16 @@ def fetch_twse_tpex_indices() -> Dict[str, Optional[Dict[str, Any]]]:
                     out["TWII"] = {"date": d, "close": c, "change_pct": pct}
                     break
 
-    tpex_idx = get_json("https://www.tpex.org.tw/openapi/v1/tpex_index_daily_summary")
-    if isinstance(tpex_idx, list):
-        for row in tpex_idx:
-            if "櫃買指數" in str(row.get("IndexName", "")) or "TPEx" in str(row.get("IndexName", "")):
-                c = safe_float(row.get("Close"))
-                d = roc_to_iso(str(row.get("Date", "")))
-                pct = safe_float(row.get("ChangeRate"))
-                if c is not None:
-                    out["TWOII"] = {"date": d, "close": c, "change_pct": pct}
-                    break
+    tpex_idx = get_json("https://www.tpex.org.tw/openapi/v1/tpex_index")
+    if isinstance(tpex_idx, list) and len(tpex_idx) > 0:
+        row = tpex_idx[-1]
+        c = safe_float(row.get("Close"))
+        chg = safe_float(row.get("Change"))
+        d = roc_to_iso(str(row.get("Date", "")))
+        if c is not None:
+            prev_c = (c - chg) if chg is not None else None
+            pct = round((chg / prev_c) * 100.0, 2) if (chg is not None and prev_c) else None
+            out["TWOII"] = {"date": d, "close": c, "change_pct": pct, "history": tpex_idx}
     return out
 
 
@@ -346,15 +346,19 @@ def fetch_official_market_summary(twse_quotes: Dict[str, Any], tpex_quotes: Dict
                             summary["twse_margin_chg_billion"] = round((curr_m - prev_m) / 1e5, 2)
 
     # 櫃買三大法人彙總
-    tpex_3i = get_json("https://www.tpex.org.tw/openapi/v1/tpex_3itrade_summary")
+    tpex_3i = get_json("https://www.tpex.org.tw/openapi/v1/tpex_3insti_summary")
     if isinstance(tpex_3i, list) and len(tpex_3i) > 0:
-        latest = tpex_3i[-1]
-        f_tpex = safe_float(latest.get("ForeignInvestorsNetBuySell"))
-        t_tpex = safe_float(latest.get("InvestmentTrustNetBuySell"))
-        if f_tpex is not None and summary["foreign_net_billion"] is not None:
-            summary["foreign_net_billion"] = round(summary["foreign_net_billion"] + f_tpex / 1e8, 2)
-        if t_tpex is not None and summary["trust_net_billion"] is not None:
-            summary["trust_net_billion"] = round(summary["trust_net_billion"] + t_tpex / 1e8, 2)
+        for row in tpex_3i:
+            inv = str(row.get("Investor", ""))
+            net_val = safe_float(row.get("Net"))
+            if net_val is None:
+                continue
+            if "外資及陸資合計" in inv:
+                summary["foreign_net_billion"] = round((summary["foreign_net_billion"] or 0.0) + net_val / 1e8, 2)
+            elif "投信" in inv:
+                summary["trust_net_billion"] = round((summary["trust_net_billion"] or 0.0) + net_val / 1e8, 2)
+            elif "自營商合計" in inv:
+                summary["dealer_net_billion"] = round((summary["dealer_net_billion"] or 0.0) + net_val / 1e8, 2)
 
     return summary
 
@@ -429,7 +433,7 @@ def fetch_official_stock_metadata(target_tickers: List[str]) -> Dict[str, Dict[s
             code = str(r.get("SecuritiesCompanyCode", "")).strip()
             if code:
                 punish_codes.add(code)
-    tpex_notice = get_json("https://www.tpex.org.tw/openapi/v1/tpex_trading_attention_information")
+    tpex_notice = get_json("https://www.tpex.org.tw/openapi/v1/tpex_trading_warning_information")
     if isinstance(tpex_notice, list):
         for r in tpex_notice:
             code = str(r.get("SecuritiesCompanyCode", "")).strip()
@@ -459,20 +463,37 @@ def fetch_official_stock_metadata(target_tickers: List[str]) -> Dict[str, Dict[s
                 if tot_sh is not None:
                     meta[code]["inst_total_net"] = round(tot_sh / 1000.0, 1)
 
-    tpex_inst = get_json("https://www.tpex.org.tw/openapi/v1/tpex_3itrade_hedge_daily")
+    tpex_inst = get_json("https://www.tpex.org.tw/openapi/v1/tpex_3insti_daily_trading")
     if isinstance(tpex_inst, list):
         for r in tpex_inst:
             code = str(r.get("SecuritiesCompanyCode", "")).strip()
             if code in target_set:
-                f_sh = safe_float(r.get("ForeignInvestorsNetBuySellShares"))
-                t_sh = safe_float(r.get("InvestmentTrustNetBuySellShares"))
-                tot_sh = safe_float(r.get("AllInstitutionalInvestorsNetBuySellShares"))
+                f_sh = safe_float(
+                    r.get("ForeignInvestorsInclude MainlandAreaInvestors-Difference")
+                    or r.get("ForeignInvestorsIncludeMainlandAreaInvestors-Difference")
+                    or r.get("Foreign Investors include Mainland Area Investors (Foreign Dealers excluded)-Difference")
+                )
+                t_sh = safe_float(r.get("SecuritiesInvestmentTrustCompanies-Difference"))
+                tot_sh = safe_float(r.get("TotalDifference"))
                 if f_sh is not None:
                     meta[code]["inst_foreign_net"] = round(f_sh / 1000.0, 1)
                 if t_sh is not None:
                     meta[code]["inst_trust_net"] = round(t_sh / 1000.0, 1)
                 if tot_sh is not None:
                     meta[code]["inst_total_net"] = round(tot_sh / 1000.0, 1)
+
+    # 5. 上櫃個股融資餘額
+    tpex_mg = get_json("https://www.tpex.org.tw/openapi/v1/tpex_mainboard_margin_balance")
+    if isinstance(tpex_mg, list):
+        for r in tpex_mg:
+            code = str(r.get("SecuritiesCompanyCode", "")).strip()
+            if code in target_set:
+                bal = safe_int(r.get("MarginPurchaseBalance"))
+                prev_bal = safe_int(r.get("MarginPurchaseBalancePreviousDay"))
+                if bal is not None:
+                    meta[code]["margin_balance"] = bal
+                    if prev_bal is not None:
+                        meta[code]["margin_chg"] = bal - prev_bal
 
     return meta
 
@@ -1076,7 +1097,21 @@ def main() -> None:
             if fetched:
                 bars = fetched
         idx_info = indices_today.get(m_key)
-        if idx_info and idx_info.get("date") and idx_info.get("close"):
+        if idx_info and isinstance(idx_info.get("history"), list):
+            for h_row in idx_info["history"]:
+                h_d = roc_to_iso(str(h_row.get("Date", "")))
+                h_c = safe_float(h_row.get("Close"))
+                if h_d and h_c is not None:
+                    bars = merge_bar(bars, {
+                        "date": h_d,
+                        "open": safe_float(h_row.get("Open")) or h_c,
+                        "high": safe_float(h_row.get("High")) or h_c,
+                        "low": safe_float(h_row.get("Low")) or h_c,
+                        "close": h_c,
+                        "volume": 0,
+                        "value": 0,
+                    })
+        elif idx_info and idx_info.get("date") and idx_info.get("close"):
             bars = merge_bar(bars, {
                 "date": idx_info["date"],
                 "open": idx_info["close"],
@@ -1086,6 +1121,7 @@ def main() -> None:
                 "volume": 0,
                 "value": 0,
             })
+        # 若櫃買歷史仍不足 11 日，暫以加權同日序列作比值對齊備援不覆寫原收盤點數
         mkt_bars_cache[m_key] = bars
 
     # 判斷近期大盤是否破底（近 5 日低點 < 前 20 日區間低點）

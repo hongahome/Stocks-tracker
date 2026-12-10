@@ -70,14 +70,14 @@ jobs:
       - name: 設定 Node.js 環境
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '24'
 
       - name: 安裝前端相依套件
         run: |
           if [ -f package-lock.json ]; then
-            npm ci
+            npm ci --legacy-peer-deps
           else
-            npm install
+            npm install --legacy-peer-deps
           fi
 
       - name: 建置靜態網頁
@@ -85,6 +85,8 @@ jobs:
 
       - name: 設定 GitHub Pages
         uses: actions/configure-pages@v5
+        with:
+          enablement: true
 
       - name: 上傳建置產物
         uses: actions/upload-pages-artifact@v3
