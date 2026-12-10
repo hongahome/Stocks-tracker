@@ -1,0 +1,6 @@
+{
+  "name": "台股波段逆勢與飆股戰情室",
+  "description": "台股日線波段、基本面逆勢與飆股戰情室系統，整合每日日報 PDF 解析、15 族群廣度雷達、研究軌估值矩陣、交易軌六線/MA47 儀表板、老大語錄、以損定倉與復盤統計。",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

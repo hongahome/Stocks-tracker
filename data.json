@@ -1,0 +1,4568 @@
+{
+  "schema_version": 1,
+  "status": "awaiting_first_run",
+  "last_updated_taipei": null,
+  "trade_date": null,
+  "data_integrity": {
+    "total_tracked_tickers": 103,
+    "valid_price_tickers": 0,
+    "missing_price_tickers": [
+      "2340",
+      "3016",
+      "3105",
+      "3518",
+      "3707",
+      "4991",
+      "6182",
+      "6488",
+      "8121",
+      "2421",
+      "3017",
+      "3324",
+      "3653",
+      "2301",
+      "2308",
+      "2317",
+      "2357",
+      "2376",
+      "2382",
+      "3231",
+      "6669",
+      "2013",
+      "2031",
+      "2208",
+      "3708",
+      "6806",
+      "9958",
+      "2603",
+      "2609",
+      "2615",
+      "2330",
+      "3081",
+      "3163",
+      "3363",
+      "3450",
+      "4977",
+      "4979",
+      "1560",
+      "3532",
+      "5483",
+      "8028",
+      "1503",
+      "1513",
+      "1514",
+      "1519",
+      "2453",
+      "2468",
+      "2480",
+      "3029",
+      "3664",
+      "6112",
+      "6148",
+      "6214",
+      "6245",
+      "6689",
+      "6690",
+      "6752",
+      "6865",
+      "7765",
+      "2449",
+      "3131",
+      "3374",
+      "3680",
+      "3711",
+      "6187",
+      "6239",
+      "6515",
+      "6640",
+      "2337",
+      "2344",
+      "2408",
+      "2451",
+      "3006",
+      "3135",
+      "3260",
+      "4967",
+      "4973",
+      "5289",
+      "5351",
+      "6770",
+      "8088",
+      "8112",
+      "8271",
+      "8277",
+      "8299",
+      "2313",
+      "2368",
+      "2383",
+      "3037",
+      "3189",
+      "4958",
+      "6213",
+      "6274",
+      "8046",
+      "1303",
+      "6672",
+      "3581",
+      "6217",
+      "6223",
+      "6510",
+      "6683",
+      "7828",
+      "8155"
+    ],
+    "twse_source": "awaiting_run",
+    "tpex_source": "awaiting_run",
+    "finmind_status": "no_token",
+    "finmind_requests_made": 0
+  },
+  "market": {
+    "twii": {
+      "close": null,
+      "change_pct": null,
+      "date": null,
+      "broke_20d_low": null
+    },
+    "twoii": {
+      "close": null,
+      "change_pct": null,
+      "date": null,
+      "broke_20d_low": null
+    },
+    "summary": {
+      "twse_up": null,
+      "twse_flat": null,
+      "twse_down": null,
+      "tpex_up": null,
+      "tpex_flat": null,
+      "tpex_down": null,
+      "foreign_net_billion": null,
+      "trust_net_billion": null,
+      "dealer_net_billion": null,
+      "twse_margin_billion": null,
+      "twse_margin_chg_billion": null,
+      "tpex_margin_billion": null,
+      "tpex_margin_chg_billion": null,
+      "taifex_foreign_net_oi": null,
+      "vix": null
+    }
+  },
+  "watchlist": [],
+  "sectors": [
+    {
+      "id": "third_gen_semi",
+      "name": "第三代半導體",
+      "tickers": [
+        "2340",
+        "3016",
+        "3105",
+        "3518",
+        "3707",
+        "4991",
+        "6182",
+        "6488",
+        "8121"
+      ],
+      "total_count": 9,
+      "valid_count": 0,
+      "ma20_valid_count": 0,
+      "unavailable_tickers": [
+        "2340",
+        "3016",
+        "3105",
+        "3518",
+        "3707",
+        "4991",
+        "6182",
+        "6488",
+        "8121"
+      ],
+      "above_ma20_count": 0,
+      "breadth_pct": null,
+      "value_billion": null,
+      "value_weighted_change_pct": null,
+      "up_count": 0,
+      "flat_count": 0,
+      "down_count": 0,
+      "all_down": false,
+      "equal_weight_rs_dir": null,
+      "top_concentration_ticker": null,
+      "top_concentration_pct": null,
+      "top3_10d": [],
+      "top3_30d": []
+    },
+    {
+      "id": "thermal",
+      "name": "散熱",
+      "tickers": [
+        "2421",
+        "3017",
+        "3324",
+        "3653"
+      ],
+      "total_count": 4,
+      "valid_count": 0,
+      "ma20_valid_count": 0,
+      "unavailable_tickers": [
+        "2421",
+        "3017",
+        "3324",
+        "3653"
+      ],
+      "above_ma20_count": 0,
+      "breadth_pct": null,
+      "value_billion": null,
+      "value_weighted_change_pct": null,
+      "up_count": 0,
+      "flat_count": 0,
+      "down_count": 0,
+      "all_down": false,
+      "equal_weight_rs_dir": null,
+      "top_concentration_ticker": null,
+      "top_concentration_pct": null,
+      "top3_10d": [],
+      "top3_30d": []
+    },
+    {
+      "id": "ai_server",
+      "name": "AI 伺服器",
+      "tickers": [
+        "2301",
+        "2308",
+        "2317",
+        "2357",
+        "2376",
+        "2382",
+        "3231",
+        "6669"
+      ],
+      "total_count": 8,
+      "valid_count": 0,
+      "ma20_valid_count": 0,
+      "unavailable_tickers": [
+        "2301",
+        "2308",
+        "2317",
+        "2357",
+        "2376",
+        "2382",
+        "3231",
+        "6669"
+      ],
+      "above_ma20_count": 0,
+      "breadth_pct": null,
+      "value_billion": null,
+      "value_weighted_change_pct": null,
+      "up_count": 0,
+      "flat_count": 0,
+      "down_count": 0,
+      "all_down": false,
+      "equal_weight_rs_dir": null,
+      "top_concentration_ticker": null,
+      "top_concentration_pct": null,
+      "top3_10d": [],
+      "top3_30d": []
+    },
+    {
+      "id": "offshore_wind",
+      "name": "離岸風電",
+      "tickers": [
+        "2013",
+        "2031",
+        "2208",
+        "3708",
+        "6806",
+        "9958"
+      ],
+      "total_count": 6,
+      "valid_count": 0,
+      "ma20_valid_count": 0,
+      "unavailable_tickers": [
+        "2013",
+        "2031",
+        "2208",
+        "3708",
+        "6806",
+        "9958"
+      ],
+      "above_ma20_count": 0,
+      "breadth_pct": null,
+      "value_billion": null,
+      "value_weighted_change_pct": null,
+      "up_count": 0,
+      "flat_count": 0,
+      "down_count": 0,
+      "all_down": false,
+      "equal_weight_rs_dir": null,
+      "top_concentration_ticker": null,
+      "top_concentration_pct": null,
+      "top3_10d": [],
+      "top3_30d": []
+    },
+    {
+      "id": "container_shipping",
+      "name": "貨櫃航運",
+      "tickers": [
+        "2603",
+        "2609",
+        "2615"
+      ],
+      "total_count": 3,
+      "valid_count": 0,
+      "ma20_valid_count": 0,
+      "unavailable_tickers": [
+        "2603",
+        "2609",
+        "2615"
+      ],
+      "above_ma20_count": 0,
+      "breadth_pct": null,
+      "value_billion": null,
+      "value_weighted_change_pct": null,
+      "up_count": 0,
+      "flat_count": 0,
+      "down_count": 0,
+      "all_down": false,
+      "equal_weight_rs_dir": null,
+      "top_concentration_ticker": null,
+      "top_concentration_pct": null,
+      "top3_10d": [],
+      "top3_30d": []
+    },
+    {
+      "id": "cpo_silicon_photonics",
+      "name": "矽光子 / CPO",
+      "tickers": [
+        "2330",
+        "3081",
+        "3163",
+        "3363",
+        "3450",
+        "4977",
+        "4979",
+        "4991"
+      ],
+      "total_count": 8,
+      "valid_count": 0,
+      "ma20_valid_count": 0,
+      "unavailable_tickers": [
+        "2330",
+        "3081",
+        "3163",
+        "3363",
+        "3450",
+        "4977",
+        "4979",
+        "4991"
+      ],
+      "above_ma20_count": 0,
+      "breadth_pct": null,
+      "value_billion": null,
+      "value_weighted_change_pct": null,
+      "up_count": 0,
+      "flat_count": 0,
+      "down_count": 0,
+      "all_down": false,
+      "equal_weight_rs_dir": null,
+      "top_concentration_ticker": null,
+      "top_concentration_pct": null,
+      "top3_10d": [],
+      "top3_30d": []
+    },
+    {
+      "id": "silicon_wafer",
+      "name": "矽晶圓",
+      "tickers": [
+        "1560",
+        "3016",
+        "3532",
+        "5483",
+        "6182",
+        "6488",
+        "8028"
+      ],
+      "total_count": 7,
+      "valid_count": 0,
+      "ma20_valid_count": 0,
+      "unavailable_tickers": [
+        "1560",
+        "3016",
+        "3532",
+        "5483",
+        "6182",
+        "6488",
+        "8028"
+      ],
+      "above_ma20_count": 0,
+      "breadth_pct": null,
+      "value_billion": null,
+      "value_weighted_change_pct": null,
+      "up_count": 0,
+      "flat_count": 0,
+      "down_count": 0,
+      "all_down": false,
+      "equal_weight_rs_dir": null,
+      "top_concentration_ticker": null,
+      "top_concentration_pct": null,
+      "top3_10d": [],
+      "top3_30d": []
+    },
+    {
+      "id": "heavy_electric",
+      "name": "重電四雄",
+      "tickers": [
+        "1503",
+        "1513",
+        "1514",
+        "1519"
+      ],
+      "total_count": 4,
+      "valid_count": 0,
+      "ma20_valid_count": 0,
+      "unavailable_tickers": [
+        "1503",
+        "1513",
+        "1514",
+        "1519"
+      ],
+      "above_ma20_count": 0,
+      "breadth_pct": null,
+      "value_billion": null,
+      "value_weighted_change_pct": null,
+      "up_count": 0,
+      "flat_count": 0,
+      "down_count": 0,
+      "all_down": false,
+      "equal_weight_rs_dir": null,
+      "top_concentration_ticker": null,
+      "top_concentration_pct": null,
+      "top3_10d": [],
+      "top3_30d": []
+    },
+    {
+      "id": "cybersecurity",
+      "name": "資安",
+      "tickers": [
+        "2453",
+        "2468",
+        "2480",
+        "3029",
+        "3664",
+        "6112",
+        "6148",
+        "6214",
+        "6245",
+        "6689",
+        "6690",
+        "6752",
+        "6865",
+        "7765"
+      ],
+      "total_count": 14,
+      "valid_count": 0,
+      "ma20_valid_count": 0,
+      "unavailable_tickers": [
+        "2453",
+        "2468",
+        "2480",
+        "3029",
+        "3664",
+        "6112",
+        "6148",
+        "6214",
+        "6245",
+        "6689",
+        "6690",
+        "6752",
+        "6865",
+        "7765"
+      ],
+      "above_ma20_count": 0,
+      "breadth_pct": null,
+      "value_billion": null,
+      "value_weighted_change_pct": null,
+      "up_count": 0,
+      "flat_count": 0,
+      "down_count": 0,
+      "all_down": false,
+      "equal_weight_rs_dir": null,
+      "top_concentration_ticker": null,
+      "top_concentration_pct": null,
+      "top3_10d": [],
+      "top3_30d": []
+    },
+    {
+      "id": "advanced_packaging",
+      "name": "先進封裝",
+      "tickers": [
+        "2330",
+        "2449",
+        "3131",
+        "3374",
+        "3680",
+        "3711",
+        "6187",
+        "6239",
+        "6515",
+        "6640"
+      ],
+      "total_count": 10,
+      "valid_count": 0,
+      "ma20_valid_count": 0,
+      "unavailable_tickers": [
+        "2330",
+        "2449",
+        "3131",
+        "3374",
+        "3680",
+        "3711",
+        "6187",
+        "6239",
+        "6515",
+        "6640"
+      ],
+      "above_ma20_count": 0,
+      "breadth_pct": null,
+      "value_billion": null,
+      "value_weighted_change_pct": null,
+      "up_count": 0,
+      "flat_count": 0,
+      "down_count": 0,
+      "all_down": false,
+      "equal_weight_rs_dir": null,
+      "top_concentration_ticker": null,
+      "top_concentration_pct": null,
+      "top3_10d": [],
+      "top3_30d": []
+    },
+    {
+      "id": "memory",
+      "name": "記憶體",
+      "tickers": [
+        "2337",
+        "2344",
+        "2408",
+        "2451",
+        "3006",
+        "3135",
+        "3260",
+        "4967",
+        "4973",
+        "5289",
+        "5351",
+        "6770",
+        "8088",
+        "8112",
+        "8271",
+        "8277",
+        "8299"
+      ],
+      "total_count": 17,
+      "valid_count": 0,
+      "ma20_valid_count": 0,
+      "unavailable_tickers": [
+        "2337",
+        "2344",
+        "2408",
+        "2451",
+        "3006",
+        "3135",
+        "3260",
+        "4967",
+        "4973",
+        "5289",
+        "5351",
+        "6770",
+        "8088",
+        "8112",
+        "8271",
+        "8277",
+        "8299"
+      ],
+      "above_ma20_count": 0,
+      "breadth_pct": null,
+      "value_billion": null,
+      "value_weighted_change_pct": null,
+      "up_count": 0,
+      "flat_count": 0,
+      "down_count": 0,
+      "all_down": false,
+      "equal_weight_rs_dir": null,
+      "top_concentration_ticker": null,
+      "top_concentration_pct": null,
+      "top3_10d": [],
+      "top3_30d": []
+    },
+    {
+      "id": "pcb",
+      "name": "PCB 供應鏈",
+      "tickers": [
+        "2313",
+        "2368",
+        "2383",
+        "3037",
+        "3189",
+        "4958",
+        "6213",
+        "6274",
+        "8046"
+      ],
+      "total_count": 9,
+      "valid_count": 0,
+      "ma20_valid_count": 0,
+      "unavailable_tickers": [
+        "2313",
+        "2368",
+        "2383",
+        "3037",
+        "3189",
+        "4958",
+        "6213",
+        "6274",
+        "8046"
+      ],
+      "above_ma20_count": 0,
+      "breadth_pct": null,
+      "value_billion": null,
+      "value_weighted_change_pct": null,
+      "up_count": 0,
+      "flat_count": 0,
+      "down_count": 0,
+      "all_down": false,
+      "equal_weight_rs_dir": null,
+      "top_concentration_ticker": null,
+      "top_concentration_pct": null,
+      "top3_10d": [],
+      "top3_30d": []
+    },
+    {
+      "id": "ccl",
+      "name": "CCL 銅箔基板",
+      "tickers": [
+        "1303",
+        "2383",
+        "6213",
+        "6274",
+        "6672"
+      ],
+      "total_count": 5,
+      "valid_count": 0,
+      "ma20_valid_count": 0,
+      "unavailable_tickers": [
+        "1303",
+        "2383",
+        "6213",
+        "6274",
+        "6672"
+      ],
+      "above_ma20_count": 0,
+      "breadth_pct": null,
+      "value_billion": null,
+      "value_weighted_change_pct": null,
+      "up_count": 0,
+      "flat_count": 0,
+      "down_count": 0,
+      "all_down": false,
+      "equal_weight_rs_dir": null,
+      "top_concentration_ticker": null,
+      "top_concentration_pct": null,
+      "top3_10d": [],
+      "top3_30d": []
+    },
+    {
+      "id": "probe_card",
+      "name": "探針卡",
+      "tickers": [
+        "3581",
+        "6217",
+        "6223",
+        "6510",
+        "6515",
+        "6683",
+        "7828",
+        "8155"
+      ],
+      "total_count": 8,
+      "valid_count": 0,
+      "ma20_valid_count": 0,
+      "unavailable_tickers": [
+        "3581",
+        "6217",
+        "6223",
+        "6510",
+        "6515",
+        "6683",
+        "7828",
+        "8155"
+      ],
+      "above_ma20_count": 0,
+      "breadth_pct": null,
+      "value_billion": null,
+      "value_weighted_change_pct": null,
+      "up_count": 0,
+      "flat_count": 0,
+      "down_count": 0,
+      "all_down": false,
+      "equal_weight_rs_dir": null,
+      "top_concentration_ticker": null,
+      "top_concentration_pct": null,
+      "top3_10d": [],
+      "top3_30d": []
+    },
+    {
+      "id": "abf",
+      "name": "ABF 載板",
+      "tickers": [
+        "3037",
+        "3189",
+        "8046"
+      ],
+      "total_count": 3,
+      "valid_count": 0,
+      "ma20_valid_count": 0,
+      "unavailable_tickers": [
+        "3037",
+        "3189",
+        "8046"
+      ],
+      "above_ma20_count": 0,
+      "breadth_pct": null,
+      "value_billion": null,
+      "value_weighted_change_pct": null,
+      "up_count": 0,
+      "flat_count": 0,
+      "down_count": 0,
+      "all_down": false,
+      "equal_weight_rs_dir": null,
+      "top_concentration_ticker": null,
+      "top_concentration_pct": null,
+      "top3_10d": [],
+      "top3_30d": []
+    }
+  ],
+  "stocks": {
+    "2340": {
+      "code": "2340",
+      "name": "2340",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "第三代半導體"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "3016": {
+      "code": "3016",
+      "name": "3016",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "第三代半導體",
+        "矽晶圓"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "3105": {
+      "code": "3105",
+      "name": "3105",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "第三代半導體"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "3518": {
+      "code": "3518",
+      "name": "3518",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "第三代半導體"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "3707": {
+      "code": "3707",
+      "name": "3707",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "第三代半導體"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "4991": {
+      "code": "4991",
+      "name": "4991",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "第三代半導體",
+        "矽光子 / CPO"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "6182": {
+      "code": "6182",
+      "name": "6182",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "第三代半導體",
+        "矽晶圓"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "6488": {
+      "code": "6488",
+      "name": "6488",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "第三代半導體",
+        "矽晶圓"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "8121": {
+      "code": "8121",
+      "name": "8121",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "第三代半導體"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "2421": {
+      "code": "2421",
+      "name": "2421",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "散熱"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "3017": {
+      "code": "3017",
+      "name": "3017",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "散熱"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "3324": {
+      "code": "3324",
+      "name": "3324",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "散熱"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "3653": {
+      "code": "3653",
+      "name": "3653",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "散熱"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "2301": {
+      "code": "2301",
+      "name": "2301",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "AI 伺服器"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "2308": {
+      "code": "2308",
+      "name": "2308",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "AI 伺服器"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "2317": {
+      "code": "2317",
+      "name": "2317",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "AI 伺服器"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "2357": {
+      "code": "2357",
+      "name": "2357",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "AI 伺服器"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "2376": {
+      "code": "2376",
+      "name": "2376",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "AI 伺服器"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "2382": {
+      "code": "2382",
+      "name": "2382",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "AI 伺服器"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "3231": {
+      "code": "3231",
+      "name": "3231",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "AI 伺服器"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "6669": {
+      "code": "6669",
+      "name": "6669",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "AI 伺服器"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "2013": {
+      "code": "2013",
+      "name": "2013",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "離岸風電"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "2031": {
+      "code": "2031",
+      "name": "2031",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "離岸風電"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "2208": {
+      "code": "2208",
+      "name": "2208",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "離岸風電"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "3708": {
+      "code": "3708",
+      "name": "3708",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "離岸風電"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "6806": {
+      "code": "6806",
+      "name": "6806",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "離岸風電"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "9958": {
+      "code": "9958",
+      "name": "9958",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "離岸風電"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "2603": {
+      "code": "2603",
+      "name": "2603",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "貨櫃航運"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "2609": {
+      "code": "2609",
+      "name": "2609",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "貨櫃航運"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "2615": {
+      "code": "2615",
+      "name": "2615",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "貨櫃航運"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "2330": {
+      "code": "2330",
+      "name": "2330",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "矽光子 / CPO",
+        "先進封裝"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "3081": {
+      "code": "3081",
+      "name": "3081",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "矽光子 / CPO"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "3163": {
+      "code": "3163",
+      "name": "3163",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "矽光子 / CPO"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "3363": {
+      "code": "3363",
+      "name": "3363",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "矽光子 / CPO"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "3450": {
+      "code": "3450",
+      "name": "3450",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "矽光子 / CPO"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "4977": {
+      "code": "4977",
+      "name": "4977",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "矽光子 / CPO"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "4979": {
+      "code": "4979",
+      "name": "4979",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "矽光子 / CPO"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "1560": {
+      "code": "1560",
+      "name": "1560",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "矽晶圓"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "3532": {
+      "code": "3532",
+      "name": "3532",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "矽晶圓"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "5483": {
+      "code": "5483",
+      "name": "5483",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "矽晶圓"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "8028": {
+      "code": "8028",
+      "name": "8028",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "矽晶圓"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "1503": {
+      "code": "1503",
+      "name": "1503",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "重電四雄"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "1513": {
+      "code": "1513",
+      "name": "1513",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "重電四雄"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "1514": {
+      "code": "1514",
+      "name": "1514",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "重電四雄"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "1519": {
+      "code": "1519",
+      "name": "1519",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "重電四雄"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "2453": {
+      "code": "2453",
+      "name": "2453",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "資安"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "2468": {
+      "code": "2468",
+      "name": "2468",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "資安"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "2480": {
+      "code": "2480",
+      "name": "2480",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "資安"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "3029": {
+      "code": "3029",
+      "name": "3029",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "資安"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "3664": {
+      "code": "3664",
+      "name": "3664",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "資安"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "6112": {
+      "code": "6112",
+      "name": "6112",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "資安"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "6148": {
+      "code": "6148",
+      "name": "6148",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "資安"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "6214": {
+      "code": "6214",
+      "name": "6214",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "資安"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "6245": {
+      "code": "6245",
+      "name": "6245",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "資安"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "6689": {
+      "code": "6689",
+      "name": "6689",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "資安"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "6690": {
+      "code": "6690",
+      "name": "6690",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "資安"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "6752": {
+      "code": "6752",
+      "name": "6752",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "資安"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "6865": {
+      "code": "6865",
+      "name": "6865",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "資安"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "7765": {
+      "code": "7765",
+      "name": "7765",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "資安"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "2449": {
+      "code": "2449",
+      "name": "2449",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "先進封裝"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "3131": {
+      "code": "3131",
+      "name": "3131",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "先進封裝"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "3374": {
+      "code": "3374",
+      "name": "3374",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "先進封裝"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "3680": {
+      "code": "3680",
+      "name": "3680",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "先進封裝"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "3711": {
+      "code": "3711",
+      "name": "3711",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "先進封裝"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "6187": {
+      "code": "6187",
+      "name": "6187",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "先進封裝"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "6239": {
+      "code": "6239",
+      "name": "6239",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "先進封裝"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "6515": {
+      "code": "6515",
+      "name": "6515",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "先進封裝",
+        "探針卡"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "6640": {
+      "code": "6640",
+      "name": "6640",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "先進封裝"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "2337": {
+      "code": "2337",
+      "name": "2337",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "記憶體"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "2344": {
+      "code": "2344",
+      "name": "2344",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "記憶體"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "2408": {
+      "code": "2408",
+      "name": "2408",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "記憶體"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "2451": {
+      "code": "2451",
+      "name": "2451",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "記憶體"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "3006": {
+      "code": "3006",
+      "name": "3006",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "記憶體"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "3135": {
+      "code": "3135",
+      "name": "3135",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "記憶體"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "3260": {
+      "code": "3260",
+      "name": "3260",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "記憶體"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "4967": {
+      "code": "4967",
+      "name": "4967",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "記憶體"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "4973": {
+      "code": "4973",
+      "name": "4973",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "記憶體"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "5289": {
+      "code": "5289",
+      "name": "5289",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "記憶體"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "5351": {
+      "code": "5351",
+      "name": "5351",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "記憶體"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "6770": {
+      "code": "6770",
+      "name": "6770",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "記憶體"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "8088": {
+      "code": "8088",
+      "name": "8088",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "記憶體"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "8112": {
+      "code": "8112",
+      "name": "8112",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "記憶體"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "8271": {
+      "code": "8271",
+      "name": "8271",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "記憶體"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "8277": {
+      "code": "8277",
+      "name": "8277",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "記憶體"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "8299": {
+      "code": "8299",
+      "name": "8299",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "記憶體"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "2313": {
+      "code": "2313",
+      "name": "2313",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "PCB 供應鏈"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "2368": {
+      "code": "2368",
+      "name": "2368",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "PCB 供應鏈"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "2383": {
+      "code": "2383",
+      "name": "2383",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "PCB 供應鏈",
+        "CCL 銅箔基板"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "3037": {
+      "code": "3037",
+      "name": "3037",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "PCB 供應鏈",
+        "ABF 載板"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "3189": {
+      "code": "3189",
+      "name": "3189",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "PCB 供應鏈",
+        "ABF 載板"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "4958": {
+      "code": "4958",
+      "name": "4958",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "PCB 供應鏈"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "6213": {
+      "code": "6213",
+      "name": "6213",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "PCB 供應鏈",
+        "CCL 銅箔基板"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "6274": {
+      "code": "6274",
+      "name": "6274",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "PCB 供應鏈",
+        "CCL 銅箔基板"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "8046": {
+      "code": "8046",
+      "name": "8046",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "PCB 供應鏈",
+        "ABF 載板"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "1303": {
+      "code": "1303",
+      "name": "1303",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "CCL 銅箔基板"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "6672": {
+      "code": "6672",
+      "name": "6672",
+      "market": "TWSE",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "CCL 銅箔基板"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "3581": {
+      "code": "3581",
+      "name": "3581",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "探針卡"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "6217": {
+      "code": "6217",
+      "name": "6217",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "探針卡"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "6223": {
+      "code": "6223",
+      "name": "6223",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "探針卡"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "6510": {
+      "code": "6510",
+      "name": "6510",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "探針卡"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "6683": {
+      "code": "6683",
+      "name": "6683",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "探針卡"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "7828": {
+      "code": "7828",
+      "name": "7828",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "探針卡"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    },
+    "8155": {
+      "code": "8155",
+      "name": "8155",
+      "market": "TPEX",
+      "has_data": false,
+      "history_days": 0,
+      "date": null,
+      "close": null,
+      "sectors": [
+        "探針卡"
+      ],
+      "top3_10d_sectors": [],
+      "top3_30d_sectors": [],
+      "is_sector_top3": false,
+      "meta": {
+        "capital_billion": null,
+        "is_small_cap": null,
+        "monthly_rev_yoy": null,
+        "monthly_rev_period": null,
+        "is_disposition": null,
+        "is_attention": null,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
+        "margin_balance": null,
+        "margin_chg": null
+      },
+      "finmind": {
+        "broker_diff_1d": null,
+        "broker_diff_5d": null,
+        "chip_concentration_5d": null,
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN 或尚未執行 update_daily.py"
+      }
+    }
+  }
+}

@@ -1,0 +1,401 @@
+export type MarketRegimeId = 'panic' | 'stabilize' | 'repair' | 'trend';
+
+export type MaSystemMode = 'ma60' | 'ma47';
+
+export type StrategyType = 'swing' | 'contrarian' | 'momentum';
+
+export type CorrectionType = 'sentiment' | 'valuation_reset' | 'fundamental_deterioration';
+
+export type ThesisStatus = 'fulfilled' | 'tracking' | 'failed';
+
+export type QuoteSeverity = 'red' | 'yellow' | 'green';
+
+export type QuoteTriggerKey =
+  | 'bias_overheated'
+  | 'bear_catching_knife'
+  | 'single_stock_weak_sector'
+  | 'stop_loss_broken'
+  | 'changing_reason_when_trapped'
+  | 'averaging_down'
+  | 'feeling_position_size'
+  | 'profit_target_anchor'
+  | 'momentum_laggard'
+  | 'momentum_break_prev_close'
+  | 'momentum_averaging_down'
+  | 'momentum_volumeless'
+  | 'market_down_stock_resilient'
+  | 'always_checklist';
+
+export interface SmaMetric {
+  period: number;
+  value: number | null;
+  pos: 'above' | 'below' | null;
+  dist_pct: number | null;
+  dir_5d: 'up' | 'flat' | 'down' | null;
+  deduct_tomorrow: number | null;
+  deduct_5d_min: number | null;
+  deduct_5d_max: number | null;
+  insufficient_days: number | null;
+}
+
+export interface OverheadResistance {
+  period: number;
+  label: string;
+  value: number;
+  dir_5d: 'up' | 'flat' | 'down' | null;
+  space_pct: number;
+  space_in_atr: number | null;
+}
+
+export interface StockMeta {
+  capital_billion: number | null;
+  is_small_cap: boolean | null;
+  monthly_rev_yoy: number | null;
+  monthly_rev_period: string | null;
+  is_disposition: boolean | null;
+  is_attention: boolean | null;
+  inst_foreign_net: number | null;
+  inst_trust_net: number | null;
+  inst_total_net: number | null;
+  margin_balance: number | null;
+  margin_chg: number | null;
+}
+
+export interface StockFinMind {
+  broker_diff_1d: number | null;
+  broker_diff_5d: number | null;
+  chip_concentration_5d: number | null;
+  gross_margin_pct: number | null;
+  operating_margin_pct: number | null;
+  fin_quarter: string | null;
+  finmind_note: string;
+}
+
+export interface SectorRankTag {
+  sector: string;
+  rank: number;
+}
+
+export interface StockRecord {
+  code: string;
+  name: string;
+  market: 'TWSE' | 'TPEX';
+  has_data: boolean;
+  history_days: number;
+  date: string | null;
+  open?: number | null;
+  high?: number | null;
+  low?: number | null;
+  close: number | null;
+  prev_close?: number | null;
+  prev_high?: number | null;
+  prev_low?: number | null;
+  change_pct?: number | null;
+  volume_lots?: number | null;
+  value_billion?: number | null;
+  vol_ma5_lots?: number | null;
+  mas?: Record<string, SmaMetric>;
+  short_entangle_pct?: number | null;
+  atr14_pct?: number | null;
+  ma20_bias_pct?: number | null;
+  bias_60d_p85?: number | null;
+  adaptive_bias_threshold?: number | null;
+  stage_60?: string | null;
+  stage_47?: string | null;
+  first_res_60?: OverheadResistance | null;
+  first_res_47?: OverheadResistance | null;
+  obv?: number | null;
+  obv20?: number | null;
+  obv_status?: '剛上穿' | '持續在上方' | '在下方' | null;
+  rs_market_dir?: 'up' | 'flat' | 'down' | null;
+  rs_10d_up?: boolean | null;
+  excess_3d?: number | null;
+  excess_10d?: number | null;
+  ret_3d?: number | null;
+  ret_10d?: number | null;
+  ret_30d?: number | null;
+  low_20d?: number | null;
+  stock_broke_low?: boolean;
+  is_black_candle_high_vol?: boolean;
+  low_liquidity_flag?: boolean;
+  volumeless_surge_flag?: boolean;
+  is_limit_up?: boolean;
+  sectors: string[];
+  top3_10d_sectors: SectorRankTag[];
+  top3_30d_sectors: SectorRankTag[];
+  is_sector_top3: boolean;
+  primary_sector_breadth_pct?: number | null;
+  primary_sector_rs_dir?: 'up' | 'flat' | 'down' | null;
+  market_broke_low?: boolean | null;
+  anti_drop_leader?: boolean | null;
+  is_bull_30d_50pct?: boolean;
+  is_bear_drop_20pct?: boolean;
+  meta: StockMeta;
+  finmind: StockFinMind;
+}
+
+export interface SectorSummary {
+  id: string;
+  name: string;
+  tickers: string[];
+  total_count: number;
+  valid_count: number;
+  ma20_valid_count: number;
+  unavailable_tickers: string[];
+  above_ma20_count: number;
+  breadth_pct: number | null;
+  value_billion: number | null;
+  value_weighted_change_pct: number | null;
+  up_count: number;
+  flat_count: number;
+  down_count: number;
+  all_down: boolean;
+  equal_weight_rs_dir: 'up' | 'flat' | 'down' | null;
+  top_concentration_ticker: string | null;
+  top_concentration_pct: number | null;
+  top3_10d: string[];
+  top3_30d: string[];
+}
+
+export interface MarketDataPayload {
+  schema_version: number;
+  status: 'ok' | 'awaiting_first_run' | 'no_market_data';
+  last_updated_taipei: string | null;
+  trade_date: string | null;
+  data_integrity: {
+    total_tracked_tickers: number;
+    valid_price_tickers: number;
+    missing_price_tickers: string[];
+    twse_source: string;
+    tpex_source: string;
+    finmind_status: 'ok' | 'no_token' | 'quota_exhausted' | string;
+    finmind_requests_made: number;
+  };
+  market: {
+    twii: { close: number | null; change_pct: number | null; date: string | null; broke_20d_low: boolean | null };
+    twoii: { close: number | null; change_pct: number | null; date: string | null; broke_20d_low: boolean | null };
+    summary: {
+      twse_up: number | null;
+      twse_flat: number | null;
+      twse_down: number | null;
+      tpex_up: number | null;
+      tpex_flat: number | null;
+      tpex_down: number | null;
+      foreign_net_billion: number | null;
+      trust_net_billion: number | null;
+      dealer_net_billion: number | null;
+      twse_margin_billion: number | null;
+      twse_margin_chg_billion: number | null;
+      tpex_margin_billion: number | null;
+      tpex_margin_chg_billion: number | null;
+      taifex_foreign_net_oi: number | null;
+      vix: number | null;
+    };
+  };
+  watchlist: string[];
+  sectors: SectorSummary[];
+  stocks: Record<string, StockRecord>;
+}
+
+export interface PdfSectorRank {
+  name: string;
+  changePct: number | null;
+  valueBillion: number | null;
+  upCount: number | null;
+  flatCount: number | null;
+  downCount: number | null;
+  includedCount: number | null;
+  totalCount: number | null;
+  concentrationNote?: string;
+}
+
+export interface ParsedClosingPdf {
+  type: 'closing_overview';
+  fileName: string;
+  reportDate: string | null;
+  twiiClose: number | null;
+  twiiChangePct: number | null;
+  twiiTurnoverBillion: number | null;
+  twoiiClose: number | null;
+  twoiiChangePct: number | null;
+  twoiiTurnoverBillion: number | null;
+  ordinarySampleTotal: number | null;
+  ordinaryLimitUp: number | null;
+  ordinaryLimitDown: number | null;
+  ordinaryUpPct: number | null;
+  ordinaryFlatPct: number | null;
+  ordinaryDownPct: number | null;
+  twseOrdinarySample: number | null;
+  tpexOrdinarySample: number | null;
+  foreignNetBillion: number | null;
+  trustNetBillion: number | null;
+  dealerNetBillion: number | null;
+  txClose: number | null;
+  txChangePct: number | null;
+  foreignBigTaifexNetShort: number | null;
+  foreignBigTaifexNetShortDelta: number | null;
+  taifexVix: number | null;
+  taifexVixChange: number | null;
+  putCallVolPct: number | null;
+  putCallOiPct: number | null;
+  sectorRanks: PdfSectorRank[];
+  concentrationAlerts: string[];
+  allDownSectors: string[];
+  missingNote: string | null;
+}
+
+export interface ParsedNightPdf {
+  type: 'night_margin';
+  fileName: string;
+  reportDate: string | null;
+  dowFuturesPct: number | null;
+  spFuturesPct: number | null;
+  nasdaqFuturesPct: number | null;
+  txNightPoint: number | null;
+  txNightDiffPct: number | null;
+  marginTotalBillion: number | null;
+  marginDailyChangeBillion: number | null;
+  twseMaintRatioPct: number | null;
+  tpexMaintRatioPct: number | null;
+  combinedMaintRatioPct: number | null;
+  conclusionText: string | null;
+}
+
+export interface BossQuote {
+  id: string;
+  trigger: QuoteTriggerKey;
+  severity: QuoteSeverity;
+  category: '波段逆勢' | '風控紀律' | '飆股戰法' | '自訂語錄';
+  title: string;
+  quote: string;
+  enabled: boolean;
+  isCustom?: boolean;
+}
+
+export interface FundamentalChecks {
+  industryDemandGrowth: boolean;
+  newProductClientCapacity: boolean;
+  marginExpansion: boolean;
+  competitiveMoat: boolean;
+  epsUpwardRevision: boolean;
+}
+
+export interface ResearchItem {
+  code: string;
+  name: string;
+  updatedAt: string;
+  checks: FundamentalChecks;
+  notes: string;
+  correctionType: CorrectionType | '';
+  currentPriceInput: number | null;
+  estimatedEps: number | null;
+  peLower: number | null;
+  peCurrent: number | null;
+  peConservative: number | null;
+  peNearHigh: number | null;
+  // 飆股題材與避雷手動核對
+  momentumThemeNote?: string;
+  momentumEarningsNote?: string;
+  manualDisposition?: boolean;
+  manualMandatoryRevenue?: boolean;
+  manualVolumelessOverplayed?: boolean;
+}
+
+export interface PreMarketScenario {
+  id: string;
+  date: string;
+  code: string;
+  prevHigh: string;
+  prevLow: string;
+  openLevel: string;
+  gapLevel: string;
+  rangeUpper: string;
+  rangeLower: string;
+  longPlan: string;
+  shortPlan: string;
+  noTradePlan: string;
+}
+
+export interface ContrarianThesisItem {
+  key: 'mass_production' | 'revenue_growth' | 'gross_margin' | 'eps_upgrade' | 'valuation_overheat';
+  label: string;
+  status: ThesisStatus;
+  note: string;
+}
+
+export type HoldingPurpose =
+  | 'tactical_ma5_ma10'
+  | 'swing_ma20'
+  | 'trend_ma60_ma47'
+  | 'contrarian_fundamental'
+  | 'momentum_rocket'
+  | 'momentum_stack';
+
+export interface HoldingPosition {
+  id: string;
+  code: string;
+  name: string;
+  ledger: 'swing_contrarian' | 'momentum';
+  purpose: HoldingPurpose;
+  sector: string;
+  entryDate: string;
+  entryPrice: number;
+  shares: number;
+  stopPrice: number;
+  bufferPerShare: number;
+  timeStopDays: number;
+  consolidationLow?: number | null;
+  thesisItems?: ContrarianThesisItem[];
+  note: string;
+}
+
+export type ExitReason =
+  | '價格達標'
+  | '結構破壞'
+  | '訊號消失'
+  | '假設落空'
+  | '情緒離場';
+
+export interface TradeJournalEntry {
+  id: string;
+  date: string;
+  code: string;
+  name: string;
+  regime: MarketRegimeId;
+  strategy: StrategyType;
+  positionZone: string;
+  originalScript: string;
+  entryReason: string;
+  invalidationCondition: string;
+  strictStopExecuted: boolean;
+  exitReason: ExitReason;
+  executionScore: number;
+  processGoodQuestion: boolean;
+  realizedR: number;
+  realizedPnlNtd: number | null;
+  isFalseBreakout: boolean;
+  notes: string;
+}
+
+export interface GitHubSyncConfig {
+  owner: string;
+  repo: string;
+  branch: string;
+  token: string;
+}
+
+export interface UserWarRoomState {
+  version: number;
+  theme: 'light' | 'dark';
+  regime: MarketRegimeId;
+  maMode: MaSystemMode;
+  accountEquity: number;
+  watchlist: string[];
+  research: Record<string, ResearchItem>;
+  scenarios: PreMarketScenario[];
+  holdings: HoldingPosition[];
+  journal: TradeJournalEntry[];
+  quotes: BossQuote[];
+  githubSync: GitHubSyncConfig;
+  firebaseConfigJson: string;
+}
