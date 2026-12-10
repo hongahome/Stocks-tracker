@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "status": "ok",
-  "last_updated_taipei": "2026-12-10 17:18:24",
+  "last_updated_taipei": "2026-12-10 22:38:37",
   "trade_date": "2026-12-09",
   "data_integrity": {
     "total_tracked_tickers": 103,
@@ -12,7 +12,7 @@
     "twse_source": "ok",
     "tpex_source": "ok",
     "finmind_status": "ok",
-    "finmind_requests_made": 348
+    "finmind_requests_made": 169
   },
   "market": {
     "twii": {
@@ -22,10 +22,10 @@
       "broke_20d_low": false
     },
     "twoii": {
-      "close": null,
-      "change_pct": null,
-      "date": null,
-      "broke_20d_low": null
+      "close": 310.27,
+      "change_pct": 2.69,
+      "date": "2026-12-10",
+      "broke_20d_low": false
     },
     "summary": {
       "twse_up": 293,
@@ -34,11 +34,11 @@
       "tpex_up": 635,
       "tpex_flat": 74,
       "tpex_down": 163,
-      "foreign_net_billion": -82.98,
-      "trust_net_billion": 12.64,
-      "dealer_net_billion": -4.59,
-      "twse_margin_billion": 4292.0,
-      "twse_margin_chg_billion": 1.05,
+      "foreign_net_billion": -73.06,
+      "trust_net_billion": 38.75,
+      "dealer_net_billion": -4.54,
+      "twse_margin_billion": 4334.03,
+      "twse_margin_chg_billion": 42.03,
       "tpex_margin_billion": null,
       "tpex_margin_chg_billion": null,
       "taifex_foreign_net_oi": null,
@@ -777,8 +777,8 @@
         "inst_foreign_net": -22.8,
         "inst_trust_net": 0.0,
         "inst_total_net": -51.3,
-        "margin_balance": 7333,
-        "margin_chg": -3
+        "margin_balance": 7404,
+        "margin_chg": 71
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -953,8 +953,8 @@
         "inst_foreign_net": 379.3,
         "inst_trust_net": 0.0,
         "inst_total_net": 383.9,
-        "margin_balance": 6774,
-        "margin_chg": 9
+        "margin_balance": 6695,
+        "margin_chg": -79
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -1107,12 +1107,12 @@
         "monthly_rev_yoy": null,
         "monthly_rev_period": null,
         "is_disposition": false,
-        "is_attention": false,
+        "is_attention": true,
         "inst_foreign_net": -4671.6,
         "inst_trust_net": 2907.0,
         "inst_total_net": -1784.1,
-        "margin_balance": 41562,
-        "margin_chg": 1279
+        "margin_balance": 42622,
+        "margin_chg": 1060
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -1292,8 +1292,8 @@
         "inst_foreign_net": -18.0,
         "inst_trust_net": 0.0,
         "inst_total_net": -18.0,
-        "margin_balance": 4787,
-        "margin_chg": 42
+        "margin_balance": 4815,
+        "margin_chg": 28
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -1473,8 +1473,8 @@
         "inst_foreign_net": 290.1,
         "inst_trust_net": 0.0,
         "inst_total_net": 295.6,
-        "margin_balance": 8842,
-        "margin_chg": -12
+        "margin_balance": 8807,
+        "margin_chg": -35
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -1644,8 +1644,8 @@
         "inst_foreign_net": -14.2,
         "inst_trust_net": 1.0,
         "inst_total_net": -14.2,
-        "margin_balance": 5686,
-        "margin_chg": -47
+        "margin_balance": 5772,
+        "margin_chg": 86
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -1816,8 +1816,8 @@
         "inst_foreign_net": 2766.9,
         "inst_trust_net": 8.0,
         "inst_total_net": 3260.0,
-        "margin_balance": 31644,
-        "margin_chg": -111
+        "margin_balance": 31461,
+        "margin_chg": -183
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -1988,8 +1988,8 @@
         "inst_foreign_net": 936.8,
         "inst_trust_net": -527.1,
         "inst_total_net": 521.8,
-        "margin_balance": 8273,
-        "margin_chg": 124
+        "margin_balance": 8190,
+        "margin_chg": -83
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -2345,8 +2345,8 @@
         "inst_foreign_net": 88.1,
         "inst_trust_net": 0.0,
         "inst_total_net": 83.7,
-        "margin_balance": 3358,
-        "margin_chg": -19
+        "margin_balance": 3310,
+        "margin_chg": -48
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -2526,8 +2526,8 @@
         "inst_foreign_net": -190.4,
         "inst_trust_net": -0.2,
         "inst_total_net": -169.5,
-        "margin_balance": 2910,
-        "margin_chg": 6
+        "margin_balance": 3002,
+        "margin_chg": 92
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -2702,8 +2702,8 @@
         "inst_foreign_net": -41.5,
         "inst_trust_net": 1.0,
         "inst_total_net": -32.5,
-        "margin_balance": 4244,
-        "margin_chg": -139
+        "margin_balance": 4277,
+        "margin_chg": 33
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -2876,10 +2876,10 @@
         "is_disposition": false,
         "is_attention": false,
         "inst_foreign_net": -219.7,
-        "inst_trust_net": 339.5,
-        "inst_total_net": 76.5,
-        "margin_balance": 1645,
-        "margin_chg": 7
+        "inst_trust_net": 356.5,
+        "inst_total_net": 93.5,
+        "margin_balance": 1625,
+        "margin_chg": -20
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -3059,8 +3059,8 @@
         "inst_foreign_net": -176.1,
         "inst_trust_net": 285.9,
         "inst_total_net": 245.3,
-        "margin_balance": 10132,
-        "margin_chg": 122
+        "margin_balance": 10152,
+        "margin_chg": 20
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -3240,8 +3240,8 @@
         "inst_foreign_net": 155.4,
         "inst_trust_net": -1179.1,
         "inst_total_net": -958.2,
-        "margin_balance": 9300,
-        "margin_chg": 36
+        "margin_balance": 9432,
+        "margin_chg": 132
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -3411,8 +3411,8 @@
         "inst_foreign_net": -5074.4,
         "inst_trust_net": -748.6,
         "inst_total_net": -5577.6,
-        "margin_balance": 45775,
-        "margin_chg": -209
+        "margin_balance": 46657,
+        "margin_chg": 882
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -3592,8 +3592,8 @@
         "inst_foreign_net": -82.5,
         "inst_trust_net": 21.1,
         "inst_total_net": -53.0,
-        "margin_balance": 1280,
-        "margin_chg": 11
+        "margin_balance": 1272,
+        "margin_chg": -8
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -3768,8 +3768,8 @@
         "inst_foreign_net": 507.9,
         "inst_trust_net": -50.0,
         "inst_total_net": -40.5,
-        "margin_balance": 6030,
-        "margin_chg": -207
+        "margin_balance": 6258,
+        "margin_chg": 228
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -3939,8 +3939,8 @@
         "inst_foreign_net": 512.8,
         "inst_trust_net": 31.5,
         "inst_total_net": 525.6,
-        "margin_balance": 12954,
-        "margin_chg": -35
+        "margin_balance": 12884,
+        "margin_chg": -70
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -4115,8 +4115,8 @@
         "inst_foreign_net": 2429.8,
         "inst_trust_net": 230.3,
         "inst_total_net": 336.6,
-        "margin_balance": 42077,
-        "margin_chg": 814
+        "margin_balance": 41875,
+        "margin_chg": -202
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -4286,8 +4286,8 @@
         "inst_foreign_net": -205.5,
         "inst_trust_net": -65.2,
         "inst_total_net": -322.0,
-        "margin_balance": 4003,
-        "margin_chg": 8
+        "margin_balance": 4071,
+        "margin_chg": 68
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -4633,8 +4633,8 @@
         "inst_foreign_net": 336.3,
         "inst_trust_net": 0.0,
         "inst_total_net": 364.0,
-        "margin_balance": 1872,
-        "margin_chg": 11
+        "margin_balance": 1849,
+        "margin_chg": -23
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -4990,8 +4990,8 @@
         "inst_foreign_net": 20.2,
         "inst_trust_net": -2.0,
         "inst_total_net": 34.4,
-        "margin_balance": 2929,
-        "margin_chg": 0
+        "margin_balance": 2951,
+        "margin_chg": 22
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -5209,8 +5209,8 @@
         "inst_foreign_net": -368.8,
         "inst_trust_net": 0.0,
         "inst_total_net": -385.0,
-        "margin_balance": 7085,
-        "margin_chg": 428
+        "margin_balance": 7158,
+        "margin_chg": 73
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -5371,8 +5371,8 @@
         "inst_foreign_net": -2234.2,
         "inst_trust_net": 1762.3,
         "inst_total_net": -550.7,
-        "margin_balance": 5582,
-        "margin_chg": -570
+        "margin_balance": 5600,
+        "margin_chg": 18
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -5552,8 +5552,8 @@
         "inst_foreign_net": 95.5,
         "inst_trust_net": -1534.0,
         "inst_total_net": -1817.4,
-        "margin_balance": 18964,
-        "margin_chg": -11
+        "margin_balance": 19873,
+        "margin_chg": 909
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -5733,8 +5733,8 @@
         "inst_foreign_net": -1376.8,
         "inst_trust_net": -28.0,
         "inst_total_net": -1472.1,
-        "margin_balance": 11286,
-        "margin_chg": -8
+        "margin_balance": 11499,
+        "margin_chg": 213
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -5914,8 +5914,8 @@
         "inst_foreign_net": -4966.7,
         "inst_trust_net": -391.1,
         "inst_total_net": -5112.7,
-        "margin_balance": 27108,
-        "margin_chg": -110
+        "margin_balance": 27669,
+        "margin_chg": 561
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -6095,8 +6095,8 @@
         "inst_foreign_net": 36.1,
         "inst_trust_net": -148.2,
         "inst_total_net": -130.1,
-        "margin_balance": 4651,
-        "margin_chg": 305
+        "margin_balance": 4550,
+        "margin_chg": -101
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -6267,12 +6267,12 @@
         "monthly_rev_yoy": null,
         "monthly_rev_period": null,
         "is_disposition": false,
-        "is_attention": false,
+        "is_attention": true,
         "inst_foreign_net": -35.1,
         "inst_trust_net": 1.0,
         "inst_total_net": -23.1,
-        "margin_balance": 6523,
-        "margin_chg": 473
+        "margin_balance": 6571,
+        "margin_chg": 48
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -6452,8 +6452,8 @@
         "inst_foreign_net": -21.2,
         "inst_trust_net": 0.0,
         "inst_total_net": -122.5,
-        "margin_balance": 4803,
-        "margin_chg": 23
+        "margin_balance": 4841,
+        "margin_chg": 38
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -6623,8 +6623,8 @@
         "inst_foreign_net": 66.2,
         "inst_trust_net": 0.0,
         "inst_total_net": 39.2,
-        "margin_balance": 9481,
-        "margin_chg": -41
+        "margin_balance": 9571,
+        "margin_chg": 90
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -6794,8 +6794,8 @@
         "inst_foreign_net": 223.1,
         "inst_trust_net": 0.0,
         "inst_total_net": 235.4,
-        "margin_balance": 8017,
-        "margin_chg": 6
+        "margin_balance": 8028,
+        "margin_chg": 11
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -6970,8 +6970,8 @@
         "inst_foreign_net": -1847.8,
         "inst_trust_net": 151.0,
         "inst_total_net": -1716.0,
-        "margin_balance": 9023,
-        "margin_chg": -225
+        "margin_balance": 9776,
+        "margin_chg": 753
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -7146,8 +7146,8 @@
         "inst_foreign_net": -119.7,
         "inst_trust_net": 40.0,
         "inst_total_net": -72.3,
-        "margin_balance": 1039,
-        "margin_chg": -67
+        "margin_balance": 1032,
+        "margin_chg": -7
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -7327,8 +7327,8 @@
         "inst_foreign_net": 247.6,
         "inst_trust_net": -140.0,
         "inst_total_net": 126.9,
-        "margin_balance": 3188,
-        "margin_chg": -322
+        "margin_balance": 3338,
+        "margin_chg": 150
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -7498,8 +7498,8 @@
         "inst_foreign_net": 200.0,
         "inst_trust_net": 7.7,
         "inst_total_net": 357.6,
-        "margin_balance": 9433,
-        "margin_chg": -22
+        "margin_balance": 9456,
+        "margin_chg": 23
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -7674,8 +7674,8 @@
         "inst_foreign_net": 48.3,
         "inst_trust_net": 0.0,
         "inst_total_net": 21.0,
-        "margin_balance": 4440,
-        "margin_chg": -17
+        "margin_balance": 4410,
+        "margin_chg": -30
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -7850,8 +7850,8 @@
         "inst_foreign_net": 61.0,
         "inst_trust_net": -2.2,
         "inst_total_net": 63.7,
-        "margin_balance": 1797,
-        "margin_chg": -8
+        "margin_balance": 1808,
+        "margin_chg": 11
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -8031,8 +8031,8 @@
         "inst_foreign_net": 116.6,
         "inst_trust_net": 80.8,
         "inst_total_net": 193.1,
-        "margin_balance": 5512,
-        "margin_chg": 12
+        "margin_balance": 5498,
+        "margin_chg": -14
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -8212,8 +8212,8 @@
         "inst_foreign_net": 195.6,
         "inst_trust_net": 0.0,
         "inst_total_net": 195.0,
-        "margin_balance": 4105,
-        "margin_chg": 13
+        "margin_balance": 4097,
+        "margin_chg": -8
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -8384,7 +8384,7 @@
         "inst_trust_net": -1.1,
         "inst_total_net": -56.8,
         "margin_balance": 2466,
-        "margin_chg": -1
+        "margin_chg": 0
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -8550,8 +8550,8 @@
         "inst_foreign_net": 582.4,
         "inst_trust_net": 0.0,
         "inst_total_net": 582.4,
-        "margin_balance": 2823,
-        "margin_chg": -397
+        "margin_balance": 2891,
+        "margin_chg": 68
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -8707,8 +8707,8 @@
         "inst_foreign_net": 670.7,
         "inst_trust_net": 0.0,
         "inst_total_net": 662.7,
-        "margin_balance": 4741,
-        "margin_chg": -242
+        "margin_balance": 4599,
+        "margin_chg": -142
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -8864,8 +8864,8 @@
         "inst_foreign_net": 175.6,
         "inst_trust_net": 1.0,
         "inst_total_net": 170.3,
-        "margin_balance": 894,
-        "margin_chg": -18
+        "margin_balance": 896,
+        "margin_chg": 2
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -9021,8 +9021,8 @@
         "inst_foreign_net": 410.1,
         "inst_trust_net": 104.0,
         "inst_total_net": 547.8,
-        "margin_balance": 4381,
-        "margin_chg": -181
+        "margin_balance": 4492,
+        "margin_chg": 111
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -9363,8 +9363,8 @@
         "inst_foreign_net": 209.9,
         "inst_trust_net": 0.0,
         "inst_total_net": 212.9,
-        "margin_balance": 4219,
-        "margin_chg": 281
+        "margin_balance": 4172,
+        "margin_chg": -47
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -9530,12 +9530,12 @@
         "monthly_rev_yoy": null,
         "monthly_rev_period": null,
         "is_disposition": false,
-        "is_attention": false,
+        "is_attention": true,
         "inst_foreign_net": -1044.1,
         "inst_trust_net": 0.0,
         "inst_total_net": -1044.7,
-        "margin_balance": 3495,
-        "margin_chg": 218
+        "margin_balance": 3184,
+        "margin_chg": -311
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -9705,8 +9705,8 @@
         "inst_foreign_net": 64.8,
         "inst_trust_net": 1.0,
         "inst_total_net": 57.8,
-        "margin_balance": 533,
-        "margin_chg": 1
+        "margin_balance": 523,
+        "margin_chg": -10
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -9858,12 +9858,12 @@
         "monthly_rev_yoy": null,
         "monthly_rev_period": null,
         "is_disposition": true,
-        "is_attention": false,
+        "is_attention": true,
         "inst_foreign_net": -163.8,
         "inst_trust_net": 0.0,
         "inst_total_net": -77.8,
-        "margin_balance": 8428,
-        "margin_chg": 2146
+        "margin_balance": 8732,
+        "margin_chg": 304
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -10038,8 +10038,8 @@
         "inst_foreign_net": 84.9,
         "inst_trust_net": 0.0,
         "inst_total_net": 84.9,
-        "margin_balance": 1824,
-        "margin_chg": -9
+        "margin_balance": 1888,
+        "margin_chg": 64
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -10191,12 +10191,12 @@
         "monthly_rev_yoy": null,
         "monthly_rev_period": null,
         "is_disposition": true,
-        "is_attention": false,
+        "is_attention": true,
         "inst_foreign_net": -26.1,
         "inst_trust_net": 0.0,
         "inst_total_net": -0.5,
-        "margin_balance": 1086,
-        "margin_chg": 147
+        "margin_balance": 1077,
+        "margin_chg": -9
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -10358,12 +10358,12 @@
         "monthly_rev_yoy": null,
         "monthly_rev_period": null,
         "is_disposition": false,
-        "is_attention": false,
+        "is_attention": true,
         "inst_foreign_net": 10.6,
         "inst_trust_net": 0.0,
         "inst_total_net": 10.8,
-        "margin_balance": 326,
-        "margin_chg": 4
+        "margin_balance": 401,
+        "margin_chg": 75
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -10515,12 +10515,12 @@
         "monthly_rev_yoy": null,
         "monthly_rev_period": null,
         "is_disposition": true,
-        "is_attention": false,
+        "is_attention": true,
         "inst_foreign_net": 9.0,
         "inst_trust_net": 0.0,
         "inst_total_net": 9.0,
-        "margin_balance": 468,
-        "margin_chg": 82
+        "margin_balance": 528,
+        "margin_chg": 60
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -10686,8 +10686,8 @@
         "inst_foreign_net": -107.6,
         "inst_trust_net": 0.0,
         "inst_total_net": -108.0,
-        "margin_balance": 1695,
-        "margin_chg": 195
+        "margin_balance": 1876,
+        "margin_chg": 181
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -10862,8 +10862,8 @@
         "inst_foreign_net": 24.8,
         "inst_trust_net": 67.0,
         "inst_total_net": -245.7,
-        "margin_balance": 19864,
-        "margin_chg": -109
+        "margin_balance": 19843,
+        "margin_chg": -21
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -11033,8 +11033,8 @@
         "inst_foreign_net": 24.1,
         "inst_trust_net": -2.0,
         "inst_total_net": 20.5,
-        "margin_balance": 358,
-        "margin_chg": 17
+        "margin_balance": 359,
+        "margin_chg": 1
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -11204,8 +11204,8 @@
         "inst_foreign_net": 640.9,
         "inst_trust_net": -21.0,
         "inst_total_net": 501.4,
-        "margin_balance": 17653,
-        "margin_chg": 419
+        "margin_balance": 17410,
+        "margin_chg": -243
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -11375,8 +11375,8 @@
         "inst_foreign_net": -72.0,
         "inst_trust_net": 1.0,
         "inst_total_net": -71.7,
-        "margin_balance": 1676,
-        "margin_chg": 15
+        "margin_balance": 1680,
+        "margin_chg": 4
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -11551,8 +11551,8 @@
         "inst_foreign_net": -1238.2,
         "inst_trust_net": 956.3,
         "inst_total_net": -417.4,
-        "margin_balance": 9022,
-        "margin_chg": -77
+        "margin_balance": 9416,
+        "margin_chg": 394
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -11727,8 +11727,8 @@
         "inst_foreign_net": -65.0,
         "inst_trust_net": 156.0,
         "inst_total_net": 106.4,
-        "margin_balance": 1856,
-        "margin_chg": 35
+        "margin_balance": 1987,
+        "margin_chg": 131
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -11903,8 +11903,8 @@
         "inst_foreign_net": 437.8,
         "inst_trust_net": 3.0,
         "inst_total_net": 520.0,
-        "margin_balance": 14502,
-        "margin_chg": -15
+        "margin_balance": 14517,
+        "margin_chg": 15
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -12079,8 +12079,8 @@
         "inst_foreign_net": -41.5,
         "inst_trust_net": 18.0,
         "inst_total_net": -20.4,
-        "margin_balance": 850,
-        "margin_chg": 4
+        "margin_balance": 842,
+        "margin_chg": -8
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -12256,8 +12256,8 @@
         "inst_foreign_net": 6.0,
         "inst_trust_net": 0.0,
         "inst_total_net": 6.3,
-        "margin_balance": 405,
-        "margin_chg": -2
+        "margin_balance": 406,
+        "margin_chg": 1
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -12427,8 +12427,8 @@
         "inst_foreign_net": 94.5,
         "inst_trust_net": 7.0,
         "inst_total_net": 386.1,
-        "margin_balance": 67696,
-        "margin_chg": -57
+        "margin_balance": 67746,
+        "margin_chg": 50
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -12598,8 +12598,8 @@
         "inst_foreign_net": -4634.1,
         "inst_trust_net": 726.3,
         "inst_total_net": -5144.7,
-        "margin_balance": 75316,
-        "margin_chg": -201
+        "margin_balance": 78613,
+        "margin_chg": 3297
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -12769,8 +12769,8 @@
         "inst_foreign_net": 3013.4,
         "inst_trust_net": 15.2,
         "inst_total_net": 3135.0,
-        "margin_balance": 37622,
-        "margin_chg": 499
+        "margin_balance": 37725,
+        "margin_chg": 103
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -12945,8 +12945,8 @@
         "inst_foreign_net": 126.4,
         "inst_trust_net": 85.7,
         "inst_total_net": 218.7,
-        "margin_balance": 3657,
-        "margin_chg": -225
+        "margin_balance": 3650,
+        "margin_chg": -7
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -13116,8 +13116,8 @@
         "inst_foreign_net": -1167.5,
         "inst_trust_net": 1.0,
         "inst_total_net": -1185.9,
-        "margin_balance": 13801,
-        "margin_chg": -157
+        "margin_balance": 13791,
+        "margin_chg": -10
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -13292,8 +13292,8 @@
         "inst_foreign_net": 186.0,
         "inst_trust_net": 0.0,
         "inst_total_net": 191.5,
-        "margin_balance": 2162,
-        "margin_chg": -3
+        "margin_balance": 2148,
+        "margin_chg": -14
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -13463,8 +13463,8 @@
         "inst_foreign_net": 336.6,
         "inst_trust_net": 71.7,
         "inst_total_net": 438.5,
-        "margin_balance": 12639,
-        "margin_chg": -375
+        "margin_balance": 12687,
+        "margin_chg": 48
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -13634,8 +13634,8 @@
         "inst_foreign_net": 171.6,
         "inst_trust_net": 0.8,
         "inst_total_net": 171.7,
-        "margin_balance": 7099,
-        "margin_chg": -9
+        "margin_balance": 7111,
+        "margin_chg": 12
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -13805,8 +13805,8 @@
         "inst_foreign_net": 104.2,
         "inst_trust_net": 0.0,
         "inst_total_net": 104.0,
-        "margin_balance": 2078,
-        "margin_chg": -2
+        "margin_balance": 2090,
+        "margin_chg": 12
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -13976,8 +13976,8 @@
         "inst_foreign_net": 183.2,
         "inst_trust_net": 1.0,
         "inst_total_net": 188.1,
-        "margin_balance": 3192,
-        "margin_chg": 14
+        "margin_balance": 3173,
+        "margin_chg": -19
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -14147,8 +14147,8 @@
         "inst_foreign_net": 626.5,
         "inst_trust_net": 3.0,
         "inst_total_net": 623.7,
-        "margin_balance": 9772,
-        "margin_chg": 30
+        "margin_balance": 9673,
+        "margin_chg": -99
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -14323,8 +14323,8 @@
         "inst_foreign_net": 2694.4,
         "inst_trust_net": -759.8,
         "inst_total_net": 3490.3,
-        "margin_balance": 101513,
-        "margin_chg": 855
+        "margin_balance": 101037,
+        "margin_chg": -476
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -14494,8 +14494,8 @@
         "inst_foreign_net": 1.0,
         "inst_trust_net": 0.0,
         "inst_total_net": 1.0,
-        "margin_balance": 2690,
-        "margin_chg": 1
+        "margin_balance": 2679,
+        "margin_chg": -11
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -14670,8 +14670,8 @@
         "inst_foreign_net": -568.6,
         "inst_trust_net": 191.0,
         "inst_total_net": -372.6,
-        "margin_balance": 14501,
-        "margin_chg": -69
+        "margin_balance": 14583,
+        "margin_chg": 82
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -14846,7 +14846,7 @@
         "inst_foreign_net": 89.6,
         "inst_trust_net": 1.0,
         "inst_total_net": 103.0,
-        "margin_balance": 3924,
+        "margin_balance": 3920,
         "margin_chg": -4
       },
       "finmind": {
@@ -15188,8 +15188,8 @@
         "inst_foreign_net": -66.8,
         "inst_trust_net": 11.6,
         "inst_total_net": -52.6,
-        "margin_balance": 7161,
-        "margin_chg": 31
+        "margin_balance": 7119,
+        "margin_chg": -42
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -15350,8 +15350,8 @@
         "inst_foreign_net": -2840.2,
         "inst_trust_net": 6.0,
         "inst_total_net": -1444.4,
-        "margin_balance": 28420,
-        "margin_chg": 256
+        "margin_balance": 28872,
+        "margin_chg": 452
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -15531,8 +15531,8 @@
         "inst_foreign_net": 3378.4,
         "inst_trust_net": -1231.2,
         "inst_total_net": 2157.8,
-        "margin_balance": 7194,
-        "margin_chg": 116
+        "margin_balance": 7649,
+        "margin_chg": 455
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -15700,10 +15700,10 @@
         "is_disposition": false,
         "is_attention": false,
         "inst_foreign_net": -605.6,
-        "inst_trust_net": 68.3,
-        "inst_total_net": -514.8,
-        "margin_balance": 2654,
-        "margin_chg": -79
+        "inst_trust_net": 116.1,
+        "inst_total_net": -467.0,
+        "margin_balance": 2796,
+        "margin_chg": 142
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -15892,8 +15892,8 @@
         "inst_foreign_net": -1725.7,
         "inst_trust_net": -462.8,
         "inst_total_net": -2044.8,
-        "margin_balance": 35299,
-        "margin_chg": 530
+        "margin_balance": 35669,
+        "margin_chg": 370
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -16074,8 +16074,8 @@
         "inst_foreign_net": -533.2,
         "inst_trust_net": -195.0,
         "inst_total_net": -717.8,
-        "margin_balance": 14594,
-        "margin_chg": -95
+        "margin_balance": 14821,
+        "margin_chg": 227
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -16256,8 +16256,8 @@
         "inst_foreign_net": 1757.1,
         "inst_trust_net": -1156.0,
         "inst_total_net": 891.1,
-        "margin_balance": 22633,
-        "margin_chg": 94
+        "margin_balance": 23227,
+        "margin_chg": 594
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -16427,8 +16427,8 @@
         "inst_foreign_net": -388.0,
         "inst_trust_net": -247.0,
         "inst_total_net": -800.8,
-        "margin_balance": 17133,
-        "margin_chg": -462
+        "margin_balance": 16999,
+        "margin_chg": -134
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -16613,12 +16613,12 @@
         "monthly_rev_yoy": null,
         "monthly_rev_period": null,
         "is_disposition": false,
-        "is_attention": false,
+        "is_attention": true,
         "inst_foreign_net": 787.7,
         "inst_trust_net": -583.0,
         "inst_total_net": -112.6,
-        "margin_balance": 11595,
-        "margin_chg": -64
+        "margin_balance": 12087,
+        "margin_chg": 492
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -16789,8 +16789,8 @@
         "inst_foreign_net": 759.9,
         "inst_trust_net": -2588.0,
         "inst_total_net": -1886.5,
-        "margin_balance": 6645,
-        "margin_chg": 136
+        "margin_balance": 7361,
+        "margin_chg": 716
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -16971,8 +16971,8 @@
         "inst_foreign_net": -839.8,
         "inst_trust_net": 231.5,
         "inst_total_net": -2193.0,
-        "margin_balance": 36859,
-        "margin_chg": -344
+        "margin_balance": 37913,
+        "margin_chg": 1054
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -17152,8 +17152,8 @@
         "inst_foreign_net": -929.8,
         "inst_trust_net": 0.0,
         "inst_total_net": -950.7,
-        "margin_balance": 6466,
-        "margin_chg": 79
+        "margin_balance": 6719,
+        "margin_chg": 253
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -17323,8 +17323,8 @@
         "inst_foreign_net": 27.4,
         "inst_trust_net": 0.0,
         "inst_total_net": 29.9,
-        "margin_balance": 1515,
-        "margin_chg": -26
+        "margin_balance": 1473,
+        "margin_chg": -42
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -17499,8 +17499,8 @@
         "inst_foreign_net": 187.8,
         "inst_trust_net": 0.0,
         "inst_total_net": 187.9,
-        "margin_balance": 8666,
-        "margin_chg": 34
+        "margin_balance": 8675,
+        "margin_chg": 9
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -17670,8 +17670,8 @@
         "inst_foreign_net": -113.1,
         "inst_trust_net": 111.0,
         "inst_total_net": -11.1,
-        "margin_balance": 675,
-        "margin_chg": 26
+        "margin_balance": 612,
+        "margin_chg": -63
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -17849,10 +17849,10 @@
         "is_disposition": false,
         "is_attention": false,
         "inst_foreign_net": 11.5,
-        "inst_trust_net": 122.0,
-        "inst_total_net": 137.0,
-        "margin_balance": 715,
-        "margin_chg": -16
+        "inst_trust_net": 97.0,
+        "inst_total_net": 112.0,
+        "margin_balance": 735,
+        "margin_chg": 20
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -18027,8 +18027,8 @@
         "inst_foreign_net": 41.4,
         "inst_trust_net": 1.0,
         "inst_total_net": 47.3,
-        "margin_balance": 1468,
-        "margin_chg": -14
+        "margin_balance": 1447,
+        "margin_chg": -21
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -18203,8 +18203,8 @@
         "inst_foreign_net": 15.6,
         "inst_trust_net": 0.0,
         "inst_total_net": 13.4,
-        "margin_balance": 5,
-        "margin_chg": 5
+        "margin_balance": 17,
+        "margin_chg": 12
       },
       "finmind": {
         "broker_diff_1d": null,
@@ -18374,13 +18374,13 @@
         "is_small_cap": null,
         "monthly_rev_yoy": null,
         "monthly_rev_period": null,
-        "is_disposition": false,
-        "is_attention": false,
+        "is_disposition": true,
+        "is_attention": true,
         "inst_foreign_net": -9.4,
         "inst_trust_net": 0.0,
         "inst_total_net": -10.1,
-        "margin_balance": 2608,
-        "margin_chg": 29
+        "margin_balance": 2577,
+        "margin_chg": -31
       },
       "finmind": {
         "broker_diff_1d": null,
