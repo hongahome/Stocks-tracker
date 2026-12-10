@@ -64,15 +64,21 @@ jobs:
     steps:
       - name: 檢出最新程式碼與數據
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
 
       - name: 設定 Node.js 環境
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
-          cache: 'npm'
+          node-version: '22'
 
       - name: 安裝前端相依套件
-        run: npm ci
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
 
       - name: 建置靜態網頁
         run: npm run build
