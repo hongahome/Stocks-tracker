@@ -3,7 +3,7 @@
 """
 台股日線波段、基本面逆勢與飆股戰情室 — 盤後自動運算腳本
 最高鐵律：零幻想／無數據直說。
-- 優先抓取證交所 (TWSE) / 櫃買中心 (TPEX) 官方未還原實際成交資料，缺漏歷史 K 棒才以 yfinance (auto_adjust=False) 補齊。
+- 交易日與當日行情以 FinMind (TaiwanStockPrice，週一至五 17:30 更新) 為準，FinMind 無資料或落後時才退回證交所 (TWSE) / 櫃買中心 (TPEX) 官方 OpenData (官方全市場檔常晚至半夜才換日)；缺漏歷史 K 棒才以 yfinance (auto_adjust=False) 補齊。
 - 整合 FinMind API (透過環境變數 FINMIND_TOKEN)，若未設定或額度耗盡，主程式不中斷，缺漏欄位明確標註無資料。
 - 支援 history_cache.json 增量快取，每日盤後僅追加最新收盤並回補新增觀察股歷史。
 """
@@ -566,19 +566,23 @@ class FinMindClient:
         self.requests_made = 0
         self.quota_exhausted = False
 
-    def query(self, dataset: str, data_id: str, start_date: str) -> Optional[List[Dict[str, Any]]]:
+    def query(self, dataset: str, data_id: str, start_date: str, end_date: Optional[str] = None) -> Optional[List[Dict[str, Any]]]:
         if not self.token or self.quota_exhausted:
             return None
         try:
             self.requests_made += 1
+            params: Dict[str, Any] = {
+                "dataset": dataset,
+                "start_date": start_date,
+                "token": self.token,
+            }
+            if data_id:
+                params["data_id"] = data_id
+            if end_date:
+                params["end_date"] = end_date
             resp = SESSION.get(
                 self.BASE_URL,
-                params={
-                    "dataset": dataset,
-                    "data_id": data_id,
-                    "start_date": start_date,
-                    "token": self.token,
-                },
+                params=params,
                 timeout=REQ_TIMEOUT,
             )
             if resp.status_code in (402, 429):
@@ -597,6 +601,68 @@ class FinMindClient:
             return data if isinstance(data, list) else None
         except Exception:
             return None
+
+
+def fetch_finmind_daily_all(
+    fm: FinMindClient, tickers: List[str], now_tpe: dt.datetime
+) -> Tuple[Optional[str], Dict[str, Dict[str, Any]]]:
+    """以 FinMind TaiwanStockPrice 決定最新交易日並抓當日全市場行情。
+
+    先以 2330 探測最新交易日 (FinMind 週一至五 17:30 更新，通常當晚已有
+    當天資料；證交所 STOCK_DAY_ALL 則常晚至半夜才換日)，再以不帶 data_id
+    的全市場查詢一次抓齊當日所有個股。無 Token / 無資料 / 覆蓋率太低時
+    回傳 (None, {})，由呼叫端退回官方 TWSE/TPEX 資料，絕不偽造。
+    """
+    if not fm.token:
+        return None, {}
+    probe_start = (now_tpe.date() - dt.timedelta(days=10)).isoformat()
+    probe_rows = fm.query("TaiwanStockPrice", "2330", probe_start)
+    if not probe_rows:
+        return None, {}
+    valid_dates = [
+        str(r.get("date", ""))
+        for r in probe_rows
+        if str(r.get("date", "")) and (safe_float(r.get("close")) or 0) > 0
+    ]
+    if not valid_dates:
+        return None, {}
+    finmind_date = max(valid_dates)
+    # 不帶 data_id = 當日全市場 (上市+上櫃+興櫃) 一次抓齊
+    rows = fm.query("TaiwanStockPrice", "", finmind_date, end_date=finmind_date)
+    if not rows:
+        return None, {}
+    wanted = set(tickers)
+    res: Dict[str, Dict[str, Any]] = {}
+    for row in rows:
+        code = str(row.get("stock_id", "")).strip()
+        if code not in wanted or str(row.get("date", "")) != finmind_date:
+            continue
+        close = safe_float(row.get("close"))
+        vol = safe_float(row.get("Trading_Volume"))
+        # close=0 代表當日無成交價公佈 (停牌/無成交)，不寫入假 K 棒
+        if close is None or close <= 0 or vol is None:
+            continue
+        open_p = safe_float(row.get("open"))
+        high = safe_float(row.get("max"))
+        low = safe_float(row.get("min"))
+        val = safe_float(row.get("Trading_money"))
+        res[code] = {
+            "date": finmind_date,
+            "name": "",
+            "market": "",
+            "open": open_p if open_p and open_p > 0 else close,
+            "high": high if high and high > 0 else close,
+            "low": low if low and low > 0 else close,
+            "close": close,
+            "volume": vol,
+            "value": val if val is not None else close * vol,
+            "change": safe_float(row.get("spread")),
+        }
+    # 覆蓋不到半數追蹤股視為資料不完整，整批不用、退回官方
+    if len(res) < max(1, len(tickers) // 2):
+        print(f"FinMind {finmind_date} 僅覆蓋 {len(res)}/{len(tickers)} 檔，退回官方資料")
+        return None, {}
+    return finmind_date, res
 
 
 def enrich_with_finmind(
@@ -1088,6 +1154,19 @@ def main() -> None:
     indices_today = fetch_twse_tpex_indices()
     market_summary = fetch_official_market_summary(twse_quotes, tpex_quotes)
 
+    # 1b. 交易日與當日行情以 FinMind 為準：FinMind 日期 >= 官方日期才採用，
+    # FinMind 無資料/落後/額度耗盡時退回官方 TWSE/TPEX (舊行為)。
+    fm_client = FinMindClient(os.environ.get("FINMIND_TOKEN"))
+    finmind_date, finmind_quotes = fetch_finmind_daily_all(fm_client, all_tickers, now_tpe)
+    official_date = max([d for d in (twse_date, tpex_date) if d], default=None)
+    use_finmind = bool(finmind_date and finmind_quotes and (official_date is None or finmind_date >= official_date))
+    if not use_finmind:
+        finmind_quotes = {}
+    print(
+        f"交易日來源：{'FinMind ' + str(finmind_date) if use_finmind else '官方 TWSE/TPEX ' + str(official_date)}"
+        f"（FinMind 日期 {finmind_date}、官方日期 {official_date}、FinMind 覆蓋 {len(finmind_quotes)}/{len(all_tickers)} 檔）"
+    )
+
     # 更新大盤指數歷史快取 (TWII / TWOII)
     mkt_bars_cache = cache.setdefault("market_bars", {})
     for m_key, yf_sym in [("TWII", "^TWII"), ("TWOII", "^TWOII")]:
@@ -1170,15 +1249,16 @@ def main() -> None:
                     by_d[row[0]] = row
                 existing = [by_d[k] for k in sorted(by_d.keys())][-MAX_HISTORY_DAYS:]
 
-        if q and q.get("date"):
-            existing = merge_bar(existing, q)
+        # 當日 K 棒以 FinMind 為準，FinMind 缺該檔時才用官方報價
+        merge_q = finmind_quotes.get(t) or q
+        if merge_q and merge_q.get("date"):
+            existing = merge_bar(existing, merge_q)
 
         bars_cache[t] = existing
 
     # 3. 抓取官方免費基本面/籌碼/注意處置 + FinMind 補齊
-    today_iso = twse_date or tpex_date or now_tpe.date().isoformat()
+    today_iso = (finmind_date if use_finmind else None) or twse_date or tpex_date or now_tpe.date().isoformat()
     meta_map = fetch_official_stock_metadata(all_tickers)
-    fm_client = FinMindClient(os.environ.get("FINMIND_TOKEN"))
     fm_map = enrich_with_finmind(fm_client, all_tickers, cache, meta_map, today_iso)
 
     save_cache(cache)
@@ -1350,6 +1430,9 @@ def main() -> None:
             "missing_price_tickers": [t for t, s in stocks_out.items() if not s["has_data"]],
             "twse_source": "ok" if twse_quotes else "unavailable",
             "tpex_source": "ok" if tpex_quotes else "unavailable",
+            "price_source": "finmind" if use_finmind else "official_twse_tpex",
+            "finmind_trade_date": finmind_date,
+            "official_trade_date": official_date,
             "finmind_status": fm_client.status,
             "finmind_requests_made": fm_client.requests_made,
         },
