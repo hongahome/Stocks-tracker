@@ -1,0 +1,715 @@
+import React, { useEffect, useState } from 'react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Cloud,
+  Lock,
+  RefreshCw,
+  RotateCcw,
+  Trash2,
+} from 'lucide-react';
+import { User } from 'firebase/auth';
+import { FIRESTORE_UPGRADE_URL } from '../../firebase';
+import {
+  BlueprintCard,
+  DisciplineState,
+  ExperimentTradeRecord,
+  MarketDataPayload,
+  StoppedReclaimWatch,
+} from '../../types/warroom';
+import {
+  TrafficLightEvaluation,
+  addTradingDaysEstimate,
+  countTradingDaysHeld,
+  evaluateCardAlerts,
+  evaluateReclaimList,
+  getTodayTaipeiIso,
+} from '../../utils/disciplineCalc';
+
+export interface FullExitPayload {
+  card: BlueprintCard;
+  record: ExperimentTradeRecord;
+  nextConsecLosses: number;
+  nextPauseUntil: string | null;
+  reclaimItem: StoppedReclaimWatch | null;
+  removedReclaimIds: string[];
+}
+
+interface HoldingsBlueprintSectionProps {
+  data: MarketDataPayload | null;
+  discipline: DisciplineState;
+  trafficLight: TrafficLightEvaluation;
+  authReady: boolean;
+  fbUser: User | null;
+  authBusy: boolean;
+  authError: string;
+  cloudSyncStatus: string;
+  cloudQuotaFallback: boolean;
+  onSignInGoogle: () => void;
+  onUpdateCapital: (totalCapital: number) => void;
+  onUpdateCardStage: (updatedCard: BlueprintCard) => void;
+  onUpdateCardLevels: (updatedCard: BlueprintCard) => void;
+  onDeleteCard: (cardId: string) => void;
+  onConfirmFullExit: (payload: FullExitPayload) => void;
+  onRemoveReclaim: (watchId: string) => void;
+  onReclaimAddCard: (code: string, name: string, refPrice: number) => void;
+}
+
+const STAGE_LABEL: Record<BlueprintCard['stage'], string> = {
+  planned: '待買進・大綱備戰',
+  bought: '持股中・守硬停損',
+  half_sold: '已賣一半・保本守 5EMA',
+  exited: '已全出',
+};
+
+export const HoldingsBlueprintSection: React.FC<HoldingsBlueprintSectionProps> = ({
+  data,
+  discipline,
+  trafficLight,
+  authReady,
+  fbUser,
+  authBusy,
+  authError,
+  cloudSyncStatus,
+  cloudQuotaFallback,
+  onSignInGoogle,
+  onUpdateCapital,
+  onUpdateCardStage,
+  onUpdateCardLevels,
+  onDeleteCard,
+  onConfirmFullExit,
+  onRemoveReclaim,
+  onReclaimAddCard,
+}) => {
+  const [exitingCardId, setExitingCardId] = useState<string | null>(null);
+  const [exitPriceInput, setExitPriceInput] = useState<string>('');
+  const [exitTypeInput, setExitTypeInput] =
+    useState<ExperimentTradeRecord['exitType']>('tp_ema5');
+  const [capitalDraft, setCapitalDraft] = useState<string>(
+    discipline.totalCapital > 0 ? String(discipline.totalCapital) : '',
+  );
+
+  useEffect(() => {
+    setCapitalDraft(discipline.totalCapital > 0 ? String(discipline.totalCapital) : '');
+  }, [discipline.totalCapital]);
+
+  const isUnlocked = Boolean(fbUser) || cloudQuotaFallback;
+  const activeCards = discipline.blueprintCards.filter((c) => c.stage !== 'exited');
+  const todayIso = data?.trade_date || getTodayTaipeiIso();
+  const reclaimEvals = evaluateReclaimList(discipline.reclaimWatchlist, data?.stocks, todayIso);
+
+  const handleCapitalBlur = () => {
+    const val = Math.max(0, Number(capitalDraft) || 0);
+    if (val !== discipline.totalCapital) {
+      onUpdateCapital(val);
+    }
+  };
+
+  const handleMarkBought = (card: BlueprintCard) => {
+    const buyDate = data?.trade_date || getTodayTaipeiIso();
+    onUpdateCardStage({
+      ...card,
+      stage: 'bought',
+      entryDate: card.entryDate || buyDate,
+    });
+  };
+
+  const handleMarkHalfSold = (card: BlueprintCard) => {
+    onUpdateCardStage({
+      ...card,
+      stage: 'half_sold',
+      entryDate: card.entryDate || data?.trade_date || getTodayTaipeiIso(),
+    });
+  };
+
+  const handleToggleTranche2 = (card: BlueprintCard) => {
+    onUpdateCardStage({
+      ...card,
+      tranche2Filled: !card.tranche2Filled,
+    });
+  };
+
+  const openExitDrawer = (card: BlueprintCard, refPrice: number | null) => {
+    setExitingCardId(card.id);
+    setExitPriceInput(String(refPrice ?? card.entryPrice));
+    setExitTypeInput(
+      refPrice !== null && refPrice <= card.hardStopPrice ? 'hard_stop' : 'tp_ema5',
+    );
+  };
+
+  const confirmFullExit = (card: BlueprintCard, daysHeld: number) => {
+    const exitPrice = Number(exitPriceInput) || card.entryPrice;
+    const totalShares = card.tranche2Filled
+      ? card.tranche1Shares + card.tranche2Shares
+      : card.tranche1Shares > 0
+        ? card.tranche1Shares
+        : card.tranche1Shares + card.tranche2Shares;
+    const effectiveShares = Math.max(1, totalShares);
+    const pnlNtd = Math.round((exitPrice - card.entryPrice) * effectiveShares);
+    const pnlPct =
+      card.entryPrice > 0
+        ? Number((((exitPrice - card.entryPrice) / card.entryPrice) * 100).toFixed(2))
+        : 0;
+
+    const outcome: ExperimentTradeRecord['outcome'] =
+      pnlPct > 0.2 ? 'win' : pnlPct < -0.2 ? 'loss' : 'breakeven';
+
+    const exitDate = data?.trade_date || getTodayTaipeiIso();
+    const record: ExperimentTradeRecord = {
+      id: `exp_${Date.now()}_${card.code}`,
+      code: card.code,
+      name: card.name,
+      entryDate: card.entryDate || exitDate,
+      exitDate,
+      entryPrice: card.entryPrice,
+      exitPrice,
+      shares: effectiveShares,
+      pnlNtd,
+      pnlPct,
+      outcome,
+      exitType: exitTypeInput,
+      daysHeld: Math.max(1, daysHeld),
+    };
+
+    const nextConsecLosses = outcome === 'loss' ? discipline.consecutiveLosses + 1 : 0;
+    const nextPauseUntil =
+      nextConsecLosses >= 5
+        ? addTradingDaysEstimate(exitDate, 3)
+        : nextConsecLosses === 0
+          ? null
+          : discipline.pauseUntilDate;
+
+    let reclaimItem: StoppedReclaimWatch | null = null;
+    const removedReclaimIds: string[] = [];
+    if (exitTypeInput === 'hard_stop') {
+      discipline.reclaimWatchlist
+        .filter((r) => r.code === card.code)
+        .forEach((r) => removedReclaimIds.push(r.id));
+      reclaimItem = {
+        id: `rec_${Date.now()}_${card.code}`,
+        code: card.code,
+        name: card.name,
+        stopOutDate: exitDate,
+        stopOutPrice: exitPrice,
+        reclaimPrice: Number((exitPrice * 1.01).toFixed(2)),
+      };
+    }
+
+    onConfirmFullExit({
+      card,
+      record,
+      nextConsecLosses,
+      nextPauseUntil,
+      reclaimItem,
+      removedReclaimIds,
+    });
+    setExitingCardId(null);
+  };
+
+  if (!isUnlocked) {
+    return (
+      <section
+        aria-label="我的持股大綱卡登入提示"
+        className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6"
+      >
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2 text-slate-900 dark:text-slate-100">
+              <Lock className="w-4 h-4 text-slate-600 dark:text-slate-400" />
+              <h2 className="text-base font-display font-bold">
+                我的持股大綱卡（私密區・最多 3 檔）
+              </h2>
+            </div>
+            <p className="text-xs text-slate-600 dark:text-slate-400 max-w-2xl leading-relaxed">
+              總資金、持倉大綱進度、Day X/11 交易天數與 20 筆實驗統計皆存於個人 Firebase Firestore（僅本人 Google uid 可讀寫，未登入僅顯示公開觀察池）。
+            </p>
+            {authError && (
+              <p className="text-xs font-medium text-red-600 dark:text-red-400">{authError}</p>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              disabled={!authReady || authBusy}
+              onClick={onSignInGoogle}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 hover:opacity-90 disabled:opacity-50 whitespace-nowrap"
+            >
+              <Cloud className="w-3.5 h-3.5" />
+              {!authReady ? '檢查登入狀態...' : authBusy ? '登入中...' : 'Google 登入啟用大綱卡'}
+            </button>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section aria-label="我的持股大綱卡" className="space-y-4">
+      {cloudQuotaFallback && (
+        <div className="rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 px-4 py-3 text-xs text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
+          <span>
+            Firebase Firestore 免費額度已達上限（太平洋時間午夜重置），系統已自動切換為本機儲存保護您的操作紀錄。
+          </span>
+          <a
+            href={FIRESTORE_UPGRADE_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="font-semibold underline underline-offset-2 whitespace-nowrap"
+          >
+            前往 Firebase Console 查看額度
+          </a>
+        </div>
+      )}
+
+      {/* 標題與總資金控制列 */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 className="text-base font-display font-bold text-slate-900 dark:text-slate-100">
+              我的持股大綱卡
+            </h2>
+            <span className="text-xs font-mono tabular-nums text-slate-500">
+              {activeCards.length} / 3 檔
+            </span>
+            <span className="text-xs text-slate-500">·</span>
+            <span className="text-xs text-slate-500">
+              {fbUser
+                ? `雲端同步：${fbUser.email || fbUser.uid}`
+                : '本機備援儲存（Firestore 額度超限自動降級）'}
+            </span>
+            {cloudSyncStatus && (
+              <span className="text-xs text-amber-700 dark:text-amber-400 font-medium">
+                · {cloudSyncStatus}
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            進場分兩批 · 硬停損結構低點 · +5% 保本 · +7.5% 賣一半改守 5EMA · Day 5 檢查 / Day 11 結算
+          </p>
+        </div>
+
+        {/* 總資金輸入（自動決定全部試算股數） */}
+        <div className="flex items-center gap-2">
+          <label
+            htmlFor="total-capital-input"
+            className="text-xs font-medium text-slate-600 dark:text-slate-400 whitespace-nowrap"
+          >
+            總資金 (NT$)
+          </label>
+          <input
+            id="total-capital-input"
+            type="number"
+            min={0}
+            step={50000}
+            value={capitalDraft}
+            onChange={(e) => setCapitalDraft(e.target.value)}
+            onBlur={handleCapitalBlur}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') handleCapitalBlur();
+            }}
+            placeholder="例如 1000000"
+            className="w-36 px-3 py-1.5 text-xs font-mono tabular-nums border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 rounded-lg text-right focus:outline-none focus:border-slate-900 dark:focus:border-slate-100"
+          />
+        </div>
+      </div>
+
+      {/* 持股大綱卡格線（最多 3 檔） */}
+      {activeCards.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900/60 p-8 text-center space-y-1.5">
+          <div className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+            目前尚無進行中的持股大綱卡
+          </div>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            請從下方「籌碼前三名觀察池」點一下「加入大綱卡」，系統會自動帶入昨收參考價、結構停損與分批股數並同步至雲端。
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          {activeCards.map((card) => {
+            const stock = data?.stocks?.[card.code];
+            const daysHeld =
+              card.stage === 'planned'
+                ? 0
+                : countTradingDaysHeld(card.entryDate, data?.trading_dates, data?.trade_date ?? null);
+            const alert = evaluateCardAlerts(card, stock, daysHeld);
+            const dayProgressPct = Math.min(100, Math.round((daysHeld / 11) * 100));
+
+            const borderClass =
+              alert.severity === 'danger'
+                ? 'border-red-400 dark:border-red-700 bg-red-50/40 dark:bg-red-950/20'
+                : alert.severity === 'success'
+                  ? 'border-emerald-400 dark:border-emerald-700 bg-emerald-50/30 dark:bg-emerald-950/20'
+                  : alert.severity === 'warning'
+                    ? 'border-amber-400 dark:border-amber-700 bg-amber-50/30 dark:bg-amber-950/20'
+                    : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900';
+
+            const totalShares = card.tranche1Shares + card.tranche2Shares;
+            const isExiting = exitingCardId === card.id;
+
+            return (
+              <article
+                key={card.id}
+                className={`rounded-xl border ${borderClass} p-4 flex flex-col justify-between gap-4 transition-colors`}
+              >
+                <div className="space-y-3.5">
+                  {/* 卡片頂部：代號名稱 + 價格 + 刪除 */}
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="flex items-baseline gap-2">
+                        <span className="text-base font-mono font-bold text-slate-900 dark:text-slate-100">
+                          {card.code}
+                        </span>
+                        <span className="text-sm font-semibold text-slate-800 dark:text-slate-200">
+                          {card.name}
+                        </span>
+                      </div>
+                      <div className="text-xs font-medium text-slate-600 dark:text-slate-400 mt-0.5">
+                        {STAGE_LABEL[card.stage]}
+                      </div>
+                    </div>
+
+                    <div className="flex items-start gap-2">
+                      <div className="text-right">
+                        <div className="text-base font-mono tabular-nums font-bold text-slate-900 dark:text-slate-100">
+                          {alert.refPrice !== null ? alert.refPrice.toFixed(2) : '無報價'}
+                        </div>
+                        <div
+                          className={`text-[11px] font-mono tabular-nums font-semibold ${
+                            alert.pnlPct === null
+                              ? 'text-slate-400'
+                              : alert.pnlPct >= 0
+                                ? 'text-red-600 dark:text-red-400'
+                                : 'text-emerald-600 dark:text-emerald-400'
+                          }`}
+                        >
+                          {alert.pnlPct !== null
+                            ? `${alert.pnlPct > 0 ? '+' : ''}${alert.pnlPct.toFixed(2)}%`
+                            : '--'}{' '}
+                          <span className="font-normal text-slate-400">· {alert.refPriceLabel}</span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteCard(card.id)}
+                        className="p-1 text-slate-400 hover:text-red-600 rounded"
+                        aria-label={`移除 ${card.code} 大綱卡`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* 觸價 / 天數動態提醒條 */}
+                  {alert.headlineAlert && (
+                    <div
+                      className={`px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-2 ${
+                        alert.severity === 'danger'
+                          ? 'bg-red-100 dark:bg-red-900/50 text-red-800 dark:text-red-200'
+                          : alert.severity === 'success'
+                            ? 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-200'
+                            : 'bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200'
+                      }`}
+                    >
+                      {alert.severity === 'success' ? (
+                        <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      ) : (
+                        <AlertTriangle className="w-4 h-4 shrink-0" />
+                      )}
+                      <span>{alert.headlineAlert}</span>
+                    </div>
+                  )}
+
+                  {/* Day X/11 交易日進度條 */}
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-mono tabular-nums font-semibold text-slate-800 dark:text-slate-200">
+                        {card.stage === 'planned' ? 'Day 0 / 11（尚未進場）' : `Day ${daysHeld} / 11`}
+                      </span>
+                      <span className="text-[11px] font-mono tabular-nums text-slate-500">
+                        {card.entryDate ? `進場日 ${card.entryDate}` : '點「已買進」開始計日'}
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-slate-200/80 dark:bg-slate-800 overflow-hidden">
+                      <div
+                        className={`h-full transition-all ${
+                          daysHeld >= 11
+                            ? 'bg-red-600'
+                            : daysHeld >= 5
+                              ? 'bg-amber-500'
+                              : 'bg-slate-900 dark:bg-slate-100'
+                        }`}
+                        style={{ width: `${dayProgressPct}%` }}
+                      />
+                    </div>
+                    <div className="flex justify-between text-[10px] text-slate-400 font-mono">
+                      <span>Day 1</span>
+                      <span className={daysHeld >= 5 ? 'text-amber-600 dark:text-amber-400 font-semibold' : ''}>
+                        Day 5 檢查
+                      </span>
+                      <span className={daysHeld >= 11 ? 'text-red-600 dark:text-red-400 font-semibold' : ''}>
+                        Day 11 結算
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* 紀律四價位表 */}
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="text-slate-500">進場參考</span>
+                      <input
+                        type="number"
+                        step="0.05"
+                        value={card.entryPrice}
+                        onChange={(e) => {
+                          const p = Number(e.target.value);
+                          if (p > 0) {
+                            onUpdateCardLevels({
+                              ...card,
+                              entryPrice: p,
+                              breakevenPrice: Number((p * 1.05).toFixed(2)),
+                              tp1Price: Number((p * 1.075).toFixed(2)),
+                            });
+                          }
+                        }}
+                        aria-label={`${card.code} 進場價`}
+                        className="w-20 px-1.5 py-0.5 text-right font-mono tabular-nums font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 rounded"
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between">
+                      <span className="text-red-600 dark:text-red-400 font-medium">硬停損</span>
+                      <input
+                        type="number"
+                        step="0.05"
+                        value={card.hardStopPrice}
+                        onChange={(e) => {
+                          const s = Number(e.target.value);
+                          if (s > 0) {
+                            onUpdateCardLevels({
+                              ...card,
+                              hardStopPrice: s,
+                            });
+                          }
+                        }}
+                        aria-label={`${card.code} 硬停損價`}
+                        className="w-20 px-1.5 py-0.5 text-right font-mono tabular-nums font-semibold text-red-700 dark:text-red-400 border border-red-200 dark:border-red-900 bg-white dark:bg-slate-950 rounded"
+                      />
+                    </div>
+
+                    <div className="flex items-center justify-between">
+                      <span className="text-slate-500">+5% 保本</span>
+                      <span
+                        className={`font-mono tabular-nums font-semibold ${
+                          alert.hitBreakeven || alert.hitTp1
+                            ? 'text-emerald-700 dark:text-emerald-400'
+                            : 'text-slate-800 dark:text-slate-200'
+                        }`}
+                      >
+                        {card.breakevenPrice.toFixed(2)}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between">
+                      <span className="text-emerald-700 dark:text-emerald-400 font-medium">+7.5% 賣半</span>
+                      <span
+                        className={`font-mono tabular-nums font-bold ${
+                          alert.hitTp1
+                            ? 'text-emerald-700 dark:text-emerald-400'
+                            : 'text-slate-900 dark:text-slate-100'
+                        }`}
+                      >
+                        {card.tp1Price.toFixed(2)}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between">
+                      <span className="text-slate-500">守 5EMA</span>
+                      <span
+                        className={`font-mono tabular-nums font-semibold ${
+                          alert.hitEma5Break
+                            ? 'text-red-600 dark:text-red-400'
+                            : 'text-slate-800 dark:text-slate-200'
+                        }`}
+                      >
+                        {stock?.ema5 !== null && stock?.ema5 !== undefined ? stock.ema5.toFixed(2) : '無資料'}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between">
+                      <span className="text-slate-500">盤中查價</span>
+                      <input
+                        type="number"
+                        step="0.1"
+                        placeholder="收盤價"
+                        value={card.livePriceOverride ?? ''}
+                        onChange={(e) => {
+                          const v = e.target.value.trim();
+                          onUpdateCardLevels({
+                            ...card,
+                            livePriceOverride: v === '' ? null : Number(v),
+                          });
+                        }}
+                        aria-label={`${card.code} 盤中參考價`}
+                        className="w-20 px-1.5 py-0.5 text-right font-mono tabular-nums text-[11px] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 rounded"
+                      />
+                    </div>
+                  </div>
+
+                  {/* 分批股數資訊 */}
+                  <div className="flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-400 pt-1">
+                    <span className="font-mono tabular-nums">
+                      分兩批：{card.tranche1Shares.toLocaleString()} + {card.tranche2Shares.toLocaleString()} 股（共{' '}
+                      {totalShares.toLocaleString()} 股）
+                    </span>
+                    {card.stage === 'bought' && (
+                      <button
+                        type="button"
+                        onClick={() => handleToggleTranche2(card)}
+                        className="underline underline-offset-2 text-slate-700 dark:text-slate-300"
+                      >
+                        {card.tranche2Filled ? '兩批皆進' : '目前第一批'}
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* 底部三顆狀態操作鈕 或 全出結算確認區 */}
+                {isExiting ? (
+                  <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2.5 text-xs">
+                    <div className="font-semibold text-slate-800 dark:text-slate-200">
+                      確認全出並寫入 20 筆實驗紀錄
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        type="number"
+                        step="0.05"
+                        value={exitPriceInput}
+                        onChange={(e) => setExitPriceInput(e.target.value)}
+                        placeholder="出場價"
+                        className="px-2.5 py-1.5 font-mono tabular-nums border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 rounded-lg"
+                      />
+                      <select
+                        value={exitTypeInput}
+                        onChange={(e) =>
+                          setExitTypeInput(e.target.value as ExperimentTradeRecord['exitType'])
+                        }
+                        className="px-2 py-1.5 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 rounded-lg"
+                      >
+                        <option value="tp_ema5">停利 / 破 5EMA</option>
+                        <option value="hard_stop">硬停損（加買回監控）</option>
+                        <option value="day11_settle">Day 11 結算</option>
+                        <option value="manual">其他紀律出場</option>
+                      </select>
+                    </div>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => confirmFullExit(card, daysHeld)}
+                        className="flex-1 py-1.5 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 font-semibold"
+                      >
+                        確認結算全出
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setExitingCardId(null)}
+                        className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300"
+                      >
+                        取消
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-3 gap-2 pt-3 border-t border-slate-200/80 dark:border-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => handleMarkBought(card)}
+                      className={`py-2 text-xs font-semibold rounded-lg border transition-colors ${
+                        card.stage === 'bought'
+                          ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 border-slate-900 dark:border-slate-100'
+                          : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      已買進
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleMarkHalfSold(card)}
+                      className={`py-2 text-xs font-semibold rounded-lg border transition-colors ${
+                        card.stage === 'half_sold'
+                          ? 'bg-emerald-700 text-white border-emerald-700'
+                          : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      已賣一半
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openExitDrawer(card, alert.refPrice)}
+                      className="py-2 text-xs font-semibold rounded-lg border border-red-300 dark:border-red-800 text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
+                    >
+                      已全出
+                    </button>
+                  </div>
+                )}
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      {/* 停損後「帶量站回賣價 +1% 買回」監控列（當日不買回） */}
+      {reclaimEvals.length > 0 && (
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-2.5">
+          <div className="flex items-center justify-between text-xs">
+            <div className="flex items-center gap-1.5 font-semibold text-slate-900 dark:text-slate-100">
+              <RotateCcw className="w-3.5 h-3.5 text-slate-600 dark:text-slate-400" />
+              停損後買回觀察（隔日帶量站回賣價 +1% 可買回 · 當日嚴禁買回）
+            </div>
+            <span className="text-[11px] text-slate-500">目前燈號上限 ≤ {trafficLight.exposureCapPct}%</span>
+          </div>
+          <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+            {reclaimEvals.map(({ item, currentPrice, sameDayBlocked, canReclaim }) => (
+              <div key={item.id} className="py-2 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="font-mono font-bold text-slate-900 dark:text-slate-100">
+                    {item.code} {item.name}
+                  </span>
+                  <span className="font-mono tabular-nums text-slate-500">
+                    停損日 {item.stopOutDate} · 賣價 {item.stopOutPrice} · 買回門檻{' '}
+                    <strong className="text-slate-900 dark:text-slate-100">{item.reclaimPrice}</strong>
+                  </span>
+                  <span className="font-mono tabular-nums text-slate-500">
+                    現價 {currentPrice !== null ? currentPrice.toFixed(2) : '無資料'}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  {sameDayBlocked ? (
+                    <span className="text-red-600 dark:text-red-400 font-semibold">當日不買回（鎖定）</span>
+                  ) : canReclaim ? (
+                    <button
+                      type="button"
+                      onClick={() => onReclaimAddCard(item.code, item.name, currentPrice ?? item.reclaimPrice)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-700 text-white font-semibold hover:bg-emerald-800"
+                    >
+                      <RefreshCw className="w-3 h-3" /> 達標・重新加入大綱卡
+                    </button>
+                  ) : (
+                    <span className="text-slate-500">尚未站回 +1%</span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => onRemoveReclaim(item.id)}
+                    className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 px-1"
+                    aria-label={`移除 ${item.code} 買回監控`}
+                  >
+                    ✕
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+};

@@ -1,0 +1,300 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Reusable Primitives (Denial-of-Wallet order: Auth -> Static Validation -> Relational DB Read)
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidDateOpt(val) {
+      return val is string && val.size() <= 10 && val.matches('^(\\d{4}-\\d{2}-\\d{2})?$');
+    }
+
+    function isValidDateReq(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidTickerCode(val) {
+      return val is string && val.size() >= 1 && val.size() <= 12 && val.matches('^[A-Z0-9]+$');
+    }
+
+    function parentUserExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // 3. Entity Validation Blueprints (Synchronized verbatim with firebase-blueprint.json)
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'ownerUid', 'totalCapital', 'manualCrashMode', 'halfPositionExperiment',
+          'experimentTarget', 'consecutiveLosses', 'pauseUntilDate',
+          'theme', 'regime', 'maMode', 'watchlist', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'totalCapital', 'manualCrashMode', 'halfPositionExperiment',
+          'experimentTarget', 'consecutiveLosses', 'pauseUntilDate',
+          'theme', 'regime', 'maMode', 'watchlist', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerUid) &&
+        data.ownerUid == request.auth.uid &&
+        data.ownerUid == userId &&
+        data.totalCapital is number && data.totalCapital >= 0 && data.totalCapital <= 100000000000 &&
+        data.manualCrashMode is bool &&
+        data.halfPositionExperiment is bool &&
+        data.experimentTarget is number && data.experimentTarget >= 1 && data.experimentTarget <= 200 &&
+        data.consecutiveLosses is number && data.consecutiveLosses >= 0 && data.consecutiveLosses <= 100 &&
+        isValidDateOpt(data.pauseUntilDate) &&
+        data.theme is string && data.theme.size() <= 10 && data.theme in ['light', 'dark'] &&
+        data.regime is string && data.regime.size() <= 20 && data.regime in ['panic', 'stabilize', 'repair', 'trend'] &&
+        data.maMode is string && data.maMode.size() <= 10 && data.maMode in ['ma60', 'ma47'] &&
+        data.watchlist is list && data.watchlist.size() <= 50 &&
+        (data.watchlist.size() == 0 || (data.watchlist[0] is string && data.watchlist[0].size() <= 12)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBlueprintCard(data, userId) {
+      return data.keys().hasAll([
+          'ownerUid', 'code', 'name', 'market', 'stage', 'entryDate',
+          'entryPrice', 'hardStopPrice', 'tranche1Shares', 'tranche2Shares',
+          'tranche2Filled', 'tp1Price', 'breakevenPrice', 'livePriceOverride',
+          'note', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'code', 'name', 'market', 'stage', 'entryDate',
+          'entryPrice', 'hardStopPrice', 'tranche1Shares', 'tranche2Shares',
+          'tranche2Filled', 'tp1Price', 'breakevenPrice', 'livePriceOverride',
+          'note', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerUid) &&
+        data.ownerUid == request.auth.uid &&
+        data.ownerUid == userId &&
+        isValidTickerCode(data.code) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 40 &&
+        data.market is string && data.market.size() <= 10 && data.market in ['TWSE', 'TPEX'] &&
+        data.stage is string && data.stage.size() <= 20 && data.stage in ['planned', 'bought', 'half_sold', 'exited'] &&
+        isValidDateOpt(data.entryDate) &&
+        (data.stage == 'planned' || isValidDateReq(data.entryDate)) &&
+        data.entryPrice is number && data.entryPrice > 0 && data.entryPrice <= 1000000 &&
+        data.hardStopPrice is number && data.hardStopPrice > 0 && data.hardStopPrice <= 1000000 &&
+        data.tranche1Shares is number && data.tranche1Shares >= 0 && data.tranche1Shares <= 100000000 &&
+        data.tranche2Shares is number && data.tranche2Shares >= 0 && data.tranche2Shares <= 100000000 &&
+        data.tranche2Filled is bool &&
+        data.tp1Price is number && data.tp1Price > 0 && data.tp1Price <= 1000000 &&
+        data.breakevenPrice is number && data.breakevenPrice > 0 && data.breakevenPrice <= 1000000 &&
+        data.livePriceOverride is number && data.livePriceOverride >= 0 && data.livePriceOverride <= 1000000 &&
+        data.note is string && data.note.size() <= 300 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidExperimentTrade(data, userId) {
+      return data.keys().hasAll([
+          'ownerUid', 'code', 'name', 'entryDate', 'exitDate',
+          'entryPrice', 'exitPrice', 'shares', 'pnlNtd', 'pnlPct',
+          'outcome', 'exitType', 'daysHeld', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'code', 'name', 'entryDate', 'exitDate',
+          'entryPrice', 'exitPrice', 'shares', 'pnlNtd', 'pnlPct',
+          'outcome', 'exitType', 'daysHeld', 'createdAt'
+        ]) &&
+        isValidId(data.ownerUid) &&
+        data.ownerUid == request.auth.uid &&
+        data.ownerUid == userId &&
+        isValidTickerCode(data.code) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 40 &&
+        isValidDateReq(data.entryDate) &&
+        isValidDateReq(data.exitDate) &&
+        data.entryPrice is number && data.entryPrice > 0 && data.entryPrice <= 1000000 &&
+        data.exitPrice is number && data.exitPrice > 0 && data.exitPrice <= 1000000 &&
+        data.shares is number && data.shares >= 1 && data.shares <= 100000000 &&
+        data.pnlNtd is number && data.pnlNtd >= -1000000000 && data.pnlNtd <= 1000000000 &&
+        data.pnlPct is number && data.pnlPct >= -100 && data.pnlPct <= 10000 &&
+        data.outcome is string && data.outcome.size() <= 20 && data.outcome in ['win', 'loss', 'breakeven'] &&
+        data.exitType is string && data.exitType.size() <= 20 && data.exitType in ['tp_ema5', 'hard_stop', 'day11_settle', 'manual'] &&
+        data.daysHeld is number && data.daysHeld >= 1 && data.daysHeld <= 3650 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidStoppedReclaim(data, userId) {
+      return data.keys().hasAll([
+          'ownerUid', 'code', 'name', 'stopOutDate', 'stopOutPrice', 'reclaimPrice', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'code', 'name', 'stopOutDate', 'stopOutPrice', 'reclaimPrice', 'createdAt'
+        ]) &&
+        isValidId(data.ownerUid) &&
+        data.ownerUid == request.auth.uid &&
+        data.ownerUid == userId &&
+        isValidTickerCode(data.code) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 40 &&
+        isValidDateReq(data.stopOutDate) &&
+        data.stopOutPrice is number && data.stopOutPrice > 0 && data.stopOutPrice <= 1000000 &&
+        data.reclaimPrice is number && data.reclaimPrice > 0 && data.reclaimPrice <= 1000000 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidCustomQuote(data, userId) {
+      return data.keys().hasAll([
+          'ownerUid', 'title', 'quote', 'severity', 'enabled', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerUid', 'title', 'quote', 'severity', 'enabled', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerUid) &&
+        data.ownerUid == request.auth.uid &&
+        data.ownerUid == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+        data.quote is string && data.quote.size() >= 1 && data.quote.size() <= 400 &&
+        data.severity is string && data.severity.size() <= 10 && data.severity in ['red', 'yellow', 'green'] &&
+        data.enabled is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // 4. Collection Rules
+
+    // Root private user discipline profile
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          // Action: Update risk/capital/experiment settings
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'totalCapital', 'manualCrashMode', 'halfPositionExperiment',
+            'experimentTarget', 'consecutiveLosses', 'pauseUntilDate', 'updatedAt'
+          ]) ||
+          // Action: Update UI preferences and watchlist
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'theme', 'regime', 'maMode', 'watchlist', 'updatedAt'
+          ])
+        );
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Subcollection: Active/planned stock blueprint cards
+      match /blueprints/{cardId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(cardId) && parentUserExists(userId);
+        allow list: if isOwner(userId) && resource.data.ownerUid == request.auth.uid && parentUserExists(userId);
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(cardId) &&
+          isValidBlueprintCard(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          parentUserExists(userId);
+        allow update: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(cardId) &&
+          isValidBlueprintCard(incoming(), userId) &&
+          existing().stage != 'exited' &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().code == existing().code &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            // Action: Transition trade stage / tranche / entry date
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'stage', 'entryDate', 'tranche2Filled', 'updatedAt'
+            ]) ||
+            // Action: Adjust price levels / live check price / shares / note
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'entryPrice', 'hardStopPrice', 'tp1Price', 'breakevenPrice',
+              'tranche1Shares', 'tranche2Shares', 'livePriceOverride', 'note', 'updatedAt'
+            ])
+          ) &&
+          parentUserExists(userId);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(cardId) && parentUserExists(userId);
+      }
+
+      // Subcollection: Immutable 20-trade experiment ledger
+      match /experimentTrades/{tradeId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(tradeId) && parentUserExists(userId);
+        allow list: if isOwner(userId) && resource.data.ownerUid == request.auth.uid && parentUserExists(userId);
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(tradeId) &&
+          isValidExperimentTrade(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          parentUserExists(userId);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(tradeId) && parentUserExists(userId);
+      }
+
+      // Subcollection: Stopped-out reclaim +1% watch list
+      match /reclaimWatch/{watchId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(watchId) && parentUserExists(userId);
+        allow list: if isOwner(userId) && resource.data.ownerUid == request.auth.uid && parentUserExists(userId);
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(watchId) &&
+          isValidStoppedReclaim(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          parentUserExists(userId);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(watchId) && parentUserExists(userId);
+      }
+
+      // Subcollection: Custom Boss anti-foolishness quotes
+      match /customQuotes/{quoteId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(quoteId) && parentUserExists(userId);
+        allow list: if isOwner(userId) && resource.data.ownerUid == request.auth.uid && parentUserExists(userId);
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(quoteId) &&
+          isValidCustomQuote(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          parentUserExists(userId);
+        allow update: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(quoteId) &&
+          isValidCustomQuote(incoming(), userId) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'quote', 'severity', 'enabled', 'updatedAt'
+          ]) &&
+          parentUserExists(userId);
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(quoteId) && parentUserExists(userId);
+      }
+    }
+  }
+}

@@ -76,6 +76,30 @@ export interface SectorRankTag {
   rank: number;
 }
 
+export type TrafficLightState = 'green' | 'yellow' | 'red' | 'unknown';
+
+export interface Top3TrustPick {
+  rank: number;
+  code: string;
+  name: string;
+  market: 'TWSE' | 'TPEX';
+  sectors: string[];
+  close: number;
+  change_pct: number | null;
+  ema5: number | null;
+  low_5d: number | null;
+  atr14: number | null;
+  atr14_pct: number | null;
+  structural_stop_price: number | null;
+  upper_shadow_rate_pct: number | null;
+  trust_consec_buy_days: number;
+  trust_net_buy_million: number;
+  trust_consec_buy_million: number | null;
+  inst_trust_net_lots: number | null;
+  is_disposition: boolean | null;
+  is_attention: boolean | null;
+}
+
 export interface StockRecord {
   code: string;
   name: string;
@@ -95,8 +119,17 @@ export interface StockRecord {
   value_billion?: number | null;
   vol_ma5_lots?: number | null;
   mas?: Record<string, SmaMetric>;
+  ema5?: number | null;
+  low_5d?: number | null;
   short_entangle_pct?: number | null;
+  atr14?: number | null;
   atr14_pct?: number | null;
+  structural_stop_price?: number | null;
+  upper_shadow_rate_pct?: number | null;
+  trust_consec_buy_days?: number | null;
+  trust_net_buy_million?: number | null;
+  trust_consec_buy_million?: number | null;
+  trust_history_days?: number | null;
   ma20_bias_pct?: number | null;
   bias_60d_p85?: number | null;
   adaptive_bias_threshold?: number | null;
@@ -157,11 +190,27 @@ export interface SectorSummary {
   top3_30d: string[];
 }
 
+export interface TwiiSummary {
+  close: number | null;
+  change_pct: number | null;
+  date: string | null;
+  broke_20d_low: boolean | null;
+  ma20?: number | null;
+  ma20_dir_5d?: 'up' | 'flat' | 'down' | null;
+  dist_ma20_pct?: number | null;
+  traffic_light?: TrafficLightState;
+  crash_mode?: boolean;
+  exposure_cap_pct?: number;
+  single_risk_pct?: number;
+  traffic_light_reason?: string;
+}
+
 export interface MarketDataPayload {
   schema_version: number;
   status: 'ok' | 'awaiting_first_run' | 'no_market_data';
   last_updated_taipei: string | null;
   trade_date: string | null;
+  trading_dates?: string[];
   data_integrity: {
     total_tracked_tickers: number;
     valid_price_tickers: number;
@@ -170,9 +219,14 @@ export interface MarketDataPayload {
     tpex_source: string;
     finmind_status: 'ok' | 'no_token' | 'quota_exhausted' | string;
     finmind_requests_made: number;
+    fallback_mode?: string;
+    trust_history_days?: number;
+    is_stale?: boolean;
+    stale_reason?: string | null;
+    last_attempt_taipei?: string | null;
   };
   market: {
-    twii: { close: number | null; change_pct: number | null; date: string | null; broke_20d_low: boolean | null };
+    twii: TwiiSummary;
     twoii: { close: number | null; change_pct: number | null; date: string | null; broke_20d_low: boolean | null };
     summary: {
       twse_up: number | null;
@@ -192,6 +246,8 @@ export interface MarketDataPayload {
       vix: number | null;
     };
   };
+  top3_trust_picks?: Top3TrustPick[];
+  trust_qualified_count?: number;
   watchlist: string[];
   sectors: SectorSummary[];
   stocks: Record<string, StockRecord>;
@@ -384,6 +440,65 @@ export interface GitHubSyncConfig {
   token: string;
 }
 
+export type BlueprintStage = 'planned' | 'bought' | 'half_sold' | 'exited';
+
+export interface BlueprintCard {
+  id: string;
+  code: string;
+  name: string;
+  market: 'TWSE' | 'TPEX';
+  stage: BlueprintStage;
+  createdAt: string;
+  entryDate: string | null;
+  entryPrice: number;
+  hardStopPrice: number;
+  tranche1Shares: number;
+  tranche2Shares: number;
+  tranche2Filled: boolean;
+  tp1Price: number;
+  breakevenPrice: number;
+  livePriceOverride?: number | null;
+  note?: string;
+}
+
+export interface StoppedReclaimWatch {
+  id: string;
+  code: string;
+  name: string;
+  stopOutDate: string;
+  stopOutPrice: number;
+  reclaimPrice: number;
+}
+
+export interface ExperimentTradeRecord {
+  id: string;
+  code: string;
+  name: string;
+  entryDate: string;
+  exitDate: string;
+  entryPrice: number;
+  exitPrice: number;
+  shares: number;
+  pnlNtd: number;
+  pnlPct: number;
+  outcome: 'win' | 'loss' | 'breakeven';
+  exitType: 'tp_ema5' | 'hard_stop' | 'day11_settle' | 'manual';
+  daysHeld: number;
+}
+
+export interface DisciplineState {
+  totalCapital: number;
+  manualCrashMode: boolean;
+  halfPositionExperiment: boolean;
+  experimentTarget: number;
+  experimentTrades: ExperimentTradeRecord[];
+  consecutiveLosses: number;
+  pauseUntilDate: string | null;
+  blueprintCards: BlueprintCard[];
+  reclaimWatchlist: StoppedReclaimWatch[];
+  localUnlocked: boolean;
+}
+
 export interface UserWarRoomState {
   version: number;
   theme: 'light' | 'dark';
@@ -398,4 +513,5 @@ export interface UserWarRoomState {
   quotes: BossQuote[];
   githubSync: GitHubSyncConfig;
   firebaseConfigJson: string;
+  discipline: DisciplineState;
 }

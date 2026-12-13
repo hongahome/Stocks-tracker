@@ -1,59 +1,92 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   BarChart3,
   BookOpen,
-  ClipboardCheck,
+  Cloud,
   Flame,
+  LogOut,
   Radar,
   Settings,
+  ShieldCheck,
 } from 'lucide-react';
+import { User, onAuthStateChanged } from 'firebase/auth';
 import { BuyConfirmModal } from './components/BuyConfirmModal';
 import { JournalAndStatsTab } from './components/JournalAndStatsTab';
 import { MarketAndSectorsTab } from './components/MarketAndSectorsTab';
 import { MomentumRadarTab } from './components/MomentumRadarTab';
-import { PreMarketAndRiskTab } from './components/PreMarketAndRiskTab';
 import { SettingsBackupModal } from './components/SettingsBackupModal';
 import { TradingTrackTab } from './components/TradingTrackTab';
 import { WatchlistAndResearchTab } from './components/WatchlistAndResearchTab';
-import { REGIME_SPECS } from './constants/warroomRules';
+import { DynamicBossQuotesFooter } from './components/discipline/DynamicBossQuotesFooter';
 import {
+  FullExitPayload,
+  HoldingsBlueprintSection,
+} from './components/discipline/HoldingsBlueprintSection';
+import { MarketTrafficLightBar } from './components/discipline/MarketTrafficLightBar';
+import { Top3TrustWatchPool } from './components/discipline/Top3TrustWatchPool';
+import { BUILTIN_BOSS_QUOTES } from './constants/warroomRules';
+import { auth, signInWithGoogle, signOutGoogle } from './firebase';
+import {
+  BlueprintCard,
+  BossQuote,
+  DisciplineState,
+  GitHubSyncConfig,
   HoldingPosition,
   MarketDataPayload,
-  ParsedClosingPdf,
-  ParsedNightPdf,
   TradeJournalEntry,
   UserWarRoomState,
 } from './types/warroom';
+import {
+  calculateDisciplineSizing,
+  evaluateDataStaleness,
+  evaluateTrafficLight,
+} from './utils/disciplineCalc';
+import {
+  CloudWriteResult,
+  createCloudBlueprintCard,
+  createCloudCustomQuote,
+  createCloudExperimentTrade,
+  createCloudReclaimWatch,
+  deleteCloudBlueprintCard,
+  deleteCloudReclaimWatch,
+  loadAllUserCloudData,
+  seedInitialCloudData,
+  updateCloudBlueprintLevels,
+  updateCloudBlueprintStage,
+  updateCloudPreferences,
+  updateCloudRiskSettings,
+} from './utils/firestoreDisciplineSync';
 import { loadLocalState, saveLocalState } from './utils/storageAndSync';
 
-type ActiveModule =
-  | 'market'
-  | 'research'
-  | 'trading'
-  | 'premarket'
-  | 'journal'
-  | 'momentum';
+type ActiveModule = 'discipline' | 'sectors' | 'research' | 'trading' | 'momentum' | 'journal';
 
 const NAV_ITEMS: { id: ActiveModule; label: string; icon: React.FC<{ className?: string }> }[] = [
-  { id: 'market', label: '大盤與族群', icon: Radar },
-  { id: 'research', label: '觀察與研究', icon: BookOpen },
-  { id: 'trading', label: '交易診斷', icon: Activity },
-  { id: 'premarket', label: '劇本與巡檢', icon: ClipboardCheck },
-  { id: 'journal', label: '復盤統計', icon: BarChart3 },
+  { id: 'discipline', label: '個股紀律戰情', icon: ShieldCheck },
+  { id: 'sectors', label: '15族群雷達', icon: Radar },
+  { id: 'research', label: '自選與研究', icon: BookOpen },
+  { id: 'trading', label: '個股均線診斷', icon: Activity },
   { id: 'momentum', label: '飆股雷達', icon: Flame },
+  { id: 'journal', label: '復盤統計', icon: BarChart3 },
 ];
 
 export default function App() {
   const [userState, setUserState] = useState<UserWarRoomState>(() => loadLocalState());
   const [marketData, setMarketData] = useState<MarketDataPayload | null>(null);
   const [dataLoadError, setDataLoadError] = useState<string>('');
-  const [activeTab, setActiveTab] = useState<ActiveModule>('market');
+  const [activeTab, setActiveTab] = useState<ActiveModule>('discipline');
   const [selectedTradeCode, setSelectedTradeCode] = useState<string>('2330');
 
-  // 當日日報 PDF 解析結果僅保留在前端記憶體，不上傳伺服器
-  const [closingPdf, setClosingPdf] = useState<ParsedClosingPdf | null>(null);
-  const [nightPdf, setNightPdf] = useState<ParsedNightPdf | null>(null);
+  // Built-in provisioned Firebase Auth & Firestore sync state
+  const [authReady, setAuthReady] = useState<boolean>(false);
+  const [fbUser, setFbUser] = useState<User | null>(null);
+  const [authBusy, setAuthBusy] = useState<boolean>(false);
+  const [authError, setAuthError] = useState<string>('');
+  const [cloudSyncStatus, setCloudSyncStatus] = useState<string>('');
+  const [cloudQuotaFallback, setCloudQuotaFallback] = useState<boolean>(false);
+
+  const userStateRef = useRef<UserWarRoomState>(userState);
+  const levelTimersRef = useRef<Record<string, number>>({});
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [buyModal, setBuyModal] = useState<{
@@ -62,11 +95,10 @@ export default function App() {
     ledger: 'swing_contrarian' | 'momentum';
     stopPrice?: number | null;
   }>({ open: false, code: '2330', ledger: 'swing_contrarian' });
-
   const [journalPrefill, setJournalPrefill] = useState<Partial<TradeJournalEntry> | null>(null);
 
-  // 同步 HTML .dark class 與 localStorage
   useEffect(() => {
+    userStateRef.current = userState;
     saveLocalState(userState);
     if (userState.theme === 'dark') {
       document.documentElement.classList.add('dark');
@@ -75,7 +107,15 @@ export default function App() {
     }
   }, [userState]);
 
-  // 載入公開市場數據 data.json
+  // Clear pending debounce timers on unmount
+  useEffect(() => {
+    const timers = levelTimersRef.current;
+    return () => {
+      Object.values(timers).forEach((id) => window.clearTimeout(id));
+    };
+  }, []);
+
+  // 1. 靜態讀取 GitHub Pages 盤後 JSON（前端不直接打第三方市場 API 省額度）
   useEffect(() => {
     fetch(`./data.json?t=${Date.now()}`)
       .then((res) => {
@@ -87,12 +127,458 @@ export default function App() {
         setDataLoadError('');
       })
       .catch((err) => {
-        setDataLoadError(`無法讀取 data.json：${err instanceof Error ? err.message : String(err)}`);
+        setDataLoadError(
+          `無法讀取公開 data.json：${err instanceof Error ? err.message : String(err)}`,
+        );
       });
+  }, []);
+
+  const applyCloudWriteResult = useCallback((res: CloudWriteResult, successLabel = '雲端已同步') => {
+    if (res.ok) {
+      setCloudQuotaFallback(false);
+      setCloudSyncStatus(successLabel);
+      return;
+    }
+    if (res.quotaExceeded) {
+      setCloudQuotaFallback(true);
+      setCloudSyncStatus('Firestore 額度超限，已自動改用本機儲存');
+      return;
+    }
+    if (res.offline) {
+      setCloudSyncStatus('離線模式（已存本機）');
+      return;
+    }
+    if (res.errorMessage) {
+      setCloudSyncStatus('同步失敗（已保留本機紀錄）');
+    }
+  }, []);
+
+  const pullUserCloudData = useCallback(
+    async (user: User, seedIfEmpty: boolean) => {
+      setCloudSyncStatus('正在同步個人雲端資料...');
+      try {
+        const loaded = await loadAllUserCloudData(user.uid);
+        if (loaded.quotaExceeded) {
+          setCloudQuotaFallback(true);
+          setCloudSyncStatus('Firestore 額度超限，已自動退回本機儲存');
+          return;
+        }
+        if (loaded.offline) {
+          setCloudSyncStatus('目前離線，暫用本機紀錄');
+          return;
+        }
+
+        if (!loaded.exists) {
+          if (seedIfEmpty) {
+            const seedRes = await seedInitialCloudData(user.uid, userStateRef.current);
+            applyCloudWriteResult(seedRes, '已建立個人雲端空間');
+          } else {
+            setCloudSyncStatus('雲端尚無資料');
+          }
+          return;
+        }
+
+        const profile = loaded.profile!;
+        const mergedQuotes: BossQuote[] = [...loaded.customQuotes, ...BUILTIN_BOSS_QUOTES];
+        setUserState((prev) => ({
+          ...prev,
+          theme: profile.theme,
+          regime: profile.regime,
+          maMode: profile.maMode,
+          watchlist: profile.watchlist,
+          accountEquity: profile.totalCapital,
+          quotes: mergedQuotes,
+          discipline: {
+            ...prev.discipline,
+            totalCapital: profile.totalCapital,
+            manualCrashMode: profile.manualCrashMode,
+            halfPositionExperiment: profile.halfPositionExperiment,
+            experimentTarget: profile.experimentTarget,
+            consecutiveLosses: profile.consecutiveLosses,
+            pauseUntilDate: profile.pauseUntilDate,
+            blueprintCards: loaded.blueprintCards,
+            experimentTrades: loaded.experimentTrades,
+            reclaimWatchlist: loaded.reclaimWatchlist,
+          },
+        }));
+        setCloudQuotaFallback(false);
+        setCloudSyncStatus('雲端已同步');
+      } catch {
+        setCloudSyncStatus('雲端讀取異常，已保留本機資料');
+      }
+    },
+    [applyCloudWriteResult],
+  );
+
+  // 2. 監聽 Firebase Google 登入狀態（不自動替使用者登入）
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (user) => {
+      setFbUser(user);
+      setAuthReady(true);
+      setAuthError('');
+      if (user) {
+        void pullUserCloudData(user, true);
+      } else {
+        setCloudSyncStatus('');
+      }
+    });
+    return () => unsub();
+  }, [pullUserCloudData]);
+
+  const handleSignInGoogle = useCallback(async () => {
+    setAuthBusy(true);
+    setAuthError('');
+    try {
+      await signInWithGoogle();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (!msg.includes('popup-closed-by-user')) {
+        setAuthError(`Google 登入失敗：${msg}`);
+      }
+    } finally {
+      setAuthBusy(false);
+    }
+  }, []);
+
+  const handleSignOutGoogle = useCallback(async () => {
+    setAuthBusy(true);
+    try {
+      await signOutGoogle();
+      setCloudSyncStatus('');
+      setCloudQuotaFallback(false);
+    } finally {
+      setAuthBusy(false);
+    }
   }, []);
 
   const updateState = (patch: Partial<UserWarRoomState>) => {
     setUserState((prev) => ({ ...prev, ...patch }));
+  };
+
+  const syncPreferencesIfSignedIn = (next: UserWarRoomState) => {
+    if (!fbUser || cloudQuotaFallback) return;
+    void updateCloudPreferences(fbUser.uid, {
+      theme: next.theme,
+      regime: next.regime,
+      maMode: next.maMode,
+      watchlist: next.watchlist,
+    }).then((res) => applyCloudWriteResult(res));
+  };
+
+  const syncRiskIfSignedIn = (nextDiscipline: DisciplineState) => {
+    if (!fbUser || cloudQuotaFallback) return;
+    void updateCloudRiskSettings(fbUser.uid, nextDiscipline).then((res) =>
+      applyCloudWriteResult(res),
+    );
+  };
+
+  const handleToggleTheme = () => {
+    const nextTheme = userState.theme === 'dark' ? 'light' : 'dark';
+    const nextState: UserWarRoomState = { ...userState, theme: nextTheme };
+    setUserState(nextState);
+    syncPreferencesIfSignedIn(nextState);
+  };
+
+  const handleRegimeChange = (regime: UserWarRoomState['regime']) => {
+    const nextState: UserWarRoomState = { ...userState, regime };
+    setUserState(nextState);
+    syncPreferencesIfSignedIn(nextState);
+  };
+
+  const handleMaModeChange = (maMode: UserWarRoomState['maMode']) => {
+    const nextState: UserWarRoomState = { ...userState, maMode };
+    setUserState(nextState);
+    syncPreferencesIfSignedIn(nextState);
+  };
+
+  const handleWatchlistChange = (watchlist: string[]) => {
+    const nextState: UserWarRoomState = { ...userState, watchlist };
+    setUserState(nextState);
+    syncPreferencesIfSignedIn(nextState);
+  };
+
+  const handleUpdateGitHubSync = (githubSync: GitHubSyncConfig) => {
+    updateState({ githubSync });
+  };
+
+  const handleUpdateCapital = (totalCapital: number) => {
+    const nextDiscipline: DisciplineState = {
+      ...userState.discipline,
+      totalCapital,
+    };
+    setUserState((prev) => ({
+      ...prev,
+      accountEquity: totalCapital,
+      discipline: nextDiscipline,
+    }));
+    syncRiskIfSignedIn(nextDiscipline);
+  };
+
+  const handleToggleCrashMode = () => {
+    const nextDiscipline: DisciplineState = {
+      ...userState.discipline,
+      manualCrashMode: !userState.discipline.manualCrashMode,
+    };
+    setUserState((prev) => ({ ...prev, discipline: nextDiscipline }));
+    syncRiskIfSignedIn(nextDiscipline);
+  };
+
+  const handleToggleHalfExperiment = () => {
+    const nextDiscipline: DisciplineState = {
+      ...userState.discipline,
+      halfPositionExperiment: !userState.discipline.halfPositionExperiment,
+    };
+    setUserState((prev) => ({ ...prev, discipline: nextDiscipline }));
+    syncRiskIfSignedIn(nextDiscipline);
+  };
+
+  const handleResetLossStreak = () => {
+    const nextDiscipline: DisciplineState = {
+      ...userState.discipline,
+      consecutiveLosses: 0,
+      pauseUntilDate: null,
+    };
+    setUserState((prev) => ({ ...prev, discipline: nextDiscipline }));
+    syncRiskIfSignedIn(nextDiscipline);
+  };
+
+  // 自動環境燈號與數據時效檢查
+  const trafficLight = useMemo(
+    () => evaluateTrafficLight(marketData, userState.discipline.manualCrashMode),
+    [marketData, userState.discipline.manualCrashMode],
+  );
+  const staleness = useMemo(() => evaluateDataStaleness(marketData), [marketData]);
+
+  // 計算目前有效持股大綱卡的實際曝險金額與水位 %
+  const { currentExposureNtd, currentExposurePct } = useMemo(() => {
+    const active = userState.discipline.blueprintCards.filter(
+      (c) => c.stage === 'bought' || c.stage === 'half_sold',
+    );
+    const totalNtd = active.reduce((sum, c) => {
+      const stockPrice = c.livePriceOverride ?? marketData?.stocks?.[c.code]?.close ?? c.entryPrice;
+      const baseShares = c.tranche2Filled ? c.tranche1Shares + c.tranche2Shares : c.tranche1Shares;
+      const activeShares = c.stage === 'half_sold' ? Math.floor(baseShares / 2) : baseShares;
+      return sum + activeShares * stockPrice;
+    }, 0);
+    const cap = userState.discipline.totalCapital;
+    const pct = cap > 0 ? (totalNtd / cap) * 100 : 0;
+    return { currentExposureNtd: totalNtd, currentExposurePct: pct };
+  }, [userState.discipline.blueprintCards, userState.discipline.totalCapital, marketData]);
+
+  const handleAddBlueprintCard = (pick: {
+    code: string;
+    name: string;
+    market: 'TWSE' | 'TPEX';
+    entryPrice: number;
+    hardStopPrice: number;
+    tranche1Shares: number;
+    tranche2Shares: number;
+  }) => {
+    const newCard: BlueprintCard = {
+      id: `bp_${Date.now()}_${pick.code}`,
+      code: pick.code,
+      name: pick.name,
+      market: pick.market,
+      stage: 'planned',
+      createdAt: new Date().toISOString(),
+      entryDate: null,
+      entryPrice: pick.entryPrice,
+      hardStopPrice: pick.hardStopPrice,
+      tranche1Shares: pick.tranche1Shares,
+      tranche2Shares: pick.tranche2Shares,
+      tranche2Filled: false,
+      breakevenPrice: Number((pick.entryPrice * 1.05).toFixed(2)),
+      tp1Price: Number((pick.entryPrice * 1.075).toFixed(2)),
+      livePriceOverride: null,
+    };
+    setUserState((prev) => ({
+      ...prev,
+      discipline: {
+        ...prev.discipline,
+        blueprintCards: [newCard, ...prev.discipline.blueprintCards],
+      },
+    }));
+    if (fbUser && !cloudQuotaFallback) {
+      void createCloudBlueprintCard(fbUser.uid, newCard).then((res) =>
+        applyCloudWriteResult(res),
+      );
+    }
+  };
+
+  const handleUpdateCardStage = (updatedCard: BlueprintCard) => {
+    setUserState((prev) => ({
+      ...prev,
+      discipline: {
+        ...prev.discipline,
+        blueprintCards: prev.discipline.blueprintCards.map((c) =>
+          c.id === updatedCard.id ? updatedCard : c,
+        ),
+      },
+    }));
+    if (fbUser && !cloudQuotaFallback) {
+      void updateCloudBlueprintStage(fbUser.uid, updatedCard).then((res) =>
+        applyCloudWriteResult(res),
+      );
+    }
+  };
+
+  const handleUpdateCardLevels = (updatedCard: BlueprintCard) => {
+    setUserState((prev) => ({
+      ...prev,
+      discipline: {
+        ...prev.discipline,
+        blueprintCards: prev.discipline.blueprintCards.map((c) =>
+          c.id === updatedCard.id ? updatedCard : c,
+        ),
+      },
+    }));
+    if (fbUser && !cloudQuotaFallback) {
+      const existingTimer = levelTimersRef.current[updatedCard.id];
+      if (existingTimer) window.clearTimeout(existingTimer);
+      levelTimersRef.current[updatedCard.id] = window.setTimeout(() => {
+        void updateCloudBlueprintLevels(fbUser.uid, updatedCard).then((res) =>
+          applyCloudWriteResult(res),
+        );
+      }, 600);
+    }
+  };
+
+  const handleDeleteCard = (cardId: string) => {
+    setUserState((prev) => ({
+      ...prev,
+      discipline: {
+        ...prev.discipline,
+        blueprintCards: prev.discipline.blueprintCards.filter((c) => c.id !== cardId),
+      },
+    }));
+    if (fbUser && !cloudQuotaFallback) {
+      void deleteCloudBlueprintCard(fbUser.uid, cardId).then((res) =>
+        applyCloudWriteResult(res),
+      );
+    }
+  };
+
+  const handleConfirmFullExit = (payload: FullExitPayload) => {
+    const { card, record, nextConsecLosses, nextPauseUntil, reclaimItem, removedReclaimIds } =
+      payload;
+    let nextReclaim = userState.discipline.reclaimWatchlist.filter(
+      (r) => !removedReclaimIds.includes(r.id),
+    );
+    if (reclaimItem) {
+      nextReclaim = [reclaimItem, ...nextReclaim].slice(0, 8);
+    }
+
+    const nextDiscipline: DisciplineState = {
+      ...userState.discipline,
+      blueprintCards: userState.discipline.blueprintCards.filter((c) => c.id !== card.id),
+      experimentTrades: [record, ...userState.discipline.experimentTrades],
+      consecutiveLosses: nextConsecLosses,
+      pauseUntilDate: nextPauseUntil,
+      reclaimWatchlist: nextReclaim,
+    };
+
+    setUserState((prev) => ({
+      ...prev,
+      discipline: nextDiscipline,
+    }));
+
+    if (fbUser && !cloudQuotaFallback) {
+      void (async () => {
+        const resDel = await deleteCloudBlueprintCard(fbUser.uid, card.id);
+        if (!resDel.ok) {
+          applyCloudWriteResult(resDel);
+          return;
+        }
+        const resTrade = await createCloudExperimentTrade(fbUser.uid, record);
+        if (!resTrade.ok) {
+          applyCloudWriteResult(resTrade);
+          return;
+        }
+        for (const oldId of removedReclaimIds) {
+          await deleteCloudReclaimWatch(fbUser.uid, oldId);
+        }
+        if (reclaimItem) {
+          const resRec = await createCloudReclaimWatch(fbUser.uid, reclaimItem);
+          if (!resRec.ok) {
+            applyCloudWriteResult(resRec);
+            return;
+          }
+        }
+        const resRisk = await updateCloudRiskSettings(fbUser.uid, nextDiscipline);
+        applyCloudWriteResult(resRisk, '已結算並同步雲端');
+      })();
+    }
+  };
+
+  const handleRemoveReclaim = (watchId: string) => {
+    setUserState((prev) => ({
+      ...prev,
+      discipline: {
+        ...prev.discipline,
+        reclaimWatchlist: prev.discipline.reclaimWatchlist.filter((r) => r.id !== watchId),
+      },
+    }));
+    if (fbUser && !cloudQuotaFallback) {
+      void deleteCloudReclaimWatch(fbUser.uid, watchId).then((res) =>
+        applyCloudWriteResult(res),
+      );
+    }
+  };
+
+  const handleReclaimAddCard = (code: string, name: string, refPrice: number) => {
+    const st = marketData?.stocks?.[code];
+    const stopPrice =
+      st?.structural_stop_price && st.structural_stop_price < refPrice
+        ? st.structural_stop_price
+        : Number((refPrice * 0.94).toFixed(2));
+    const sizing = calculateDisciplineSizing({
+      totalCapital: userState.discipline.totalCapital,
+      entryPrice: refPrice,
+      hardStopPrice: stopPrice,
+      exposureCapPct: trafficLight.exposureCapPct,
+      singleRiskPct: trafficLight.singleRiskPct,
+      consecutiveLosses: userState.discipline.consecutiveLosses,
+      halfPositionExperiment: userState.discipline.halfPositionExperiment,
+      currentExposureNtd,
+    });
+    handleAddBlueprintCard({
+      code,
+      name,
+      market: st?.market ?? 'TWSE',
+      entryPrice: refPrice,
+      hardStopPrice: stopPrice,
+      tranche1Shares: sizing.tranche1Shares,
+      tranche2Shares: sizing.tranche2Shares,
+    });
+  };
+
+  const handleAddCustomQuote = (q: BossQuote) => {
+    setUserState((prev) => ({ ...prev, quotes: [q, ...prev.quotes] }));
+    if (fbUser && !cloudQuotaFallback) {
+      void createCloudCustomQuote(fbUser.uid, q).then((res) => applyCloudWriteResult(res));
+    }
+  };
+
+  const handleManualPushCloud = async () => {
+    if (!fbUser) return;
+    setCloudSyncStatus('正在同步至雲端...');
+    const res = await seedInitialCloudData(fbUser.uid, userStateRef.current);
+    if (res.ok) {
+      const riskRes = await updateCloudRiskSettings(fbUser.uid, userStateRef.current.discipline);
+      if (!riskRes.ok) {
+        applyCloudWriteResult(riskRes);
+        return;
+      }
+      const prefRes = await updateCloudPreferences(fbUser.uid, {
+        theme: userStateRef.current.theme,
+        regime: userStateRef.current.regime,
+        maMode: userStateRef.current.maMode,
+        watchlist: userStateRef.current.watchlist,
+      });
+      applyCloudWriteResult(prefRes, '已同步至雲端');
+    } else {
+      applyCloudWriteResult(res);
+    }
   };
 
   const handleSelectStockForTrade = (code: string) => {
@@ -102,7 +588,7 @@ export default function App() {
 
   const handleConfirmBuy = (newHolding: HoldingPosition) => {
     updateState({ holdings: [newHolding, ...userState.holdings] });
-    setActiveTab(newHolding.ledger === 'momentum' ? 'momentum' : 'premarket');
+    setActiveTab(newHolding.ledger === 'momentum' ? 'momentum' : 'discipline');
   };
 
   const handleTransferToJournal = (h: HoldingPosition, currentPrice: number | null) => {
@@ -134,17 +620,17 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
-      {/* Top Bar Contract: 3 zones separated by gap-8 */}
-      <header className="sticky top-0 z-30 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 lg:px-6 h-14 flex items-center justify-between gap-8">
+      {/* 3-Zone Top Bar */}
+      <header className="sticky top-0 z-30 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 lg:px-6 h-14 flex items-center justify-between gap-6">
         <a
           href="#top"
           onClick={(e) => {
             e.preventDefault();
-            setActiveTab('market');
+            setActiveTab('discipline');
           }}
           className="text-base font-display font-bold tracking-tight text-slate-900 dark:text-slate-100 whitespace-nowrap shrink-0"
         >
-          台股波段與飆股戰情室
+          老大紀律・個股戰情室
         </a>
 
         <nav className="hidden lg:flex items-center gap-6 text-sm font-medium">
@@ -167,15 +653,49 @@ export default function App() {
           })}
         </nav>
 
-        <div className="shrink-0">
-          <button
-            type="button"
-            onClick={() => setSettingsOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-lg hover:opacity-90 whitespace-nowrap shrink-0"
-          >
-            <Settings className="w-3.5 h-3.5" />
-            備份與同步
-          </button>
+        <div className="flex items-center gap-2 shrink-0">
+          {fbUser ? (
+            <>
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
+              >
+                <Cloud className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                {fbUser.email?.split('@')[0] || '已登入'}
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleSignOutGoogle()}
+                className="p-2 text-slate-500 hover:text-red-600 dark:hover:text-red-400 rounded-lg"
+                aria-label="登出 Google 帳號"
+                title="登出"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                disabled={!authReady || authBusy}
+                onClick={() => void handleSignInGoogle()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-lg hover:opacity-90 disabled:opacity-50 whitespace-nowrap shrink-0"
+              >
+                <Cloud className="w-3.5 h-3.5" />
+                {authBusy ? '登入中...' : 'Google 登入'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(true)}
+                className="p-2 text-slate-500 hover:text-slate-900 dark:hover:text-slate-100 rounded-lg"
+                aria-label="開啟設定與備份"
+                title="設定與備份"
+              >
+                <Settings className="w-4 h-4" />
+              </button>
+            </>
+          )}
         </div>
       </header>
 
@@ -200,38 +720,86 @@ export default function App() {
         })}
       </nav>
 
-      <div className="flex-1 max-w-[1440px] w-full mx-auto px-4 lg:px-6 py-6 space-y-5">
-        {/* 公開數據與當前風控列 */}
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
-          <div>
-            當前環境：{REGIME_SPECS[userState.regime].label} · 單筆風險上限 {REGIME_SPECS[userState.regime].singleRiskPct}% · 總計畫風險上限{' '}
-            {REGIME_SPECS[userState.regime].totalOpenRiskPct}%
+      <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 lg:px-6 py-6 space-y-6">
+        {dataLoadError && (
+          <div className="px-4 py-3 rounded-xl border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/30 text-xs text-red-700 dark:text-red-300 font-medium">
+            {dataLoadError}
           </div>
-          <div>
-            {dataLoadError ? (
-              <span className="text-red-600 dark:text-red-400">{dataLoadError}</span>
-            ) : marketData?.status === 'awaiting_first_run' ? (
-              <span>公開市場數據：尚未執行首次盤後抓取 (update_daily.py)，所有數據誠實顯示無資料</span>
-            ) : (
-              <span>
-                盤後數據更新：{marketData?.last_updated_taipei ?? '--'} · 交易日 {marketData?.trade_date ?? '--'}
-              </span>
-            )}
-          </div>
-        </div>
+        )}
 
-        {activeTab === 'market' && (
+        {/* 主分頁：四層式「老大框架停損紀律」個股一站式戰情室 */}
+        {activeTab === 'discipline' && (
+          <div className="space-y-6">
+            {/* 第一層：頂部大盤環境燈號條 + 20 筆半倉實驗進度 */}
+            <MarketTrafficLightBar
+              trafficLight={trafficLight}
+              staleness={staleness}
+              discipline={userState.discipline}
+              currentExposurePct={currentExposurePct}
+              isSignedIn={Boolean(fbUser)}
+              cloudQuotaFallback={cloudQuotaFallback}
+              onSignInGoogle={() => void handleSignInGoogle()}
+              onToggleCrashMode={handleToggleCrashMode}
+              onToggleHalfExperiment={handleToggleHalfExperiment}
+              onResetLossStreak={handleResetLossStreak}
+            />
+
+            {/* 第二層：我的持股大綱卡（登入置頂，最多 3 檔） */}
+            <HoldingsBlueprintSection
+              data={marketData}
+              discipline={userState.discipline}
+              trafficLight={trafficLight}
+              authReady={authReady}
+              fbUser={fbUser}
+              authBusy={authBusy}
+              authError={authError}
+              cloudSyncStatus={cloudSyncStatus}
+              cloudQuotaFallback={cloudQuotaFallback}
+              onSignInGoogle={() => void handleSignInGoogle()}
+              onUpdateCapital={handleUpdateCapital}
+              onUpdateCardStage={handleUpdateCardStage}
+              onUpdateCardLevels={handleUpdateCardLevels}
+              onDeleteCard={handleDeleteCard}
+              onConfirmFullExit={handleConfirmFullExit}
+              onRemoveReclaim={handleRemoveReclaim}
+              onReclaimAddCard={handleReclaimAddCard}
+            />
+
+            {/* 第三層：籌碼前三名觀察池（投信連買≥3天依買超金額前三名） */}
+            <Top3TrustWatchPool
+              data={marketData}
+              discipline={userState.discipline}
+              trafficLight={trafficLight}
+              currentExposureNtd={currentExposureNtd}
+              isSignedIn={Boolean(fbUser)}
+              cloudQuotaFallback={cloudQuotaFallback}
+              onSignInGoogle={() => void handleSignInGoogle()}
+              onAddBlueprintCard={handleAddBlueprintCard}
+            />
+
+            {/* 第四層：底部老大防呆語錄（依燈號動態顯示） + 隱藏緊急匯入入口 */}
+            <DynamicBossQuotesFooter
+              trafficLight={trafficLight}
+              consecutiveLosses={fbUser || cloudQuotaFallback ? userState.discipline.consecutiveLosses : 0}
+              userQuotes={userState.quotes}
+              onAddCustomQuote={handleAddCustomQuote}
+              onEmergencyImportDataJson={(payload) => {
+                setMarketData(payload);
+                setDataLoadError('');
+              }}
+            />
+          </div>
+        )}
+
+        {/* 保留既有進階次分頁（不弄壞現有功能；已移除盤後 PDF 解析區） */}
+        {activeTab === 'sectors' && (
           <MarketAndSectorsTab
             data={marketData}
             regime={userState.regime}
-            onRegimeChange={(r) => updateState({ regime: r })}
-            accountEquity={userState.accountEquity}
+            onRegimeChange={handleRegimeChange}
+            accountEquity={userState.discipline.totalCapital || userState.accountEquity}
             holdings={userState.holdings}
             maMode={userState.maMode}
-            closingPdf={closingPdf}
-            nightPdf={nightPdf}
-            onClosingPdfParsed={setClosingPdf}
-            onNightPdfParsed={setNightPdf}
             onSelectStockForTrade={handleSelectStockForTrade}
           />
         )}
@@ -240,7 +808,7 @@ export default function App() {
           <WatchlistAndResearchTab
             data={marketData}
             watchlist={userState.watchlist}
-            onWatchlistChange={(next) => updateState({ watchlist: next })}
+            onWatchlistChange={handleWatchlistChange}
             research={userState.research}
             onResearchChange={(code, item) =>
               updateState({ research: { ...userState.research, [code]: item } })
@@ -257,9 +825,9 @@ export default function App() {
           <TradingTrackTab
             data={marketData}
             maMode={userState.maMode}
-            onMaModeChange={(m) => updateState({ maMode: m })}
+            onMaModeChange={handleMaModeChange}
             regime={userState.regime}
-            accountEquity={userState.accountEquity}
+            accountEquity={userState.discipline.totalCapital || userState.accountEquity}
             selectedCode={selectedTradeCode}
             onSelectCode={setSelectedTradeCode}
             quotes={userState.quotes}
@@ -270,41 +838,12 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'premarket' && (
-          <PreMarketAndRiskTab
-            data={marketData}
-            regime={userState.regime}
-            maMode={userState.maMode}
-            accountEquity={userState.accountEquity}
-            onEquityChange={(eq) => updateState({ accountEquity: eq })}
-            scenarios={userState.scenarios}
-            onScenariosChange={(sc) => updateState({ scenarios: sc })}
-            holdings={userState.holdings}
-            onHoldingsChange={(h) => updateState({ holdings: h })}
-            onOpenBuyModal={(code) =>
-              setBuyModal({ open: true, code, ledger: 'swing_contrarian' })
-            }
-            onTransferToJournal={handleTransferToJournal}
-          />
-        )}
-
-        {activeTab === 'journal' && (
-          <JournalAndStatsTab
-            journal={userState.journal}
-            onJournalChange={(jr) => updateState({ journal: jr })}
-            accountEquity={userState.accountEquity}
-            regime={userState.regime}
-            prefillEntry={journalPrefill}
-            onClearPrefill={() => setJournalPrefill(null)}
-          />
-        )}
-
         {activeTab === 'momentum' && (
           <MomentumRadarTab
             data={marketData}
             regime={userState.regime}
             maMode={userState.maMode}
-            accountEquity={userState.accountEquity}
+            accountEquity={userState.discipline.totalCapital || userState.accountEquity}
             research={userState.research}
             onResearchChange={(code, item) =>
               updateState({ research: { ...userState.research, [code]: item } })
@@ -317,14 +856,46 @@ export default function App() {
             onTransferToJournal={handleTransferToJournal}
           />
         )}
-      </div>
+
+        {activeTab === 'journal' && (
+          <JournalAndStatsTab
+            journal={userState.journal}
+            onJournalChange={(jr) => updateState({ journal: jr })}
+            accountEquity={userState.discipline.totalCapital || userState.accountEquity}
+            regime={userState.regime}
+            prefillEntry={journalPrefill}
+            onClearPrefill={() => setJournalPrefill(null)}
+          />
+        )}
+      </main>
 
       <SettingsBackupModal
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
         state={userState}
-        onUpdateState={updateState}
-        onImportFullState={(imported) => setUserState(imported)}
+        fbUser={fbUser}
+        authBusy={authBusy}
+        cloudSyncStatus={cloudSyncStatus}
+        cloudQuotaFallback={cloudQuotaFallback}
+        onSignInGoogle={handleSignInGoogle}
+        onSignOutGoogle={handleSignOutGoogle}
+        onManualPullCloud={async () => {
+          if (fbUser) await pullUserCloudData(fbUser, false);
+        }}
+        onManualPushCloud={handleManualPushCloud}
+        onUpdateCapital={handleUpdateCapital}
+        onToggleTheme={handleToggleTheme}
+        onUpdateGitHubSync={handleUpdateGitHubSync}
+        onImportFullState={(imported) =>
+          setUserState({
+            ...userState,
+            ...imported,
+            discipline: {
+              ...userState.discipline,
+              ...(imported.discipline || {}),
+            },
+          })
+        }
       />
 
       <BuyConfirmModal
@@ -335,7 +906,7 @@ export default function App() {
         initialStopPrice={buyModal.stopPrice}
         data={marketData}
         regime={userState.regime}
-        accountEquity={userState.accountEquity}
+        accountEquity={userState.discipline.totalCapital || userState.accountEquity}
         onClose={() => setBuyModal({ ...buyModal, open: false })}
         onConfirm={handleConfirmBuy}
       />

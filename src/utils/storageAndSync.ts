@@ -1,24 +1,26 @@
-import { FirebaseApp, getApps, initializeApp } from 'firebase/app';
-import {
-  Auth,
-  GoogleAuthProvider,
-  User,
-  createUserWithEmailAndPassword,
-  getAuth,
-  onAuthStateChanged,
-  signInWithEmailAndPassword,
-  signInWithPopup,
-  signOut,
-} from 'firebase/auth';
-import { Firestore, doc, getDoc, getFirestore, setDoc } from 'firebase/firestore';
 import { BUILTIN_BOSS_QUOTES } from '../constants/warroomRules';
-import { GitHubSyncConfig, UserWarRoomState } from '../types/warroom';
+import { DisciplineState, GitHubSyncConfig, UserWarRoomState } from '../types/warroom';
 
 const LOCAL_STORAGE_KEY = 'tw_warroom_private_state_v1';
 
+export function getDefaultDisciplineState(initialCapital = 0): DisciplineState {
+  return {
+    totalCapital: initialCapital,
+    manualCrashMode: false,
+    halfPositionExperiment: true,
+    experimentTarget: 20,
+    experimentTrades: [],
+    consecutiveLosses: 0,
+    pauseUntilDate: null,
+    blueprintCards: [],
+    reclaimWatchlist: [],
+    localUnlocked: false,
+  };
+}
+
 export function getDefaultUserState(): UserWarRoomState {
   return {
-    version: 1,
+    version: 2,
     theme: 'light',
     regime: 'stabilize',
     maMode: 'ma60',
@@ -36,6 +38,7 @@ export function getDefaultUserState(): UserWarRoomState {
       token: '',
     },
     firebaseConfigJson: '',
+    discipline: getDefaultDisciplineState(0),
   };
 }
 
@@ -45,11 +48,17 @@ export function loadLocalState(): UserWarRoomState {
     if (!raw) return getDefaultUserState();
     const parsed = JSON.parse(raw) as Partial<UserWarRoomState>;
     const defaults = getDefaultUserState();
+    const fallbackCap = parsed.discipline?.totalCapital ?? parsed.accountEquity ?? 0;
     return {
       ...defaults,
       ...parsed,
       quotes: parsed.quotes && parsed.quotes.length > 0 ? parsed.quotes : defaults.quotes,
       githubSync: { ...defaults.githubSync, ...(parsed.githubSync || {}) },
+      discipline: {
+        ...getDefaultDisciplineState(fallbackCap),
+        ...(parsed.discipline || {}),
+        totalCapital: fallbackCap,
+      },
     };
   } catch {
     return getDefaultUserState();
@@ -65,8 +74,11 @@ export function saveLocalState(state: UserWarRoomState): void {
 }
 
 export function exportStateAsJson(state: UserWarRoomState): void {
-  // 匯出備份時保留個人交易資料與自訂語錄，但不強迫含敏感 Token
-  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const safeCopy: UserWarRoomState = {
+    ...state,
+    githubSync: { ...state.githubSync, token: '' },
+  };
+  const blob = new Blob([JSON.stringify(safeCopy, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   const today = new Date().toISOString().slice(0, 10);
@@ -84,7 +96,7 @@ export async function syncWatchlistToGitHub(
   if (!cfg.owner.trim() || !cfg.repo.trim() || !cfg.token.trim()) {
     return {
       ok: false,
-      message: '請先於「備份與同步設定」填入 GitHub Owner、Repo 名稱與 Fine-grained PAT Token。',
+      message: '請先於「帳號同步與設定」填入 GitHub Owner、Repo 名稱與 Fine-grained PAT Token。',
     };
   }
 
@@ -97,7 +109,6 @@ export async function syncWatchlistToGitHub(
   };
 
   try {
-    // 1. 取得現有 watchlist.json 的 SHA
     const getResp = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}`, { headers });
     let sha: string | undefined;
     if (getResp.ok) {
@@ -139,73 +150,4 @@ export async function syncWatchlistToGitHub(
   } catch (err) {
     return { ok: false, message: `網路請求失敗：${err instanceof Error ? err.message : String(err)}` };
   }
-}
-
-// 動態使用者自帶 Firebase Client SDK 管理器 (不將個人 Config 寫死在公開專案中)
-let dynamicApp: FirebaseApp | null = null;
-let dynamicAuth: Auth | null = null;
-let dynamicDb: Firestore | null = null;
-
-export function initDynamicFirebase(configJson: string): {
-  ok: boolean;
-  auth?: Auth;
-  db?: Firestore;
-  error?: string;
-} {
-  if (!configJson.trim()) {
-    return { ok: false, error: '尚未輸入個人 Firebase Config JSON' };
-  }
-  try {
-    const parsed = JSON.parse(configJson) as Record<string, string>;
-    if (!parsed.apiKey || !parsed.projectId) {
-      return { ok: false, error: 'Firebase Config 缺少必要欄位 (apiKey / projectId)' };
-    }
-    const existing = getApps().find((a) => a.name === 'user-warroom');
-    dynamicApp = existing ?? initializeApp(parsed, 'user-warroom');
-    dynamicAuth = getAuth(dynamicApp);
-    dynamicDb = getFirestore(dynamicApp);
-    return { ok: true, auth: dynamicAuth, db: dynamicDb };
-  } catch (err) {
-    return { ok: false, error: `Firebase Config 格式錯誤：${err instanceof Error ? err.message : String(err)}` };
-  }
-}
-
-export async function signInWithGoogleFirebase(auth: Auth): Promise<User> {
-  const provider = new GoogleAuthProvider();
-  const cred = await signInWithPopup(auth, provider);
-  return cred.user;
-}
-
-export async function signInEmailFirebase(auth: Auth, email: string, password: string, register = false): Promise<User> {
-  const cred = register
-    ? await createUserWithEmailAndPassword(auth, email, password)
-    : await signInWithEmailAndPassword(auth, email, password);
-  return cred.user;
-}
-
-export async function signOutFirebase(auth: Auth): Promise<void> {
-  await signOut(auth);
-}
-
-export function subscribeFirebaseAuth(auth: Auth, cb: (user: User | null) => void): () => void {
-  return onAuthStateChanged(auth, cb);
-}
-
-export async function pushStateToFirestore(db: Firestore, uid: string, state: UserWarRoomState): Promise<void> {
-  // 雲端同步排除 GitHub PAT 以確保額外安全
-  const safeCopy: UserWarRoomState = {
-    ...state,
-    githubSync: { ...state.githubSync, token: '' },
-  };
-  await setDoc(doc(db, 'warroom_users', uid), {
-    state: safeCopy,
-    updatedAt: new Date().toISOString(),
-  });
-}
-
-export async function pullStateFromFirestore(db: Firestore, uid: string): Promise<UserWarRoomState | null> {
-  const snap = await getDoc(doc(db, 'warroom_users', uid));
-  if (!snap.exists()) return null;
-  const data = snap.data() as { state?: UserWarRoomState };
-  return data.state ?? null;
 }
