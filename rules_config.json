@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "regimes": {
     "green": {
       "label": "綠燈・偏多推進",
@@ -11,12 +11,14 @@
       "tp1_r_multiple": 2.0,
       "trail_ma_label": "10MA",
       "trail_ma_key": "ma10",
+      "breakeven_trigger_r": 1.5,
+      "breakeven_stop_multiplier": 1.006,
       "breakeven_trigger_pct": 6.0,
       "max_holdings": 3,
       "pick_limit": 10,
       "allowed_modes": ["C", "D"],
       "disabled_modes": [],
-      "screening_summary": "主選 C 雙共振（正式≥3日、備選≥2日），不足由 D 三法人遞補；觀察池前 10 名（實際最多持 3 檔）"
+      "screening_summary": "主選 C 雙共振（正式≥3日、備選≥2日），不足由 D 三法人遞補；隔日直接進場（不等回測 5MA），發動型優先顯示"
     },
     "yellow": {
       "label": "黃燈・月線震盪",
@@ -25,49 +27,55 @@
       "exposure_cap_max_pct": 40,
       "exposure_display": "≤40%",
       "single_risk_pct": 0.8,
-      "tp1_r_multiple": 1.5,
-      "trail_ma_label": "5EMA",
-      "trail_ma_key": "ema5",
+      "tp1_r_multiple": 2.0,
+      "trail_ma_label": "10MA",
+      "trail_ma_key": "ma10",
+      "breakeven_trigger_r": 1.5,
+      "breakeven_stop_multiplier": 1.006,
       "breakeven_trigger_pct": 6.0,
       "max_holdings": 3,
       "pick_limit": 10,
       "allowed_modes": ["C", "D"],
       "disabled_modes": [],
-      "screening_summary": "主選 C 雙共振（正式≥3日、備選≥2日），不足由 D 三法人遞補；觀察池前 10 名（實際最多持 3 檔）"
+      "screening_summary": "主選 C 雙共振（正式≥3日、備選≥2日），不足由 D 三法人遞補；隔日直接進場（不等回測 5MA），發動型優先顯示"
     },
     "red": {
-      "label": "紅燈・月線下防禦",
+      "label": "紅燈・停做空手等待",
       "short_label": "紅燈",
-      "exposure_cap_min_pct": 20,
-      "exposure_cap_max_pct": 20,
-      "exposure_display": "≤20%",
+      "exposure_cap_min_pct": 0,
+      "exposure_cap_max_pct": 0,
+      "exposure_display": "0%（空手等待）",
       "single_risk_pct": 0.5,
-      "tp1_r_multiple": 1.2,
-      "trail_ma_label": "3EMA",
-      "trail_ma_key": "ema3",
+      "tp1_r_multiple": 2.0,
+      "trail_ma_label": "10MA",
+      "trail_ma_key": "ma10",
+      "breakeven_trigger_r": 1.5,
+      "breakeven_stop_multiplier": 1.006,
       "breakeven_trigger_pct": 6.0,
-      "max_holdings": 2,
-      "pick_limit": 3,
-      "allowed_modes": ["B"],
-      "disabled_modes": ["C", "D"],
-      "screening_summary": "紅燈月線下禁用 C/D，僅開放 B 純外資（正式≥3日、備選≥2日）；觀察池顯示最多 3 檔（實際最多持 2 檔）"
+      "max_holdings": 0,
+      "pick_limit": 0,
+      "allowed_modes": [],
+      "disabled_modes": ["C", "D", "B"],
+      "screening_summary": "紅燈不適合操作／空手等待（月線下停做新單，不顯示 B 純外資買進標的）"
     },
     "unknown": {
-      "label": "資料不足・視同紅燈",
+      "label": "資料不足・視同紅燈停做",
       "short_label": "未知(紅)",
-      "exposure_cap_min_pct": 20,
-      "exposure_cap_max_pct": 20,
-      "exposure_display": "≤20%",
+      "exposure_cap_min_pct": 0,
+      "exposure_cap_max_pct": 0,
+      "exposure_display": "0%（空手等待）",
       "single_risk_pct": 0.5,
-      "tp1_r_multiple": 1.2,
-      "trail_ma_label": "3EMA",
-      "trail_ma_key": "ema3",
+      "tp1_r_multiple": 2.0,
+      "trail_ma_label": "10MA",
+      "trail_ma_key": "ma10",
+      "breakeven_trigger_r": 1.5,
+      "breakeven_stop_multiplier": 1.006,
       "breakeven_trigger_pct": 6.0,
-      "max_holdings": 2,
-      "pick_limit": 3,
-      "allowed_modes": ["B"],
-      "disabled_modes": ["C", "D"],
-      "screening_summary": "資料不足保守比照紅燈：禁用 C/D，僅開放 B 純外資觀察池最多 3 檔（實際最多持 2 檔）"
+      "max_holdings": 0,
+      "pick_limit": 0,
+      "allowed_modes": [],
+      "disabled_modes": ["C", "D", "B"],
+      "screening_summary": "資料不足保守比照紅燈：紅燈不適合操作／空手等待，不顯示買進標的"
     }
   },
   "screening_modes": {
@@ -84,7 +92,7 @@
     "B": {
       "code": "B",
       "name": "B 純外資",
-      "description": "外資（不含自營）連買 ≥ 3 日（連買 2 日標備選，紅燈月線下專屬）"
+      "description": "外資（不含自營）連買 ≥ 3 日（紅燈已依回測改為停做空手等待，不再提供買進卡）"
     }
   },
   "discipline": {
@@ -96,6 +104,10 @@
     "liquidity_top_n": 100,
     "upper_shadow_no_chase_pct": 35.0,
     "today_upper_shadow_no_chase_pct": 45.0,
+    "breakeven_trigger_r": 1.5,
+    "breakeven_stop_multiplier": 1.006,
+    "enforce_day11_exit": false,
+    "direct_next_day_entry": true,
     "stop_buffer_options_pct": [1.5, 1.75, 2.0],
     "default_stop_buffer_pct": 1.5,
     "tranche_ratios": [0.2, 0.3, 0.5],

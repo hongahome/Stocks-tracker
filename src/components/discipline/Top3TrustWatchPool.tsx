@@ -13,9 +13,11 @@ import {
 import {
   EntrySplitMode,
   ObvFilterEvaluation,
+  PatternStyleEvaluation,
   TrafficLightEvaluation,
   computeInlineEntryPlan,
   evaluateObvFilter,
+  evaluatePatternType,
   getTrailMaValue,
   matchStockTemperatureSector,
   selectWatchPoolByLight,
@@ -100,7 +102,6 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
   const [customName, setCustomName] = useState<string>('');
   const [customEntryStr, setCustomEntryStr] = useState<string>('');
   const [customLowStr, setCustomLowStr] = useState<string>('');
-  const [customDay, setCustomDay] = useState<number>(1);
   const [feedbackMsg, setFeedbackMsg] = useState<string>('');
 
   const handleCapitalChange = (nextVal: number) => {
@@ -115,7 +116,7 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
   const [tierFilter, setTierFilter] = useState<'all' | 'primary' | 'backup'>('all');
   const [obvFilter, setObvFilter] = useState<'all' | 'bull_only'>('all');
 
-  // 依目前有效燈號（含 MSBK <20 降級）動態篩選觀察池（紅燈僅 B 最多 3 檔、黃/綠燈最多 10 檔；皆已硬剔除 OBV 持續空頭）
+  // 依目前有效燈號（含 MSBK <20 降級）動態篩選觀察池（紅燈停做空手等待；黃/綠燈顯示 C/D 前 10 名、發動型優先排前）
   const poolSelection = useMemo(
     () => selectWatchPoolByLight(data, trafficLight.light),
     [data, trafficLight.light],
@@ -130,6 +131,7 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
           pick,
           sectorMatch: matchStockTemperatureSector(pick.sectors, latestTemp),
           obvEval: evaluateObvFilter(pick, stockRecord),
+          patternEval: evaluatePatternType(pick, stockRecord),
         };
       })
       .sort((a, b) => {
@@ -137,6 +139,7 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
         const tierB = b.pick.is_backup ? 1 : 0;
         return (
           tierA - tierB ||
+          a.patternEval.priorityOrder - b.patternEval.priorityOrder ||
           a.obvEval.priorityOrder - b.obvEval.priorityOrder ||
           sectorOrder[a.sectorMatch.status] - sectorOrder[b.sectorMatch.status] ||
           a.pick.rank - b.pick.rank
@@ -146,10 +149,14 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
 
   const obvStats = useMemo(() => {
     let bullCount = 0;
+    let breakoutCount = 0;
+    let basingCount = 0;
     for (const item of prioritizedPicks) {
       if (item.obvEval.isBullBonus) bullCount += 1;
+      if (item.patternEval.type === 'breakout') breakoutCount += 1;
+      else basingCount += 1;
     }
-    return { bullCount };
+    return { bullCount, breakoutCount, basingCount };
   }, [prioritizedPicks]);
 
   const filteredPicks = useMemo(() => {
@@ -235,6 +242,10 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
       onSignInGoogle();
       return;
     }
+    if (poolSelection.isRedStopTrading || maxHoldings <= 0) {
+      setFeedbackMsg('目前紅燈不適合操作／空手等待，全面停做新單，不新增持股大綱卡。');
+      return;
+    }
     if (isPaused) {
       setFeedbackMsg(`連虧 5 筆強制冷靜中（至 ${discipline.pauseUntilDate}），依紀律暫停新增大綱卡。`);
       return;
@@ -295,17 +306,13 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
     displayRank: number,
     sectorMatch: { status: 'leading' | 'lagging' | 'neutral'; matchedSector: string | null },
     obvEval: ObvFilterEvaluation,
+    patternEval: PatternStyleEvaluation,
   ) => {
-    const mode: ScreeningMode = pick.mode || (poolSelection.isRedDefenseOnly ? 'B' : 'C');
+    const mode: ScreeningMode = pick.mode || 'C';
     const modeMeta = MODE_LABEL_TONE[mode];
     const streakInfo = renderModeStreakText(pick);
     const stockRecord = data?.stocks?.[pick.code];
-    const trailMaVal =
-      regimeRule.trailMaKey === 'ma10'
-        ? (pick.ma10 ?? getTrailMaValue(stockRecord, regimeRule))
-        : regimeRule.trailMaKey === 'ema5'
-          ? (pick.ema5 ?? getTrailMaValue(stockRecord, regimeRule))
-          : (pick.ema3 ?? getTrailMaValue(stockRecord, regimeRule));
+    const trailMaVal = pick.ma10 ?? getTrailMaValue(stockRecord, regimeRule);
 
     const plan = computeInlineEntryPlan({
       totalCapital: effectiveCapital,
@@ -328,6 +335,7 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
         ((pick.upper_shadow_rate_pct ?? 0) >= RULES_CONFIG.discipline.upperShadowNoChasePct ||
           (pick.today_upper_shadow_pct ?? 0) >= RULES_CONFIG.discipline.todayUpperShadowNoChasePct),
     );
+    const isBreakout = patternEval.type === 'breakout';
 
     return (
       <article
@@ -337,7 +345,7 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
             ? 'border-red-300 dark:border-red-800/80 bg-red-50/20 dark:bg-red-950/15'
             : isBackup
               ? 'border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/70'
-              : obvEval.isBullBonus || isLeading
+              : isBreakout || obvEval.isBullBonus || isLeading
                 ? 'border-emerald-300/80 dark:border-emerald-800/70 bg-white dark:bg-slate-900'
                 : isLagging
                   ? 'border-amber-300/70 dark:border-amber-800/60 bg-amber-50/20 dark:bg-amber-950/10'
@@ -345,16 +353,25 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
         }`}
       >
         <div className="space-y-3.5">
-          {/* 卡片頭：排名 + 模式標籤 + 備選/上影線禁追 + 代號股名 + 昨收 */}
+          {/* 卡片頭：排名 + 模式標籤 + 發動型/打底型 + 備選/上影線禁追 + 代號股名 + 昨收 */}
           <div className="flex items-start justify-between gap-3">
             <div>
-              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                 <span className="text-xs font-mono font-bold text-slate-500">#{displayRank}</span>
                 <span className="text-base font-mono font-bold text-slate-900 dark:text-slate-100">
                   {pick.code}
                 </span>
                 <span className="text-base font-display font-bold text-slate-900 dark:text-slate-100">
                   {pick.name}
+                </span>
+                <span
+                  className={`text-[11px] font-bold px-1.5 py-0.5 rounded ${
+                    isBreakout
+                      ? 'bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
+                  }`}
+                >
+                  {patternEval.label}
                 </span>
                 <span className={`text-[11px] font-semibold ${modeMeta.toneClass}`}>
                   {modeMeta.label}
@@ -454,8 +471,12 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
             </div>
           </div>
 
-          {/* 內嵌四價位階梯（統一 rules_config） */}
+          {/* 隔日直接進場提示 + 統一四價位階梯（拉長贏家出場組） */}
           <div className="space-y-1.5 text-xs">
+            <div className="px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/70 text-[11px] font-medium text-slate-700 dark:text-slate-200 flex items-center justify-between gap-2">
+              <span>進場：篩出隔日直接進場（不等回測 5MA）</span>
+              <span className="font-mono text-[10px] text-slate-500">解除 Day11 上限</span>
+            </div>
             <div className="flex justify-between">
               <span className="text-slate-500">
                 硬停損（{pick.low_5d !== null ? `近5低 ${pick.low_5d.toFixed(2)}` : '參考'} − {stopBufferPct}%）
@@ -465,14 +486,19 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
               </span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate-500">+{plan.breakevenPct}% 保本鎖</span>
+              <span className="text-slate-500">
+                +{plan.breakevenTriggerR}R 保本（移至成本×1.006）
+              </span>
               <span className="font-mono tabular-nums font-semibold text-slate-800 dark:text-slate-200">
-                {plan.breakevenPrice.toFixed(2)}
+                {plan.breakevenPrice.toFixed(2)}{' '}
+                <span className="text-[11px] font-normal text-slate-500">
+                  → {plan.breakevenStopPrice.toFixed(2)}
+                </span>
               </span>
             </div>
             <div className="flex justify-between">
               <span className="text-slate-500">
-                {plan.tp1RMultiple}R 賣 50% / 剩守 {plan.trailMaLabel}
+                {plan.tp1RMultiple}R 賣 50% / 剩守 {plan.trailMaLabel}(收盤破出)
               </span>
               <span className="font-mono tabular-nums text-slate-800 dark:text-slate-200">
                 <strong className="text-emerald-700 dark:text-emerald-400">
@@ -596,19 +622,21 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-display font-bold text-slate-900 dark:text-slate-100">
-            {poolSelection.isRedDefenseOnly
-              ? '紅燈 B 純外資觀察池（最多 3 檔）與內嵌進場試算'
-              : '籌碼觀察池前 10 名與內嵌進場試算'}
+            {poolSelection.isRedStopTrading
+              ? '紅燈停做・空手等待（不顯示 B 純外資買進標的）'
+              : '籌碼觀察池前 10 名與內嵌進場試算（發動型優先・隔日直接進場）'}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             追蹤池 {data?.data_integrity?.total_tracked_tickers ?? 0} 檔
             {data?.data_integrity?.fixed_sector_tickers !== undefined
               ? `（固定族群 ${data.data_integrity.fixed_sector_tickers} + 流動性前${data.data_integrity.liquidity_top100_tickers ?? 100}去重）`
               : ''}{' '}
-            · 已硬剔除 OBV 持續空頭 · 過濾後：C {poolSelection.modeCounts.C_primary}正/
+            · 已硬剔除 OBV 持續空頭 · C {poolSelection.modeCounts.C_primary}正/
             {poolSelection.modeCounts.C_backup}備 · D {poolSelection.modeCounts.D_primary}正/
-            {poolSelection.modeCounts.D_backup}備 · B {poolSelection.modeCounts.B_primary}正/
-            {poolSelection.modeCounts.B_backup}備
+            {poolSelection.modeCounts.D_backup}備
+            {!poolSelection.isRedStopTrading && prioritizedPicks.length > 0
+              ? ` · 發動型 ${obvStats.breakoutCount} / 打底型 ${obvStats.basingCount}`
+              : ''}
           </p>
         </div>
 
@@ -627,17 +655,17 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
         </button>
       </div>
 
-      {/* 紅燈月線下防禦鎖定提醒 */}
-      {poolSelection.isRedDefenseOnly && (
-        <div className="px-4 py-2.5 rounded-xl border border-red-300 dark:border-red-800 bg-red-50/70 dark:bg-red-950/30 flex flex-wrap items-center justify-between gap-2 text-xs text-red-900 dark:text-red-200">
-          <div className="flex items-center gap-2 font-medium">
+      {/* 紅燈停做提醒橫幅 */}
+      {poolSelection.isRedStopTrading && (
+        <div className="px-4 py-3 rounded-xl border border-red-300 dark:border-red-800 bg-red-50/70 dark:bg-red-950/30 flex flex-wrap items-center justify-between gap-2 text-xs text-red-900 dark:text-red-200">
+          <div className="flex items-center gap-2 font-semibold">
             <ShieldAlert className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" />
             <span>
-              紅燈月線下禁用 C/D，僅開放 B 純外資（先過 OBV 濾網、OBV 持續空頭直接剔除）觀察池最多顯示 3 檔；實際持股鎖定最多 2 檔、曝險 ≤ 20%、單筆風險 0.5%（實驗減半 0.25%）。
+              紅燈不適合操作／空手等待：大盤位於月線下防禦區，依回測最佳紀律全面停做新單，不再提供 B 純外資買進標的。
             </span>
           </div>
           <span className="font-mono text-[11px] text-red-700 dark:text-red-300">
-            顯示 3 · 持股 2 · 1.2R 守 3EMA
+            新單停做 · 既有持股守 10MA(收盤破出)
           </span>
         </div>
       )}
@@ -751,8 +779,8 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
               自訂股價快速試算（套用目前「{trafficLight.label}」統一規則）
             </div>
             <span className="font-mono text-[11px] text-slate-500">
-              +{regimeRule.breakevenTriggerPct}% 保本 · {regimeRule.tp1RMultiple}R 賣半 · 守{' '}
-              {regimeRule.trailMaLabel}
+              隔日直接進場(不等5MA) · +{regimeRule.breakevenTriggerR}R 移保本(×1.006) ·{' '}
+              {regimeRule.tp1RMultiple}R 賣半 · 收盤破 {regimeRule.trailMaLabel} 才出
             </span>
           </div>
 
@@ -841,15 +869,18 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
                 </div>
                 <div>
                   <div className="text-[11px] font-sans text-slate-500">
-                    +{customPlan.breakevenPct}% 保本鎖
+                    +{customPlan.breakevenTriggerR}R 保本（移→成本×1.006）
                   </div>
                   <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                    {customPlan.breakevenPrice.toFixed(2)}
+                    {customPlan.breakevenPrice.toFixed(2)}{' '}
+                    <span className="text-xs font-normal text-slate-500">
+                      → {customPlan.breakevenStopPrice.toFixed(2)}
+                    </span>
                   </div>
                 </div>
                 <div>
                   <div className="text-[11px] font-sans text-slate-500">
-                    {customPlan.tp1RMultiple}R 賣半
+                    {customPlan.tp1RMultiple}R 賣半 / 剩守 {customPlan.trailMaLabel}
                   </div>
                   <div className="text-sm font-bold text-emerald-700 dark:text-emerald-400">
                     {customPlan.tp1Price.toFixed(2)} (+{customPlan.tp1GainPct}%)
@@ -873,38 +904,13 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
                 </div>
               </div>
 
-              {/* Day 1~11 紀律時間軸速覽 */}
+              {/* 拉長贏家進出紀律摘要（解除 Day11 強制結算上限） */}
               <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-                <div className="flex items-center gap-1 flex-wrap">
-                  <span className="text-[11px] text-slate-500 mr-1">Day 1~11 檢核：</span>
-                  {Array.from({ length: 11 }, (_, idx) => idx + 1).map((d) => (
-                    <button
-                      key={d}
-                      type="button"
-                      onClick={() => setCustomDay(d)}
-                      className={`w-6 h-6 rounded text-[11px] font-mono ${
-                        customDay === d
-                          ? d === 11
-                            ? 'bg-red-600 text-white font-bold'
-                            : d >= 5
-                              ? 'bg-amber-500 text-white font-bold'
-                              : 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 font-bold'
-                          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400'
-                      }`}
-                    >
-                      {d}
-                    </button>
-                  ))}
-                  <span className="ml-2 text-[11px] text-slate-600 dark:text-slate-400">
-                    {customDay < 5
-                      ? `Day ${customDay}：首單觀察，破硬停損立刻閃人`
-                      : customDay < 11
-                        ? `Day ${customDay}：檢查動能，達 +${regimeRule.breakevenTriggerPct}% 上移保本`
-                        : 'Day 11：到達結算門檻，檢討出清或依趨勢續抱'}
-                  </span>
+                <div className="text-[11px] text-slate-600 dark:text-slate-400">
+                  隔日直接進場（不等回測 5MA） → 達 +{customPlan.breakevenTriggerR}R ({customPlan.breakevenPrice.toFixed(2)}) 移保本至 {customPlan.breakevenStopPrice.toFixed(2)} → 達 {customPlan.tp1RMultiple}R ({customPlan.tp1Price.toFixed(2)}) 賣 50% → 剩餘守 {customPlan.trailMaLabel}（收盤跌破才出、獲利站穩續抱解除 Day11 上限）
                 </div>
 
-                {customPlan.canCalculate && customCode && (
+                {customPlan.canCalculate && customCode && !poolSelection.isRedStopTrading && (
                   <button
                     type="button"
                     onClick={() =>
@@ -1006,17 +1012,25 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
         </div>
       )}
 
-      {/* 觀察池主卡片清單（無符合標的直接顯示「沒有符合標的，今天不適合操作」，絕不硬湊） */}
-      {prioritizedPicks.length === 0 ? (
+      {/* 觀察池主卡片清單：紅燈顯示「紅燈不適合操作／空手等待」不顯示 B 卡；黃/綠燈無符合標的顯示「沒有符合標的，今天不適合操作」 */}
+      {poolSelection.isRedStopTrading ? (
+        <div className="rounded-xl border border-red-300 dark:border-red-800 bg-red-50/40 dark:bg-red-950/20 p-8 text-center space-y-2.5">
+          <div className="inline-flex items-center justify-center gap-2 text-base font-display font-bold text-red-700 dark:text-red-300">
+            <ShieldAlert className="w-5 h-5" />
+            <span>紅燈不適合操作／空手等待</span>
+          </div>
+          <p className="text-xs text-slate-600 dark:text-slate-300 max-w-xl mx-auto leading-relaxed">
+            加權指數位於月線下防禦紅燈，依回測最佳組合全面停做新單，不再顯示 B 純外資買進卡。請保留現金等待大盤重回月線轉黃／綠燈；若仍有既有持股，請依上方持股大綱卡「硬停損／+1.5R 移保本(成本×1.006)／2R 賣半／收盤破 10MA 才出」執行。
+          </p>
+        </div>
+      ) : prioritizedPicks.length === 0 ? (
         <div className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-8 text-center space-y-2">
           <div className="text-base font-display font-bold text-slate-900 dark:text-slate-100">
             沒有符合標的，今天不適合操作
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xl mx-auto">
-            {poolSelection.isRedDefenseOnly
-              ? `紅燈僅開放 B 純外資且須通過 OBV 過濾（OBV 持續空頭直接剔除 ${poolSelection.obvExcludedActiveCount} 檔）。`
-              : `目前 C 雙共振／D 三法人通過 OBV 過濾為 0 檔（OBV 持續空頭直接剔除 ${poolSelection.obvExcludedActiveCount} 檔）。`}
-            依紀律絕不硬湊假標的，保留現金等待盤面轉強。
+            目前 C 雙共振／D 三法人通過 OBV 硬過濾為 0 檔（OBV 持續空頭直接剔除{' '}
+            {poolSelection.obvExcludedActiveCount} 檔）。依紀律絕不硬湊假標的，保留現金等待盤面轉強。
           </p>
         </div>
       ) : filteredPicks.length === 0 ? (
@@ -1035,8 +1049,8 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredPicks.map(({ pick, sectorMatch, obvEval }, idx) =>
-            renderWatchPoolCard(pick, idx + 1, sectorMatch, obvEval),
+          {filteredPicks.map(({ pick, sectorMatch, obvEval, patternEval }, idx) =>
+            renderWatchPoolCard(pick, idx + 1, sectorMatch, obvEval, patternEval),
           )}
         </div>
       )}

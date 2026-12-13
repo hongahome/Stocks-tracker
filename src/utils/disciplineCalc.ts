@@ -9,6 +9,7 @@ import {
   MarketDataPayload,
   MarketTemperatureEntry,
   ObvFilterTag,
+  PatternStyleType,
   PickTier,
   ScreeningMode,
   StockRecord,
@@ -81,6 +82,8 @@ export interface InlineEntryPlanResult {
   stopDistPct: number;
   riskPerShare: number;
   breakevenPrice: number;
+  breakevenStopPrice: number;
+  breakevenTriggerR: number;
   breakevenPct: number;
   tp1Price: number;
   tp1GainPct: number;
@@ -110,10 +113,14 @@ export interface CardAlertStatus {
   daysHeld: number;
   trailMaLabel: string;
   trailMaValue: number | null;
+  breakevenTriggerPrice: number;
+  breakevenStopPrice: number;
+  tp1TargetPrice: number;
   hitHardStop: boolean;
   hitTp1: boolean;
   hitBreakeven: boolean;
   hitTrailMaBreak: boolean;
+  holdingWinnerAbove10Ma: boolean;
   day5Check: boolean;
   day11Settle: boolean;
   severity: 'danger' | 'success' | 'warning' | 'neutral';
@@ -138,6 +145,12 @@ export interface ObvFilterEvaluation {
   isBullBonus: boolean;
 }
 
+export interface PatternStyleEvaluation {
+  type: PatternStyleType;
+  label: '發動型' | '打底型';
+  priorityOrder: 0 | 1;
+}
+
 export interface WatchPoolModeCounts {
   C: number;
   D: number;
@@ -158,6 +171,7 @@ export interface WatchPoolSelection {
   allowedModes: ScreeningMode[];
   disabledModes: ScreeningMode[];
   pickLimit: number;
+  isRedStopTrading: boolean;
   isRedDefenseOnly: boolean;
   modeCounts: WatchPoolModeCounts;
   primaryCount: number;
@@ -316,7 +330,22 @@ export function computeRegimeTp1Price(
   return Number((entryPrice * (1 + regimeRule.breakevenTriggerPct / 100)).toFixed(2));
 }
 
-export function computeBreakevenPrice(entryPrice: number, regimeRule?: RegimeRule): number {
+export function computeBreakevenStopPrice(entryPrice: number, regimeRule?: RegimeRule): number {
+  const mult =
+    regimeRule?.breakevenStopMultiplier ?? RULES_CONFIG.discipline.breakevenStopMultiplier;
+  return Number((entryPrice * mult).toFixed(2));
+}
+
+export function computeBreakevenPrice(
+  entryPrice: number,
+  regimeRule?: RegimeRule,
+  hardStopPrice?: number,
+): number {
+  const triggerR = regimeRule?.breakevenTriggerR ?? RULES_CONFIG.discipline.breakevenTriggerR;
+  if (hardStopPrice !== undefined && hardStopPrice > 0 && entryPrice > hardStopPrice) {
+    const risk = entryPrice - hardStopPrice;
+    return Number((entryPrice + risk * triggerR).toFixed(2));
+  }
   const pct = regimeRule?.breakevenTriggerPct ?? RULES_CONFIG.regimes.yellow.breakevenTriggerPct;
   return Number((entryPrice * (1 + pct / 100)).toFixed(2));
 }
@@ -349,7 +378,7 @@ export function evaluateTrafficLight(
       crashMode: manualCrashMode,
       reason:
         twii?.traffic_light_reason ||
-        `尚未取得完整加權指數或 20MA 數據，保守比照紅燈（曝險 ${unkRule.exposureDisplay}、風險 ${unkRule.singleRiskPct}%、僅開 B 純外資）`,
+        '尚未取得完整加權指數或 20MA 數據，保守比照紅燈：紅燈不適合操作／空手等待（不顯示買進標的）',
       twiiClose: close,
       twiiChangePct: changePct,
       ma20,
@@ -393,7 +422,7 @@ export function evaluateTrafficLight(
   const regimeRule = getRegimeRule(light);
   const label =
     light === 'red' && crashMode
-      ? '紅燈・崩盤防禦'
+      ? '紅燈・崩盤停做空手'
       : downgradedByTemp
         ? `${regimeRule.shortLabel}・極冷降級防守`
         : regimeRule.label;
@@ -407,10 +436,14 @@ export function evaluateTrafficLight(
 
   let reason =
     manualCrashMode && !autoCrash
-      ? `已手動啟用崩盤防禦（視同紅燈）：曝險 ${regimeRule.exposureDisplay}、風險 ${regimeRule.singleRiskPct}%、禁用 C/D 僅開 B 純外資 1–2 檔`
-      : `加權 ${close.toLocaleString()} vs 20MA ${ma20.toLocaleString()}（乖離 ${
-          distMa20Pct !== null ? `${distMa20Pct > 0 ? '+' : ''}${distMa20Pct.toFixed(2)}%` : '--'
-        }）｜曝險 ${regimeRule.exposureDisplay} · 單筆風險 ${regimeRule.singleRiskPct}% · ${regimeRule.tp1RMultiple}R 賣半守 ${regimeRule.trailMaLabel}`;
+      ? '已手動啟用崩盤防禦（視同紅燈）：紅燈不適合操作／空手等待，全面停做新單'
+      : light === 'red'
+        ? `加權 ${close.toLocaleString()} vs 20MA ${ma20.toLocaleString()}（乖離 ${
+            distMa20Pct !== null ? `${distMa20Pct > 0 ? '+' : ''}${distMa20Pct.toFixed(2)}%` : '--'
+          }）｜紅燈不適合操作／空手等待（停做新單，不顯示 B 純外資買進標的）`
+        : `加權 ${close.toLocaleString()} vs 20MA ${ma20.toLocaleString()}（乖離 ${
+            distMa20Pct !== null ? `${distMa20Pct > 0 ? '+' : ''}${distMa20Pct.toFixed(2)}%` : '--'
+          }）｜曝險 ${regimeRule.exposureDisplay} · 單筆風險 ${regimeRule.singleRiskPct}% · ${regimeRule.tp1RMultiple}R 賣半守 ${regimeRule.trailMaLabel}（收盤破才出）`;
 
   if (tempEval.downgradesLight && tempEval.entry) {
     if (downgradedByTemp) {
@@ -511,10 +544,45 @@ export function evaluateObvFilter(
   };
 }
 
+export function evaluatePatternType(
+  pick: Pick<Top3TrustPick, 'pattern_type' | 'pattern_label' | 'close' | 'ma10' | 'obv_filter_tag'>,
+  stock?: StockRecord,
+): PatternStyleEvaluation {
+  const existing = pick.pattern_type ?? stock?.pattern_type;
+  if (existing === 'breakout') {
+    return { type: 'breakout', label: '發動型', priorityOrder: 0 };
+  }
+  if (existing === 'basing') {
+    return { type: 'basing', label: '打底型', priorityOrder: 1 };
+  }
+
+  const close = pick.close ?? stock?.close ?? null;
+  const ma5 = stock?.mas?.['5']?.value ?? null;
+  const ma10 = pick.ma10 ?? stock?.ma10 ?? stock?.mas?.['10']?.value ?? null;
+  const ma20 = stock?.mas?.['20']?.value ?? null;
+  const ma20Dir = stock?.mas?.['20']?.dir_5d ?? null;
+  const ret10d = stock?.ret_10d ?? null;
+  const obvTag = pick.obv_filter_tag ?? stock?.obv_filter_tag ?? null;
+
+  const isBreakout = Boolean(
+    close !== null &&
+      ma20 !== null &&
+      close > ma20 &&
+      ma20Dir !== 'down' &&
+      ((ma5 !== null && ma10 !== null && close >= ma5 && ma5 >= ma10) ||
+        (ret10d !== null && ret10d >= 5.0) ||
+        obvTag === 'bull_turn'),
+  );
+
+  return isBreakout
+    ? { type: 'breakout', label: '發動型', priorityOrder: 0 }
+    : { type: 'basing', label: '打底型', priorityOrder: 1 };
+}
+
 /**
- * 依目前有效燈號（含 MSBK <20 降級後）動態選出合規觀察池（擴大至前 10 名，含 ≥2 日備選池 + OBV 優先排序）：
- * - 紅燈 / 未知：燈號模式不變（禁用 C & D），僅開放 B（純外資不含自營：正式 ≥3 日 + 備選 2 日）前 10 名（實際持股上限仍鎖定 1–2 檔）
- * - 黃燈 / 綠燈：燈號模式不變（主選 C 雙共振 + D 三法人遞補），正式（≥3日）優先於備選（2日），顯示前 10 名（實際持股上限仍鎖定 3 檔）
+ * 依目前有效燈號（含 MSBK <20 降級後）動態選出合規觀察池：
+ * - 紅燈 / 未知：依回測最佳組合全面停做新單（不提供 B 純外資買進標的），回傳空陣列並顯示「紅燈不適合操作／空手等待」
+ * - 黃燈 / 綠燈：主選 C 雙共振 + D 三法人遞補（已硬剔除 OBV 持續空頭），正式（≥3日）優先於備選（2日），同層內發動型優先排在打底型前面
  */
 export function selectWatchPoolByLight(
   data: MarketDataPayload | null,
@@ -523,7 +591,11 @@ export function selectWatchPoolByLight(
   const rule = getRegimeRule(light);
   const minDays = RULES_CONFIG.discipline.consecBuyMinDays;
   const backupMinDays = RULES_CONFIG.discipline.consecBuyBackupMinDays;
-  const isRedDefenseOnly = rule.allowedModes.length === 1 && rule.allowedModes[0] === 'B';
+  const isRedStopTrading =
+    light === 'red' ||
+    light === 'unknown' ||
+    rule.allowedModes.length === 0 ||
+    rule.pickLimit <= 0;
 
   const stockValues = data?.stocks ? Object.values(data.stocks) : [];
 
@@ -537,11 +609,23 @@ export function selectWatchPoolByLight(
       s.upper_shadow_no_chase ??
       ((s.upper_shadow_rate_pct ?? 0) >= RULES_CONFIG.discipline.upperShadowNoChasePct ||
         (s.today_upper_shadow_pct ?? 0) >= RULES_CONFIG.discipline.todayUpperShadowNoChasePct);
+    const pattern = evaluatePatternType(
+      {
+        pattern_type: s.pattern_type,
+        pattern_label: s.pattern_label,
+        close: s.close!,
+        ma10: s.ma10 ?? s.mas?.['10']?.value ?? null,
+        obv_filter_tag: s.obv_filter_tag ?? null,
+      },
+      s,
+    );
     return {
       rank,
       mode,
       tier,
       is_backup: tier === 'backup',
+      pattern_type: pattern.type,
+      pattern_label: pattern.label,
       code: s.code,
       name: s.name,
       market: s.market,
@@ -596,6 +680,18 @@ export function selectWatchPoolByLight(
       s,
     ).priorityOrder;
 
+  const patternRankStock = (s: StockRecord) =>
+    evaluatePatternType(
+      {
+        pattern_type: s.pattern_type,
+        pattern_label: s.pattern_label,
+        close: s.close ?? 0,
+        ma10: s.ma10 ?? s.mas?.['10']?.value ?? null,
+        obv_filter_tag: s.obv_filter_tag ?? null,
+      },
+      s,
+    ).priorityOrder;
+
   const buildFromStocks = (
     mode: ScreeningMode,
     getDays: (s: StockRecord) => number,
@@ -614,10 +710,20 @@ export function selectWatchPoolByLight(
     );
     const primaryRaw = primaryChip
       .filter((s) => passesObvHardFilter(s, s))
-      .sort((a, b) => obvRankStock(a) - obvRankStock(b) || getAmt(b) - getAmt(a));
+      .sort(
+        (a, b) =>
+          patternRankStock(a) - patternRankStock(b) ||
+          obvRankStock(a) - obvRankStock(b) ||
+          getAmt(b) - getAmt(a),
+      );
     const backupRaw = backupChip
       .filter((s) => passesObvHardFilter(s, s))
-      .sort((a, b) => obvRankStock(a) - obvRankStock(b) || getAmt(b) - getAmt(a));
+      .sort(
+        (a, b) =>
+          patternRankStock(a) - patternRankStock(b) ||
+          obvRankStock(a) - obvRankStock(b) ||
+          getAmt(b) - getAmt(a),
+      );
     const obvExcluded =
       primaryChip.length - primaryRaw.length + (backupChip.length - backupRaw.length);
     return {
@@ -644,11 +750,14 @@ export function selectWatchPoolByLight(
           ((p.upper_shadow_rate_pct ?? 0) >= RULES_CONFIG.discipline.upperShadowNoChasePct ||
             (p.today_upper_shadow_pct ?? st?.today_upper_shadow_pct ?? 0) >=
               RULES_CONFIG.discipline.todayUpperShadowNoChasePct);
+        const pattern = evaluatePatternType(p, st);
         return {
           ...p,
           mode,
           tier,
           is_backup: tier === 'backup',
+          pattern_type: pattern.type,
+          pattern_label: pattern.label,
           in_liquidity_top100: p.in_liquidity_top100 ?? st?.in_liquidity_top100 ?? false,
           today_upper_shadow_pct: p.today_upper_shadow_pct ?? st?.today_upper_shadow_pct ?? null,
           upper_shadow_no_chase: noChase,
@@ -707,24 +816,18 @@ export function selectWatchPoolByLight(
   modeCounts.D = modeCounts.D_primary + modeCounts.D_backup;
   modeCounts.B = modeCounts.B_primary + modeCounts.B_backup;
 
-  if (isRedDefenseOnly) {
-    const pickedB = [...bPool.primary, ...bPool.backup]
-      .slice(0, rule.pickLimit)
-      .map((p, idx) => ({
-        ...p,
-        rank: idx + 1,
-        mode: 'B' as ScreeningMode,
-      }));
+  if (isRedStopTrading) {
     return {
-      picks: pickedB,
-      allowedModes: rule.allowedModes,
+      picks: [],
+      allowedModes: [],
       disabledModes: rule.disabledModes,
-      pickLimit: rule.pickLimit,
+      pickLimit: 0,
+      isRedStopTrading: true,
       isRedDefenseOnly: true,
       modeCounts,
-      primaryCount: pickedB.filter((p) => !p.is_backup).length,
-      backupCount: pickedB.filter((p) => p.is_backup).length,
-      obvExcludedActiveCount: modeCounts.B_obv_excluded,
+      primaryCount: 0,
+      backupCount: 0,
+      obvExcludedActiveCount: 0,
       usedFallbackD: false,
     };
   }
@@ -733,28 +836,39 @@ export function selectWatchPoolByLight(
   const used = new Set<string>();
   let usedFallbackD = false;
 
-  const pushUnique = (list: Top3TrustPick[], mode: ScreeningMode, isFallbackD = false) => {
-    for (const p of list) {
-      if (chosen.length >= rule.pickLimit) break;
-      if (!used.has(p.code)) {
-        chosen.push({ ...p, rank: chosen.length + 1, mode });
-        used.add(p.code);
-        if (isFallbackD) usedFallbackD = true;
-      }
-    }
-  };
+  const sortByPatternThenMode = (list: Top3TrustPick[]) =>
+    [...list].sort((a, b) => {
+      const pa = evaluatePatternType(a, data?.stocks?.[a.code]).priorityOrder;
+      const pb = evaluatePatternType(b, data?.stocks?.[b.code]).priorityOrder;
+      const ma = a.mode === 'C' ? 0 : 1;
+      const mb = b.mode === 'C' ? 0 : 1;
+      return pa - pb || ma - mb || a.rank - b.rank;
+    });
 
-  // 正式池（≥3日）永遠優先於備選池（2日）：C 正式 -> D 正式 -> C 備選 -> D 備選（皆已過 OBV 硬過濾）
-  pushUnique(cPool.primary, 'C', false);
-  pushUnique(dPool.primary, 'D', true);
-  pushUnique(cPool.backup, 'C', false);
-  pushUnique(dPool.backup, 'D', true);
+  const primaryCandidates = sortByPatternThenMode([
+    ...cPool.primary.map((p) => ({ ...p, mode: 'C' as ScreeningMode })),
+    ...dPool.primary.map((p) => ({ ...p, mode: 'D' as ScreeningMode })),
+  ]);
+  const backupCandidates = sortByPatternThenMode([
+    ...cPool.backup.map((p) => ({ ...p, mode: 'C' as ScreeningMode })),
+    ...dPool.backup.map((p) => ({ ...p, mode: 'D' as ScreeningMode })),
+  ]);
+
+  for (const p of [...primaryCandidates, ...backupCandidates]) {
+    if (chosen.length >= rule.pickLimit) break;
+    if (!used.has(p.code)) {
+      chosen.push({ ...p, rank: chosen.length + 1 });
+      used.add(p.code);
+      if (p.mode === 'D') usedFallbackD = true;
+    }
+  }
 
   return {
     picks: chosen,
     allowedModes: rule.allowedModes,
     disabledModes: rule.disabledModes,
     pickLimit: rule.pickLimit,
+    isRedStopTrading: false,
     isRedDefenseOnly: false,
     modeCounts,
     primaryCount: chosen.filter((p) => !p.is_backup).length,
@@ -962,8 +1076,9 @@ export function calculateDisciplineSizing(params: {
 }
 
 /**
- * 觀察池內嵌試算：依統一 rules_config 計算結構停損（低點 - 1.5~2%）、+6% 保本鎖、
- * 2R/1.5R/1.2R 賣 50%、剩餘守 10MA/5EMA/3EMA，以及 20/30/50 分批或 20% 試單股數。
+ * 觀察池內嵌試算：依統一 rules_config 計算結構停損（低點 - 1.5~2%）、
+ * +1.5R 保本觸發（停損移至成本 ×1.006）、2R 賣 50%、剩餘守 10MA（收盤破才出、解除 Day11 上限），
+ * 以及 20/30/50 分批或 20% 試單股數。
  */
 export function computeInlineEntryPlan(params: {
   totalCapital: number;
@@ -1004,7 +1119,11 @@ export function computeInlineEntryPlan(params: {
   const riskPerShare = Number((entryPrice - hardStopPrice).toFixed(2));
   const stopDistPct =
     entryPrice > 0 ? Number((((hardStopPrice - entryPrice) / entryPrice) * 100).toFixed(2)) : 0;
-  const breakevenPrice = computeBreakevenPrice(entryPrice, regimeRule);
+  const breakevenPrice = computeBreakevenPrice(entryPrice, regimeRule, hardStopPrice);
+  const breakevenStopPrice = computeBreakevenStopPrice(entryPrice, regimeRule);
+  const breakevenTriggerR = regimeRule.breakevenTriggerR;
+  const breakevenPct =
+    entryPrice > 0 ? Number((((breakevenPrice - entryPrice) / entryPrice) * 100).toFixed(2)) : 0;
   const tp1Price = computeRegimeTp1Price(entryPrice, hardStopPrice, regimeRule);
   const tp1GainPct =
     entryPrice > 0 ? Number((((tp1Price - entryPrice) / entryPrice) * 100).toFixed(2)) : 0;
@@ -1025,7 +1144,9 @@ export function computeInlineEntryPlan(params: {
       stopDistPct,
       riskPerShare: Math.max(0, riskPerShare),
       breakevenPrice,
-      breakevenPct: regimeRule.breakevenTriggerPct,
+      breakevenStopPrice,
+      breakevenTriggerR,
+      breakevenPct,
       tp1Price,
       tp1GainPct,
       tp1RMultiple: regimeRule.tp1RMultiple,
@@ -1057,7 +1178,9 @@ export function computeInlineEntryPlan(params: {
       stopDistPct,
       riskPerShare: 0,
       breakevenPrice,
-      breakevenPct: regimeRule.breakevenTriggerPct,
+      breakevenStopPrice,
+      breakevenTriggerR,
+      breakevenPct,
       tp1Price,
       tp1GainPct,
       tp1RMultiple: regimeRule.tp1RMultiple,
@@ -1120,7 +1243,9 @@ export function computeInlineEntryPlan(params: {
     stopDistPct,
     riskPerShare,
     breakevenPrice,
-    breakevenPct: regimeRule.breakevenTriggerPct,
+    breakevenStopPrice,
+    breakevenTriggerR,
+    breakevenPct,
     tp1Price,
     tp1GainPct,
     tp1RMultiple: regimeRule.tp1RMultiple,
@@ -1162,50 +1287,73 @@ export function evaluateCardAlerts(
       : null;
 
   const isActivePosition = card.stage === 'bought' || card.stage === 'half_sold';
+  const breakevenTriggerPrice = computeBreakevenPrice(card.entryPrice, regimeRule, card.hardStopPrice);
+  const breakevenStopPrice = computeBreakevenStopPrice(card.entryPrice, regimeRule);
+  const tp1TargetPrice = computeRegimeTp1Price(card.entryPrice, card.hardStopPrice, regimeRule);
+
   const effectiveStop =
-    card.stage === 'half_sold' ? Math.max(card.hardStopPrice, card.entryPrice) : card.hardStopPrice;
+    card.stage === 'half_sold'
+      ? Math.max(card.hardStopPrice, breakevenStopPrice)
+      : card.hardStopPrice;
 
   const trailMaValue = getTrailMaValue(stock, regimeRule);
   const hitHardStop = isActivePosition && refPrice !== null && refPrice <= effectiveStop;
-  const hitTp1 = card.stage === 'bought' && refPrice !== null && refPrice >= card.tp1Price;
+  const hitTp1 = card.stage === 'bought' && refPrice !== null && refPrice >= tp1TargetPrice;
   const hitBreakeven =
-    card.stage === 'bought' && refPrice !== null && refPrice >= card.breakevenPrice && !hitTp1;
+    card.stage === 'bought' && refPrice !== null && refPrice >= breakevenTriggerPrice && !hitTp1;
+  // 剩餘一半守 10MA，收盤跌破 10MA 才出
+  const closeForTrail = hasOverride ? refPrice : (stock?.close ?? null);
   const hitTrailMaBreak =
     card.stage === 'half_sold' &&
-    refPrice !== null &&
+    closeForTrail !== null &&
     trailMaValue !== null &&
-    refPrice < trailMaValue;
+    closeForTrail < trailMaValue;
 
-  const day11Settle = isActivePosition && daysHeld >= RULES_CONFIG.discipline.daySettle;
+  // 解除 Day11 強制結算上限：獲利且站穩 10MA 就續抱
+  const day11Settle = false;
+  const holdingWinnerAbove10Ma =
+    isActivePosition &&
+    refPrice !== null &&
+    pnlPct !== null &&
+    pnlPct > 0 &&
+    trailMaValue !== null &&
+    refPrice >= trailMaValue &&
+    (card.stage === 'half_sold' || daysHeld >= RULES_CONFIG.discipline.daySettle);
+
   const day5Check =
     card.stage === 'bought' &&
     daysHeld >= RULES_CONFIG.discipline.dayCheck &&
-    daysHeld < RULES_CONFIG.discipline.daySettle;
+    (pnlPct === null || pnlPct <= 0);
 
   let severity: CardAlertStatus['severity'] = 'neutral';
   let headlineAlert: string | null = null;
 
-  if (hitHardStop) {
+  if (card.stage === 'planned') {
+    severity = 'neutral';
+    headlineAlert = `篩出隔日直接進場（不等回測 5MA）｜硬停損 ${card.hardStopPrice.toFixed(2)} · +1.5R (${breakevenTriggerPrice.toFixed(2)}) 移保本至 ${breakevenStopPrice.toFixed(2)}`;
+  } else if (hitHardStop) {
     severity = 'danger';
     headlineAlert =
       card.stage === 'half_sold'
-        ? `跌破保本/停損價 ${effectiveStop}，立即執行全出`
-        : `觸及硬停損 ${card.hardStopPrice}，紀律執行停損（當日不買回）`;
+        ? `跌破保本停損 ${effectiveStop.toFixed(2)}（成本×1.006），立即執行全出`
+        : `觸及硬停損 ${card.hardStopPrice.toFixed(2)}，紀律執行停損（當日不買回）`;
   } else if (hitTrailMaBreak) {
     severity = 'danger';
-    headlineAlert = `跌破 ${regimeRule.trailMaLabel} (${trailMaValue?.toFixed(2)})，獲利部位依紀律全數了結`;
-  } else if (day11Settle) {
-    severity = 'warning';
-    headlineAlert = `已達 Day ${daysHeld}/${RULES_CONFIG.discipline.daySettle} 結算門檻，依紀律結算檢討`;
+    headlineAlert = hasOverride
+      ? `盤中低於 ${regimeRule.trailMaLabel} (${trailMaValue?.toFixed(2)})：確認收盤跌破 ${regimeRule.trailMaLabel} 才全數了結`
+      : `收盤跌破 ${regimeRule.trailMaLabel} (${trailMaValue?.toFixed(2)})，剩餘獲利部位依紀律全數了結`;
   } else if (hitTp1) {
     severity = 'success';
-    headlineAlert = `觸及 ${regimeRule.tp1RMultiple}R 停利 (${card.tp1Price})，賣出一半並改守 ${regimeRule.trailMaLabel}`;
+    headlineAlert = `觸及 ${regimeRule.tp1RMultiple}R 停利 (${tp1TargetPrice.toFixed(2)})，賣出一半、剩餘守 ${regimeRule.trailMaLabel}（收盤跌破才出）`;
   } else if (hitBreakeven) {
     severity = 'success';
-    headlineAlert = `達 +${regimeRule.breakevenTriggerPct}% (${card.breakevenPrice})，停損上移至成本 ${card.entryPrice} 保本鎖`;
+    headlineAlert = `達 +${regimeRule.breakevenTriggerR}R (${breakevenTriggerPrice.toFixed(2)})，停損上移至成本×1.006 (${breakevenStopPrice.toFixed(2)}) 保本`;
+  } else if (holdingWinnerAbove10Ma) {
+    severity = 'success';
+    headlineAlert = `獲利且站穩 ${regimeRule.trailMaLabel} (${trailMaValue?.toFixed(2)})，已解除 Day11 上限、續抱拉長贏家（收盤跌破 10MA 才出）`;
   } else if (day5Check) {
     severity = 'warning';
-    headlineAlert = `Day ${daysHeld}/${RULES_CONFIG.discipline.daySettle} 檢查點：確認動能是否發動，不強抱死水股`;
+    headlineAlert = `已持 Day ${daysHeld} 仍未脫離成本區，檢視動能是否發動、不強抱弱勢股`;
   }
 
   return {
@@ -1215,10 +1363,14 @@ export function evaluateCardAlerts(
     daysHeld,
     trailMaLabel: regimeRule.trailMaLabel,
     trailMaValue,
+    breakevenTriggerPrice,
+    breakevenStopPrice,
+    tp1TargetPrice,
     hitHardStop,
     hitTp1,
     hitBreakeven,
     hitTrailMaBreak,
+    holdingWinnerAbove10Ma,
     day5Check,
     day11Settle,
     severity,
@@ -1262,62 +1414,62 @@ const LIGHT_SPECIFIC_QUOTES: Record<TrafficLightState, DynamicLightQuote[]> = {
   red: [
     {
       id: 'red_1',
-      tag: '紅燈月線下鐵律',
-      title: '禁用 C/D，僅留 B 純外資 1–2 檔、曝險 ≤ 20%',
-      quote: '多數人不會一次畢業，都是一次凹一個大的畢業了。紅燈月線下只做純外資 B 最多 2 檔，單筆風險鎖死 0.5%（實驗減半 0.25%）。',
+      tag: '紅燈停做鐵律',
+      title: '紅燈不適合操作／空手等待，全面停做新單',
+      quote: '多數人不會一次畢業，都是一次凹一個大的畢業了。大盤跌破月線轉紅燈時不給任何買進標的，現金就是最好的部位。',
       tone: 'red',
     },
     {
       id: 'red_2',
-      tag: '紅燈快收快守',
-      title: '達 +6% 保本、1.2R 賣半、剩餘緊守 3EMA',
-      quote: '空頭反彈不戀戰。+6% 先把停損拉回成本，1.2R 落袋一半，剩下守 3EMA，跌破硬停損當日嚴禁買回。',
+      tag: '現有持股紀律',
+      title: '既有多單照守硬停損／2R 賣半／收盤破 10MA 才出',
+      quote: '紅燈不開新倉，手中既有多單仍照原劇本執行：破硬停損立刻閃人、獲利且站穩 10MA 續抱、收盤破 10MA 全出。',
       tone: 'red',
     },
     {
       id: 'red_3',
       tag: '禁攤平接刀',
       title: '跌幅大不構成進場理由，絕不向下攤平',
-      quote: '越跌買越多，部位最大的時候，正是判斷最沒被證實的時候。真強勢隔日帶量站回賣價 +1% 再上車。',
+      quote: '越跌買越多，部位最大的時候，正是判斷最沒被證實的時候。等大盤站回月線轉黃／綠燈再重新啟動選股。',
       tone: 'red',
     },
   ],
   yellow: [
     {
       id: 'yellow_1',
-      tag: '黃燈震盪控管',
-      title: '總曝險 ≤ 40%、單筆風險 0.8%（實驗減半 0.4%）',
-      quote: '不到位置，不急著做。寧可錯過也不要勉強進場，用 20/30/50 分批或 20% 試單確認站穩再加。',
+      tag: '隔日直接進場',
+      title: '篩出隔日直接進場（不等回測 5MA），發動型優先',
+      quote: '回測證實等回測 5MA 表現最差，強勢標的往往不回頭。主選 C 雙共振／D 遞補，發動型排前面、隔日直接按紀律進場。',
       tone: 'yellow',
     },
     {
       id: 'yellow_2',
-      tag: '黃燈停利節奏',
-      title: '+6% 保本、1.5R 賣一半、剩餘改守 5EMA',
-      quote: '資金停在不會動的標的也是機會成本。Day 5 檢查動能、Day 11 結算，+6% 先鎖保本再看 1.5R 賣半守 5EMA。',
+      tag: '出場拉長贏家',
+      title: '+1.5R 才移保本(成本×1.006)、2R 賣半、剩守 10MA',
+      quote: '保本別移太早免得被洗掉。達 +1.5R 才移停損至成本×1.006，2R 先賣一半，剩餘守 10MA 收盤跌破才出、解除 Day11 上限。',
       tone: 'yellow',
     },
     {
       id: 'yellow_3',
-      tag: '雙共振優先',
-      title: '主選 C（投信＋外資雙共振），不足再由 D 遞補',
-      quote: '籌碼雙共振才有人幫你抬轎；若盤面連共振股都走不動，今天保留現金就是完成工作。',
+      tag: '黃燈水位控管',
+      title: '總曝險 ≤ 40%、單筆風險 0.8%（實驗減半 0.4%）',
+      quote: '籌碼雙共振才有人幫你抬轎；嚴守硬停損零凹單，把大賠鎖死、讓贏家靠 10MA 走完波段。',
       tone: 'yellow',
     },
   ],
   green: [
     {
       id: 'green_1',
-      tag: '綠燈順勢推進',
-      title: '2R 賣一半後守 10MA，讓主升段獲利奔跑',
-      quote: '別被低成本錨定了，優勢在於 +6% 已保本且 2R 把一半獲利存在手上。剩下那半守住 10MA，才能吃到波段魚身。',
+      tag: '出場拉長贏家',
+      title: '2R 賣一半、剩餘守 10MA 收盤破才出（解除 Day11 上限）',
+      quote: '別太早把贏家趕下車！+1.5R 才移保本至成本×1.006，2R 落袋一半後剩餘只看收盤是否跌破 10MA，站穩就續抱吃完整段魚身。',
       tone: 'green',
     },
     {
       id: 'green_2',
-      tag: '綠燈水位紀律',
-      title: '曝險 60–80%、單筆風險 1.0%（實驗減半 0.5%）',
-      quote: '感覺是魔鬼，順風時最容易放大部位。主選 C 雙共振、D 三法人遞補，同時最多管好 3 檔大綱卡。',
+      tag: '隔日直接進場',
+      title: '發動型優先、篩出隔日直接進場（不等回測 5MA）',
+      quote: '曝險 60–80%、單筆風險 1.0%（實驗減半 0.5%）。主選 C 雙共振、D 遞補，發動型優先切入，最多管好 3 檔大綱卡。',
       tone: 'green',
     },
     {
@@ -1331,9 +1483,9 @@ const LIGHT_SPECIFIC_QUOTES: Record<TrafficLightState, DynamicLightQuote[]> = {
   unknown: [
     {
       id: 'unk_1',
-      tag: '資料不足防守',
-      title: '數據未齊前視同紅燈：曝險 ≤ 20%、風險 0.5%',
-      quote: '沒有完整數據就不重壓。比照紅燈僅觀察 B 純外資 1–2 檔，待盤後數據更新確認 20MA 位置再進場。',
+      tag: '資料不足停做',
+      title: '數據未齊前視同紅燈：紅燈不適合操作／空手等待',
+      quote: '沒有完整數據就不開新單。待盤後數據更新確認加權 20MA 站穩轉黃／綠燈，再啟動 C/D 觀察池。',
       tone: 'red',
     },
     {
@@ -1358,9 +1510,9 @@ export function getDynamicQuotesForLight(
   if (crashMode) {
     extras.push({
       id: 'dyn_crash',
-      tag: '崩盤防禦 0.5%',
-      title: '紅燈月線下禁用 C/D，現金是最高戰力',
-      quote: '市場失控時不需要當英雄。單筆風險壓到 0.5%（實驗期 0.25%），僅看純外資 B 最多 2 檔，無明確結構低點就空手。',
+      tag: '崩盤防禦停做',
+      title: '紅燈不適合操作／空手等待，現金是最高戰力',
+      quote: '市場失控時不需要當英雄。紅燈全面停做新單、不顯示任何買進標的，等大盤重回月線再出手。',
       tone: 'red',
     });
   }

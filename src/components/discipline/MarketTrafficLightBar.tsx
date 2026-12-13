@@ -144,8 +144,10 @@ export const MarketTrafficLightBar: React.FC<MarketTrafficLightBarProps> = ({
               MSBK 極冷保守（台股溫度 {tempEval.entry.twTemp.toFixed(1)} &lt;{' '}
               {RULES_CONFIG.temperature.extremeColdLt}）—{' '}
               {trafficLight.downgradedByTemp
-                ? `環境燈號已自動降一級，總持股上限壓縮至 ${regimeRule.exposureDisplay}、單筆風險 ${regimeRule.singleRiskPct}%。`
-                : `已處紅燈最高防守（曝險 ${regimeRule.exposureDisplay}、禁用 C/D 僅開 B 純外資 1–2 檔）。`}
+                ? regimeRule.allowedModes.length === 0
+                  ? '環境燈號已自動降一級至紅燈：紅燈不適合操作／空手等待（全面停做新單）。'
+                  : `環境燈號已自動降一級，總持股上限壓縮至 ${regimeRule.exposureDisplay}、單筆風險 ${regimeRule.singleRiskPct}%。`
+                : '已處紅燈停做層級：紅燈不適合操作／空手等待（全面停做新單）。'}
             </span>
           </div>
           <span className="font-mono text-[11px] text-sky-700 dark:text-sky-300">
@@ -183,10 +185,13 @@ export const MarketTrafficLightBar: React.FC<MarketTrafficLightBarProps> = ({
                       {trafficLight.label}
                     </h1>
                     <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
-                      選股：{regimeRule.allowedModes.join('+')}
-                      {regimeRule.disabledModes.length > 0
-                        ? `（禁用 ${regimeRule.disabledModes.join('/')}）`
-                        : ''}
+                      {regimeRule.allowedModes.length === 0
+                        ? '狀態：紅燈不適合操作／空手等待（停做新單）'
+                        : `選股：${regimeRule.allowedModes.join('+')}${
+                            regimeRule.disabledModes.length > 0
+                              ? `（禁用 ${regimeRule.disabledModes.join('/')}）`
+                              : ''
+                          } · 隔日直接進場`}
                     </span>
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">{trafficLight.reason}</p>
@@ -217,7 +222,7 @@ export const MarketTrafficLightBar: React.FC<MarketTrafficLightBarProps> = ({
                         : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
                     }`}
                   >
-                    {discipline.manualCrashMode ? '紅燈防禦中 (0.5%)' : '手動切換紅燈防禦'}
+                    {discipline.manualCrashMode ? '紅燈停做中 (空手)' : '手動切換紅燈停做'}
                   </button>
                 )}
               </div>
@@ -273,31 +278,39 @@ export const MarketTrafficLightBar: React.FC<MarketTrafficLightBarProps> = ({
                 <div className="text-[11px] text-slate-500 dark:text-slate-400">曝險上限 / 檔數</div>
                 <div className={`mt-1 text-base font-mono tabular-nums font-bold ${style.textTone}`}>
                   {regimeRule.exposureDisplay}
-                  <span className="ml-1 text-xs font-normal text-slate-500">
-                    ({regimeRule.maxHoldings}檔)
-                  </span>
+                  {regimeRule.maxHoldings > 0 && (
+                    <span className="ml-1 text-xs font-normal text-slate-500">
+                      ({regimeRule.maxHoldings}檔)
+                    </span>
+                  )}
                 </div>
                 <div
                   className={`text-[11px] font-mono tabular-nums ${
                     isOverCap ? 'text-red-600 dark:text-red-400 font-semibold' : 'text-slate-500'
                   }`}
                 >
-                  綠60-80 · 黃40 · 紅20%
+                  綠60-80 · 黃40 · 紅0%停做
                 </div>
               </div>
 
               <div>
                 <div className="text-[11px] text-slate-500 dark:text-slate-400">單筆風險（實驗減半）</div>
                 <div className="mt-1 text-base font-mono tabular-nums font-bold text-slate-900 dark:text-slate-100">
-                  {effectiveSingleRiskPct}%
-                  {discipline.halfPositionExperiment && (
-                    <span className="ml-1 text-xs font-medium text-amber-600 dark:text-amber-400">
-                      (原 {regimeRule.singleRiskPct}% × 0.5)
-                    </span>
+                  {regimeRule.allowedModes.length === 0 ? (
+                    <span className="text-red-600 dark:text-red-400">停做新單</span>
+                  ) : (
+                    <>
+                      {effectiveSingleRiskPct}%
+                      {discipline.halfPositionExperiment && (
+                        <span className="ml-1 text-xs font-medium text-amber-600 dark:text-amber-400">
+                          (原 {regimeRule.singleRiskPct}% × 0.5)
+                        </span>
+                      )}
+                    </>
                   )}
                 </div>
                 <div className="text-[11px] font-mono text-slate-500">
-                  綠1.0 · 黃0.8 · 紅0.5%
+                  綠1.0 · 黃0.8 · 紅空手
                 </div>
               </div>
 
@@ -307,7 +320,7 @@ export const MarketTrafficLightBar: React.FC<MarketTrafficLightBarProps> = ({
                   {regimeRule.tp1RMultiple}R 賣半 · 守 {regimeRule.trailMaLabel}
                 </div>
                 <div className="text-[11px] text-slate-500">
-                  +{regimeRule.breakevenTriggerPct}% 保本鎖
+                  +{regimeRule.breakevenTriggerR}R 保本(×1.006) · 收盤破10MA出
                   {canViewPrivate && discipline.totalCapital > 0
                     ? ` · 現曝險 ${currentExposurePct.toFixed(1)}%`
                     : ''}

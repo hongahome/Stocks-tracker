@@ -84,11 +84,15 @@ export type PickTier = 'primary' | 'backup';
 
 export type ObvFilterTag = 'bull_turn' | 'bull_above' | 'neutral_recover' | 'bear_persist';
 
+export type PatternStyleType = 'breakout' | 'basing';
+
 export interface Top3TrustPick {
   rank: number;
   mode?: ScreeningMode;
   tier?: PickTier;
   is_backup?: boolean;
+  pattern_type?: PatternStyleType;
+  pattern_label?: '發動型' | '打底型';
   code: string;
   name: string;
   market: 'TWSE' | 'TPEX';
@@ -196,6 +200,8 @@ export interface StockRecord {
   obv_status?: '剛上穿' | '持續在上方' | '在下方' | null;
   obv_dir_5d?: 'up' | 'flat' | 'down' | null;
   obv_filter_tag?: ObvFilterTag | null;
+  pattern_type?: PatternStyleType;
+  pattern_label?: '發動型' | '打底型';
   rs_market_dir?: 'up' | 'flat' | 'down' | null;
   rs_10d_up?: boolean | null;
   excess_3d?: number | null;

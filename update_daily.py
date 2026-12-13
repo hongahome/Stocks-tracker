@@ -56,7 +56,7 @@ TRUST_KEEP_DAYS = 30
 REQ_TIMEOUT = 15
 
 DEFAULT_RULES_CONFIG: Dict[str, Any] = {
-    "version": 1,
+    "version": 2,
     "regimes": {
         "green": {
             "label": "綠燈・偏多推進",
@@ -67,6 +67,8 @@ DEFAULT_RULES_CONFIG: Dict[str, Any] = {
             "tp1_r_multiple": 2.0,
             "trail_ma_label": "10MA",
             "trail_ma_key": "ma10",
+            "breakeven_trigger_r": 1.5,
+            "breakeven_stop_multiplier": 1.006,
             "breakeven_trigger_pct": 6.0,
             "max_holdings": 3,
             "pick_limit": 10,
@@ -79,9 +81,11 @@ DEFAULT_RULES_CONFIG: Dict[str, Any] = {
             "exposure_cap_max_pct": 40,
             "exposure_display": "≤40%",
             "single_risk_pct": 0.8,
-            "tp1_r_multiple": 1.5,
-            "trail_ma_label": "5EMA",
-            "trail_ma_key": "ema5",
+            "tp1_r_multiple": 2.0,
+            "trail_ma_label": "10MA",
+            "trail_ma_key": "ma10",
+            "breakeven_trigger_r": 1.5,
+            "breakeven_stop_multiplier": 1.006,
             "breakeven_trigger_pct": 6.0,
             "max_holdings": 3,
             "pick_limit": 10,
@@ -89,34 +93,38 @@ DEFAULT_RULES_CONFIG: Dict[str, Any] = {
             "disabled_modes": [],
         },
         "red": {
-            "label": "紅燈・月線下防禦",
-            "exposure_cap_min_pct": 20,
-            "exposure_cap_max_pct": 20,
-            "exposure_display": "≤20%",
+            "label": "紅燈・停做空手等待",
+            "exposure_cap_min_pct": 0,
+            "exposure_cap_max_pct": 0,
+            "exposure_display": "0%（空手等待）",
             "single_risk_pct": 0.5,
-            "tp1_r_multiple": 1.2,
-            "trail_ma_label": "3EMA",
-            "trail_ma_key": "ema3",
+            "tp1_r_multiple": 2.0,
+            "trail_ma_label": "10MA",
+            "trail_ma_key": "ma10",
+            "breakeven_trigger_r": 1.5,
+            "breakeven_stop_multiplier": 1.006,
             "breakeven_trigger_pct": 6.0,
-            "max_holdings": 2,
-            "pick_limit": 3,
-            "allowed_modes": ["B"],
-            "disabled_modes": ["C", "D"],
+            "max_holdings": 0,
+            "pick_limit": 0,
+            "allowed_modes": [],
+            "disabled_modes": ["C", "D", "B"],
         },
         "unknown": {
-            "label": "資料不足・視同紅燈",
-            "exposure_cap_min_pct": 20,
-            "exposure_cap_max_pct": 20,
-            "exposure_display": "≤20%",
+            "label": "資料不足・視同紅燈停做",
+            "exposure_cap_min_pct": 0,
+            "exposure_cap_max_pct": 0,
+            "exposure_display": "0%（空手等待）",
             "single_risk_pct": 0.5,
-            "tp1_r_multiple": 1.2,
-            "trail_ma_label": "3EMA",
-            "trail_ma_key": "ema3",
+            "tp1_r_multiple": 2.0,
+            "trail_ma_label": "10MA",
+            "trail_ma_key": "ma10",
+            "breakeven_trigger_r": 1.5,
+            "breakeven_stop_multiplier": 1.006,
             "breakeven_trigger_pct": 6.0,
-            "max_holdings": 2,
-            "pick_limit": 3,
-            "allowed_modes": ["B"],
-            "disabled_modes": ["C", "D"],
+            "max_holdings": 0,
+            "pick_limit": 0,
+            "allowed_modes": [],
+            "disabled_modes": ["C", "D", "B"],
         },
     },
     "discipline": {
@@ -126,6 +134,10 @@ DEFAULT_RULES_CONFIG: Dict[str, Any] = {
         "liquidity_top_n": 100,
         "upper_shadow_no_chase_pct": 35.0,
         "today_upper_shadow_no_chase_pct": 45.0,
+        "breakeven_trigger_r": 1.5,
+        "breakeven_stop_multiplier": 1.006,
+        "enforce_day11_exit": False,
+        "direct_next_day_entry": True,
     },
 }
 
@@ -1673,6 +1685,23 @@ def compute_stock_indicators(
         sorted_insti_dates=sorted_insti_dates,
     )
 
+    # 標籤分型（只加標籤、不改選股）：發動型 vs 打底型
+    ma5_val = mas.get(5, {}).get("value")
+    ma20_val = mas.get(20, {}).get("value")
+    ma20_dir_5d = mas.get(20, {}).get("dir_5d")
+    is_breakout_pattern = bool(
+        ma20_val is not None
+        and close > ma20_val
+        and ma20_dir_5d != "down"
+        and (
+            (ma5_val is not None and ma10 is not None and close >= ma5_val and ma5_val >= ma10)
+            or (ret_10d is not None and ret_10d >= 5.0)
+            or obv_filter_tag == "bull_turn"
+        )
+    )
+    pattern_type = "breakout" if is_breakout_pattern else "basing"
+    pattern_label = "發動型" if is_breakout_pattern else "打底型"
+
     return {
         "code": code,
         "name": name or code,
@@ -1728,6 +1757,8 @@ def compute_stock_indicators(
         "obv_status": obv_status,
         "obv_dir_5d": obv_dir_5d,
         "obv_filter_tag": obv_filter_tag,
+        "pattern_type": pattern_type,
+        "pattern_label": pattern_label,
         "rs_market_dir": rs_market_dir,
         "rs_10d_up": rs_10d_up,
         "excess_3d": excess_3d,
@@ -1770,7 +1801,7 @@ def build_twii_summary(
             "crash_mode": False,
             "exposure_cap_pct": unk_rule["exposure_cap_max_pct"],
             "single_risk_pct": unk_rule["single_risk_pct"],
-            "traffic_light_reason": f"尚未取得加權指數歷史資料，無法計算 20MA（保守比照紅燈：曝險 ≤{unk_rule['exposure_cap_max_pct']}%、風險 {unk_rule['single_risk_pct']}%、僅開 B 純外資）",
+            "traffic_light_reason": "尚未取得加權指數歷史資料，無法計算 20MA（保守視同紅燈：紅燈不適合操作／空手等待）",
         }
     closes = [float(x[4]) for x in mb]
     c = closes[-1]
@@ -1794,7 +1825,7 @@ def build_twii_summary(
             "crash_mode": False,
             "exposure_cap_pct": unk_rule["exposure_cap_max_pct"],
             "single_risk_pct": unk_rule["single_risk_pct"],
-            "traffic_light_reason": f"加權指數歷史僅 {len(closes)} 日，不足 20 日無法計算 20MA（保守比照紅燈 ≤{unk_rule['exposure_cap_max_pct']}%）",
+            "traffic_light_reason": f"加權指數歷史僅 {len(closes)} 日，不足 20 日無法計算 20MA（保守視同紅燈：空手等待）",
         }
 
     crash_mode = bool((pct is not None and pct <= -3.5) or dist_pct <= -5.0)
@@ -1802,29 +1833,31 @@ def build_twii_summary(
         light = "red"
         rule = red_rule
         reason = (
-            f"紅燈月線下（崩盤防禦）：加權 {c:,.2f}（日變動 {pct:+.2f}%），低於 20MA ({ma20:,.2f}) {dist_pct:+.2f}%，"
-            f"曝險 ≤{rule['exposure_cap_max_pct']}%、單筆風險 {rule['single_risk_pct']}%、禁用 C/D 僅開放 B 純外資 1–2 檔"
+            f"紅燈停做（崩盤防禦）：加權 {c:,.2f}（日變動 {pct:+.2f}%），低於 20MA ({ma20:,.2f}) {dist_pct:+.2f}%，"
+            "紅燈不適合操作／空手等待（停做新單、不提供 B 純外資買進標的）"
         )
     elif c < ma20 and (dist_pct <= -2.0 or broke_low or ma20_dir == "down"):
         light = "red"
         rule = red_rule
         reason = (
-            f"紅燈月線下防禦：加權 {c:,.2f} 跌破 20MA ({ma20:,.2f}) {dist_pct:+.2f}%，"
-            f"曝險 ≤{rule['exposure_cap_max_pct']}%、單筆風險 {rule['single_risk_pct']}%、禁用 C/D 僅開放 B 純外資 1–2 檔"
+            f"紅燈月線下停做：加權 {c:,.2f} 跌破 20MA ({ma20:,.2f}) {dist_pct:+.2f}%，"
+            "紅燈不適合操作／空手等待（停做新單、不提供 B 純外資買進標的）"
         )
     elif c >= ma20 and ma20_dir != "down":
         light = "green"
         rule = grn_rule
         reason = (
             f"綠燈偏多推進：加權 {c:,.2f} 站穩 20MA ({ma20:,.2f}) {dist_pct:+.2f}%，"
-            f"曝險 {rule['exposure_cap_min_pct']}–{rule['exposure_cap_max_pct']}%、單筆風險 {rule['single_risk_pct']}%、{rule['tp1_r_multiple']}R 賣半守 {rule['trail_ma_label']}"
+            f"曝險 {rule['exposure_cap_min_pct']}–{rule['exposure_cap_max_pct']}%、單筆風險 {rule['single_risk_pct']}%、"
+            f"{rule['tp1_r_multiple']}R 賣半守 {rule['trail_ma_label']}（收盤破才出）"
         )
     else:
         light = "yellow"
         rule = yel_rule
         reason = (
             f"黃燈月線震盪：加權 {c:,.2f} 於 20MA ({ma20:,.2f}) 附近震盪（乖離 {dist_pct:+.2f}%），"
-            f"曝險 ≤{rule['exposure_cap_max_pct']}%、單筆風險 {rule['single_risk_pct']}%、{rule['tp1_r_multiple']}R 賣半守 {rule['trail_ma_label']}"
+            f"曝險 ≤{rule['exposure_cap_max_pct']}%、單筆風險 {rule['single_risk_pct']}%、"
+            f"{rule['tp1_r_multiple']}R 賣半守 {rule['trail_ma_label']}（收盤破才出）"
         )
 
     return {
@@ -2253,12 +2286,17 @@ def main() -> None:
             return 2
         return 4
 
+    def pattern_priority_rank(s: Dict[str, Any]) -> int:
+        return 0 if s.get("pattern_type") == "breakout" else 1
+
     def build_pick_record(s: Dict[str, Any], rank: int, mode: str, tier: str = "primary") -> Dict[str, Any]:
         return {
             "rank": rank,
             "mode": mode,
             "tier": tier,
             "is_backup": tier == "backup",
+            "pattern_type": s.get("pattern_type", "basing"),
+            "pattern_label": s.get("pattern_label", "打底型"),
             "code": s["code"],
             "name": s["name"],
             "market": s["market"],
@@ -2317,8 +2355,9 @@ def main() -> None:
         backup_raw = [s for s in backup_chip if passes_obv_hard_filter(s)]
         obv_excluded = (len(primary_chip) - len(primary_raw)) + (len(backup_chip) - len(backup_raw))
 
-        primary_raw.sort(key=lambda x: (obv_priority_rank(x), -(x.get(amt_key) or 0.0)))
-        backup_raw.sort(key=lambda x: (obv_priority_rank(x), -(x.get(amt_key) or 0.0)))
+        # 發動型優先排前面，其次 OBV 優先序與法人買超金額（只排序與加標籤、不改變入選名單）
+        primary_raw.sort(key=lambda x: (pattern_priority_rank(x), obv_priority_rank(x), -(x.get(amt_key) or 0.0)))
+        backup_raw.sort(key=lambda x: (pattern_priority_rank(x), obv_priority_rank(x), -(x.get(amt_key) or 0.0)))
         combined: List[Dict[str, Any]] = []
         for s in primary_raw:
             if len(combined) >= pool_export_cap:
@@ -2425,23 +2464,27 @@ def main() -> None:
     curr_rule = rules_cfg.get("regimes", DEFAULT_RULES_CONFIG["regimes"]).get(
         curr_light, DEFAULT_RULES_CONFIG["regimes"]["unknown"]
     )
-    pick_limit = int(curr_rule.get("pick_limit", 3 if curr_light in ("red", "unknown") else 10))
+    pick_limit = int(curr_rule.get("pick_limit", 0 if curr_light in ("red", "unknown") else 10))
+    allowed_modes = curr_rule.get("allowed_modes", [])
 
     active_watch_picks: List[Dict[str, Any]] = []
-    if curr_light in ("red", "unknown"):
-        active_watch_picks = [
-            {**p, "rank": idx} for idx, p in enumerate(mode_b_picks[:pick_limit], start=1)
-        ]
+    if curr_light in ("red", "unknown") or pick_limit <= 0 or not allowed_modes:
+        # 紅燈停做：不提供 B 純外資買進標的，空手等待
+        active_watch_picks = []
     else:
         used_codes = set()
-        # 正式池（≥3日）優先：C 正式 -> D 正式 -> C 備選 -> D 備選（皆已過 OBV 硬過濾）
-        ordered_candidates = (
+        # 正式池（≥3日）優先於備選池（2日），同層內發動型優先於打底型（皆已過 OBV 硬過濾）
+        primary_pool = (
             [p for p in mode_c_picks if not p.get("is_backup")]
             + [p for p in mode_d_picks if not p.get("is_backup")]
-            + [p for p in mode_c_picks if p.get("is_backup")]
+        )
+        backup_pool = (
+            [p for p in mode_c_picks if p.get("is_backup")]
             + [p for p in mode_d_picks if p.get("is_backup")]
         )
-        for p in ordered_candidates:
+        primary_pool.sort(key=lambda p: (0 if p.get("pattern_type") == "breakout" else 1, 0 if p.get("mode") == "C" else 1, p.get("rank", 99)))
+        backup_pool.sort(key=lambda p: (0 if p.get("pattern_type") == "breakout" else 1, 0 if p.get("mode") == "C" else 1, p.get("rank", 99)))
+        for p in primary_pool + backup_pool:
             if len(active_watch_picks) >= pick_limit:
                 break
             if p["code"] not in used_codes:

@@ -26,6 +26,7 @@ import {
   addTradingDaysEstimate,
   buildFrozenEnvSnapshot,
   computeBreakevenPrice,
+  computeBreakevenStopPrice,
   computeDisciplineScore,
   computeRegimeTp1Price,
   computeSlippageAndR,
@@ -125,9 +126,9 @@ export const HoldingsBlueprintSection: React.FC<HoldingsBlueprintSectionProps> =
   const overHoldingLimit = activeCards.length > maxHoldings;
 
   const stageLabel: Record<BlueprintCard['stage'], string> = {
-    planned: '待買進・大綱備戰',
-    bought: '持股中・守硬停損',
-    half_sold: `已賣一半・保本守 ${regimeRule.trailMaLabel}`,
+    planned: '待買進・隔日直接進場（不等回測 5MA）',
+    bought: '持股中・守硬停損（+1.5R 移成本×1.006）',
+    half_sold: `已賣一半・守 ${regimeRule.trailMaLabel}（收盤跌破才出）`,
     exited: '已全出',
   };
 
@@ -171,7 +172,7 @@ export const HoldingsBlueprintSection: React.FC<HoldingsBlueprintSectionProps> =
       plannedEntryPrice: plannedEntry,
       actualEntryPrice: actualEntry,
       entryPrice: actualEntry,
-      breakevenPrice: computeBreakevenPrice(actualEntry, regimeRule),
+      breakevenPrice: computeBreakevenPrice(actualEntry, regimeRule, card.hardStopPrice),
       tp1Price: computeRegimeTp1Price(actualEntry, card.hardStopPrice, regimeRule),
       envSnapshot: frozenSnapshot,
     });
@@ -201,12 +202,13 @@ export const HoldingsBlueprintSection: React.FC<HoldingsBlueprintSectionProps> =
     trailMaValue: number | null,
   ): number => {
     if (exitType === 'hard_stop') {
+      const beStop = computeBreakevenStopPrice(card.entryPrice, regimeRule);
       return card.stage === 'half_sold'
-        ? Math.max(card.hardStopPrice, card.entryPrice)
+        ? Math.max(card.hardStopPrice, beStop)
         : card.hardStopPrice;
     }
     if (exitType === 'tp_ema5') {
-      return trailMaValue ?? card.tp1Price ?? refPrice ?? card.entryPrice;
+      return trailMaValue ?? computeRegimeTp1Price(card.entryPrice, card.hardStopPrice, regimeRule) ?? refPrice ?? card.entryPrice;
     }
     return refPrice ?? card.entryPrice;
   };
@@ -348,11 +350,12 @@ export const HoldingsBlueprintSection: React.FC<HoldingsBlueprintSectionProps> =
             <div className="flex items-center gap-2 text-slate-900 dark:text-slate-100">
               <Lock className="w-4 h-4 text-slate-600 dark:text-slate-400" />
               <h2 className="text-base font-display font-bold">
-                我的持股大綱卡（私密區・目前燈號上限 {maxHoldings} 檔）
+                我的持股大綱卡（私密區・
+                {maxHoldings === 0 ? '目前紅燈停做新單' : `目前燈號上限 ${maxHoldings} 檔`}）
               </h2>
             </div>
             <p className="text-xs text-slate-600 dark:text-slate-400 max-w-2xl leading-relaxed">
-              總資金、持倉大綱進度、Day X/11 交易天數與 20 筆實驗統計皆存於個人 Firebase Firestore（僅本人 Google uid 可讀寫）。未登入仍可直接使用下方觀察池內嵌試算。
+              總資金、持倉大綱進度、+1.5R 保本／2R 賣半／收盤破 10MA 出場提示與 20 筆實驗統計皆存於個人 Firebase Firestore（僅本人 Google uid 可讀寫）。
             </p>
             {authError && (
               <p className="text-xs font-medium text-red-600 dark:text-red-400">{authError}</p>
@@ -396,7 +399,9 @@ export const HoldingsBlueprintSection: React.FC<HoldingsBlueprintSectionProps> =
         <div className="rounded-xl border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/30 px-4 py-2.5 text-xs text-red-800 dark:text-red-200 font-medium flex items-center gap-2">
           <AlertTriangle className="w-4 h-4 shrink-0 text-red-600 dark:text-red-400" />
           <span>
-            目前進行中大綱卡共 {activeCards.length} 檔，已超過「{trafficLight.label}」上限（最多 {maxHoldings} 檔），請優先減碼或結算，暫停新增部位。
+            {maxHoldings === 0
+              ? `目前紅燈停做新單（空手等待），現有 ${activeCards.length} 檔持股請嚴守硬停損／2R 賣半／收盤破 10MA 紀律處理，暫停新增部位。`
+              : `目前進行中大綱卡共 ${activeCards.length} 檔，已超過「${trafficLight.label}」上限（最多 ${maxHoldings} 檔），請優先減碼或結算，暫停新增部位。`}
           </span>
         </div>
       )}
@@ -413,7 +418,9 @@ export const HoldingsBlueprintSection: React.FC<HoldingsBlueprintSectionProps> =
                 overHoldingLimit ? 'text-red-600 dark:text-red-400 font-bold' : 'text-slate-500'
               }`}
             >
-              {activeCards.length} / {maxHoldings} 檔
+              {maxHoldings === 0
+                ? `${activeCards.length} 檔（紅燈停開新單）`
+                : `${activeCards.length} / ${maxHoldings} 檔`}
             </span>
             <span className="text-xs text-slate-500">·</span>
             <span className="text-xs text-slate-500">
@@ -428,9 +435,8 @@ export const HoldingsBlueprintSection: React.FC<HoldingsBlueprintSectionProps> =
             )}
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            目前規則：+{regimeRule.breakevenTriggerPct}% 保本鎖 · {regimeRule.tp1RMultiple}R 賣 50% 改守{' '}
-            {regimeRule.trailMaLabel} · Day {RULES_CONFIG.discipline.dayCheck} 檢查 / Day{' '}
-            {RULES_CONFIG.discipline.daySettle} 結算
+            隔日直接進場（不等回測 5MA） · +{regimeRule.breakevenTriggerR}R 移保本至成本×1.006 ·{' '}
+            {regimeRule.tp1RMultiple}R 賣 50% · 剩餘守 {regimeRule.trailMaLabel}（收盤跌破才出、獲利站穩續抱解除 Day11 上限）
           </p>
         </div>
 
@@ -478,10 +484,6 @@ export const HoldingsBlueprintSection: React.FC<HoldingsBlueprintSectionProps> =
                 ? 0
                 : countTradingDaysHeld(card.entryDate, data?.trading_dates, data?.trade_date ?? null);
             const alert = evaluateCardAlerts(card, stock, daysHeld, regimeRule);
-            const dayProgressPct = Math.min(
-              100,
-              Math.round((daysHeld / RULES_CONFIG.discipline.daySettle) * 100),
-            );
 
             const borderClass =
               alert.severity === 'danger'
@@ -548,7 +550,7 @@ export const HoldingsBlueprintSection: React.FC<HoldingsBlueprintSectionProps> =
                     </div>
                   </div>
 
-                  {/* 觸價 / 天數動態提醒條 */}
+                  {/* 觸價 / 出場紀律動態提醒條 */}
                   {alert.headlineAlert && (
                     <div
                       className={`px-3 py-2 rounded-lg text-xs font-semibold flex items-center gap-2 ${
@@ -556,7 +558,9 @@ export const HoldingsBlueprintSection: React.FC<HoldingsBlueprintSectionProps> =
                           ? 'bg-red-100 dark:bg-red-900/50 text-red-800 dark:text-red-200'
                           : alert.severity === 'success'
                             ? 'bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-200'
-                            : 'bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200'
+                            : alert.severity === 'warning'
+                              ? 'bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-200'
+                              : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200'
                       }`}
                     >
                       {alert.severity === 'success' ? (
@@ -568,35 +572,27 @@ export const HoldingsBlueprintSection: React.FC<HoldingsBlueprintSectionProps> =
                     </div>
                   )}
 
-                  {/* Day X/11 交易日進度條 */}
+                  {/* 持股天數與拉長贏家紀律進度（解除 Day11 強制結算上限） */}
                   <div className="space-y-1">
                     <div className="flex items-center justify-between text-xs">
                       <span className="font-mono tabular-nums font-semibold text-slate-800 dark:text-slate-200">
-                        {card.stage === 'planned' ? 'Day 0 / 11（尚未進場）' : `Day ${daysHeld} / 11`}
+                        {card.stage === 'planned'
+                          ? '尚未進場（隔日直接進場）'
+                          : `已持 Day ${daysHeld}（站穩 10MA 續抱）`}
                       </span>
                       <span className="text-[11px] font-mono tabular-nums text-slate-500">
                         {card.entryDate ? `進場日 ${card.entryDate}` : '點「已買進」開始計日'}
                       </span>
                     </div>
-                    <div className="h-1.5 w-full rounded-full bg-slate-200/80 dark:bg-slate-800 overflow-hidden">
-                      <div
-                        className={`h-full transition-all ${
-                          daysHeld >= 11
-                            ? 'bg-red-600'
-                            : daysHeld >= 5
-                              ? 'bg-amber-500'
-                              : 'bg-slate-900 dark:bg-slate-100'
-                        }`}
-                        style={{ width: `${dayProgressPct}%` }}
-                      />
-                    </div>
-                    <div className="flex justify-between text-[10px] text-slate-400 font-mono">
-                      <span>Day 1</span>
-                      <span className={daysHeld >= 5 ? 'text-amber-600 dark:text-amber-400 font-semibold' : ''}>
-                        Day 5 檢查
+                    <div className="flex justify-between text-[10px] text-slate-500 dark:text-slate-400 font-mono bg-slate-50 dark:bg-slate-800/60 rounded-md px-2 py-1">
+                      <span className={card.stage === 'planned' ? 'text-slate-900 dark:text-slate-100 font-semibold' : ''}>
+                        隔日直進
                       </span>
-                      <span className={daysHeld >= 11 ? 'text-red-600 dark:text-red-400 font-semibold' : ''}>
-                        Day 11 結算
+                      <span className={alert.hitBreakeven ? 'text-emerald-700 dark:text-emerald-400 font-semibold' : ''}>
+                        +1.5R保本(×1.006)
+                      </span>
+                      <span className={alert.hitTp1 || card.stage === 'half_sold' ? 'text-emerald-700 dark:text-emerald-400 font-semibold' : ''}>
+                        2R賣半 / 破10MA出
                       </span>
                     </div>
                   </div>
@@ -615,7 +611,7 @@ export const HoldingsBlueprintSection: React.FC<HoldingsBlueprintSectionProps> =
                             onUpdateCardLevels({
                               ...card,
                               entryPrice: p,
-                              breakevenPrice: computeBreakevenPrice(p, regimeRule),
+                              breakevenPrice: computeBreakevenPrice(p, regimeRule, card.hardStopPrice),
                               tp1Price: computeRegimeTp1Price(p, card.hardStopPrice, regimeRule),
                             });
                           }
@@ -637,6 +633,7 @@ export const HoldingsBlueprintSection: React.FC<HoldingsBlueprintSectionProps> =
                             onUpdateCardLevels({
                               ...card,
                               hardStopPrice: s,
+                              breakevenPrice: computeBreakevenPrice(card.entryPrice, regimeRule, s),
                               tp1Price: computeRegimeTp1Price(card.entryPrice, s, regimeRule),
                             });
                           }
@@ -647,15 +644,19 @@ export const HoldingsBlueprintSection: React.FC<HoldingsBlueprintSectionProps> =
                     </div>
 
                     <div className="flex items-center justify-between">
-                      <span className="text-slate-500">+{regimeRule.breakevenTriggerPct}% 保本</span>
+                      <span className="text-slate-500">+{regimeRule.breakevenTriggerR}R 保本</span>
                       <span
-                        className={`font-mono tabular-nums font-semibold ${
-                          alert.hitBreakeven || alert.hitTp1
+                        className={`font-mono tabular-nums font-semibold text-right ${
+                          alert.hitBreakeven || alert.hitTp1 || card.stage === 'half_sold'
                             ? 'text-emerald-700 dark:text-emerald-400'
                             : 'text-slate-800 dark:text-slate-200'
                         }`}
+                        title={`達 ${alert.breakevenTriggerPrice.toFixed(2)} 後將停損移至成本×1.006 (${alert.breakevenStopPrice.toFixed(2)})`}
                       >
-                        {card.breakevenPrice.toFixed(2)}
+                        {alert.breakevenTriggerPrice.toFixed(2)}
+                        <span className="block text-[10px] font-normal text-slate-400">
+                          移→{alert.breakevenStopPrice.toFixed(2)}
+                        </span>
                       </span>
                     </div>
 
@@ -665,17 +666,17 @@ export const HoldingsBlueprintSection: React.FC<HoldingsBlueprintSectionProps> =
                       </span>
                       <span
                         className={`font-mono tabular-nums font-bold ${
-                          alert.hitTp1
+                          alert.hitTp1 || card.stage === 'half_sold'
                             ? 'text-emerald-700 dark:text-emerald-400'
                             : 'text-slate-900 dark:text-slate-100'
                         }`}
                       >
-                        {card.tp1Price.toFixed(2)}
+                        {alert.tp1TargetPrice.toFixed(2)}
                       </span>
                     </div>
 
                     <div className="flex items-center justify-between">
-                      <span className="text-slate-500">守 {alert.trailMaLabel}</span>
+                      <span className="text-slate-500">守 {alert.trailMaLabel}(收盤破出)</span>
                       <span
                         className={`font-mono tabular-nums font-semibold ${
                           alert.hitTrailMaBreak
@@ -844,9 +845,8 @@ export const HoldingsBlueprintSection: React.FC<HoldingsBlueprintSectionProps> =
                           }}
                           className="w-full px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 rounded-lg"
                         >
-                          <option value="tp_ema5">停利 / 破 {regimeRule.trailMaLabel}</option>
+                          <option value="tp_ema5">停利 / 收盤跌破 {regimeRule.trailMaLabel}</option>
                           <option value="hard_stop">硬停損（加買回監控）</option>
-                          <option value="day11_settle">Day 11 結算</option>
                           <option value="manual">其他紀律出場</option>
                         </select>
 

@@ -563,7 +563,7 @@ export default function App() {
       tranche1Shares: pick.tranche1Shares,
       tranche2Shares: pick.tranche2Shares,
       tranche2Filled: false,
-      breakevenPrice: computeBreakevenPrice(pick.entryPrice, trafficLight.regimeRule),
+      breakevenPrice: computeBreakevenPrice(pick.entryPrice, trafficLight.regimeRule, pick.hardStopPrice),
       tp1Price: computeRegimeTp1Price(pick.entryPrice, pick.hardStopPrice, trafficLight.regimeRule),
       livePriceOverride: null,
       chipSource,

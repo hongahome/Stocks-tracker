@@ -13,6 +13,8 @@ export interface RegimeRule {
   tp1RMultiple: number;
   trailMaLabel: string;
   trailMaKey: TrailMaKey;
+  breakevenTriggerR: number;
+  breakevenStopMultiplier: number;
   breakevenTriggerPct: number;
   maxHoldings: number;
   pickLimit: number;
@@ -40,6 +42,10 @@ export interface DisciplineRulesConfig {
     liquidityTopN: number;
     upperShadowNoChasePct: number;
     todayUpperShadowNoChasePct: number;
+    breakevenTriggerR: number;
+    breakevenStopMultiplier: number;
+    enforceDay11Exit: boolean;
+    directNextDayEntry: boolean;
     stopBufferOptionsPct: number[];
     defaultStopBufferPct: number;
     trancheRatios: [number, number, number];
@@ -69,6 +75,8 @@ interface RawRegimeRule {
   tp1_r_multiple: number;
   trail_ma_label: string;
   trail_ma_key: string;
+  breakeven_trigger_r: number;
+  breakeven_stop_multiplier: number;
   breakeven_trigger_pct: number;
   max_holdings: number;
   pick_limit: number;
@@ -88,6 +96,8 @@ function mapRegime(raw: RawRegimeRule): RegimeRule {
     tp1RMultiple: raw.tp1_r_multiple,
     trailMaLabel: raw.trail_ma_label,
     trailMaKey: raw.trail_ma_key as TrailMaKey,
+    breakevenTriggerR: raw.breakeven_trigger_r,
+    breakevenStopMultiplier: raw.breakeven_stop_multiplier,
     breakevenTriggerPct: raw.breakeven_trigger_pct,
     maxHoldings: raw.max_holdings,
     pickLimit: raw.pick_limit,
@@ -119,6 +129,10 @@ export const RULES_CONFIG: DisciplineRulesConfig = {
     liquidityTopN: rulesConfigJson.discipline.liquidity_top_n,
     upperShadowNoChasePct: rulesConfigJson.discipline.upper_shadow_no_chase_pct,
     todayUpperShadowNoChasePct: rulesConfigJson.discipline.today_upper_shadow_no_chase_pct,
+    breakevenTriggerR: rulesConfigJson.discipline.breakeven_trigger_r,
+    breakevenStopMultiplier: rulesConfigJson.discipline.breakeven_stop_multiplier,
+    enforceDay11Exit: rulesConfigJson.discipline.enforce_day11_exit,
+    directNextDayEntry: rulesConfigJson.discipline.direct_next_day_entry,
     stopBufferOptionsPct: rulesConfigJson.discipline.stop_buffer_options_pct,
     defaultStopBufferPct: rulesConfigJson.discipline.default_stop_buffer_pct,
     trancheRatios: rulesConfigJson.discipline.tranche_ratios as [number, number, number],
