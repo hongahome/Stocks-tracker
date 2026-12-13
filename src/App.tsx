@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
-  BarChart3,
   BookOpen,
+  Calculator,
   Cloud,
   Flame,
   LogOut,
@@ -12,10 +12,10 @@ import {
 } from 'lucide-react';
 import { User, onAuthStateChanged } from 'firebase/auth';
 import { BuyConfirmModal } from './components/BuyConfirmModal';
-import { JournalAndStatsTab } from './components/JournalAndStatsTab';
 import { MarketAndSectorsTab } from './components/MarketAndSectorsTab';
 import { MomentumRadarTab } from './components/MomentumRadarTab';
 import { SettingsBackupModal } from './components/SettingsBackupModal';
+import { StockEntryCalculatorTab } from './components/StockEntryCalculatorTab';
 import { TradingTrackTab } from './components/TradingTrackTab';
 import { WatchlistAndResearchTab } from './components/WatchlistAndResearchTab';
 import { DynamicBossQuotesFooter } from './components/discipline/DynamicBossQuotesFooter';
@@ -39,7 +39,6 @@ import {
   HoldingPosition,
   MarketDataPayload,
   MarketTemperatureEntry,
-  TradeJournalEntry,
   UserWarRoomState,
 } from './types/warroom';
 import {
@@ -73,15 +72,15 @@ import {
   saveLocalTemperatures,
 } from './utils/storageAndSync';
 
-type ActiveModule = 'discipline' | 'sectors' | 'research' | 'trading' | 'momentum' | 'journal';
+type ActiveModule = 'discipline' | 'sectors' | 'research' | 'trading' | 'momentum' | 'calculator';
 
 const NAV_ITEMS: { id: ActiveModule; label: string; icon: React.FC<{ className?: string }> }[] = [
   { id: 'discipline', label: '個股紀律戰情', icon: ShieldCheck },
+  { id: 'calculator', label: '進場計算器', icon: Calculator },
   { id: 'sectors', label: '15族群雷達', icon: Radar },
   { id: 'research', label: '自選與研究', icon: BookOpen },
   { id: 'trading', label: '個股均線診斷', icon: Activity },
   { id: 'momentum', label: '飆股雷達', icon: Flame },
-  { id: 'journal', label: '復盤統計', icon: BarChart3 },
 ];
 
 export default function App() {
@@ -117,7 +116,6 @@ export default function App() {
     ledger: 'swing_contrarian' | 'momentum';
     stopPrice?: number | null;
   }>({ open: false, code: '2330', ledger: 'swing_contrarian' });
-  const [journalPrefill, setJournalPrefill] = useState<Partial<TradeJournalEntry> | null>(null);
 
   useEffect(() => {
     userStateRef.current = userState;
@@ -736,31 +734,8 @@ export default function App() {
     setActiveTab(newHolding.ledger === 'momentum' ? 'momentum' : 'discipline');
   };
 
-  const handleTransferToJournal = (h: HoldingPosition, currentPrice: number | null) => {
-    const unitRisk = Math.max(0.01, h.entryPrice - h.stopPrice + h.bufferPerShare);
-    const realizedR =
-      currentPrice !== null ? Number(((currentPrice - h.entryPrice) / unitRisk).toFixed(2)) : 0;
-    const realizedPnlNtd =
-      currentPrice !== null ? Math.round((currentPrice - h.entryPrice) * h.shares) : null;
-
-    setJournalPrefill({
-      date: new Date().toISOString().slice(0, 10),
-      code: h.code,
-      name: h.name,
-      regime: userState.regime,
-      strategy:
-        h.ledger === 'momentum'
-          ? 'momentum'
-          : h.purpose === 'contrarian_fundamental'
-            ? 'contrarian'
-            : 'swing',
-      entryReason: h.note,
-      invalidationCondition: `停損價 ${h.stopPrice}`,
-      realizedR,
-      realizedPnlNtd,
-    });
-    updateState({ holdings: userState.holdings.filter((x) => x.id !== h.id) });
-    setActiveTab('journal');
+  const handleCloseHolding = (holdingId: string) => {
+    updateState({ holdings: userState.holdings.filter((x) => x.id !== holdingId) });
   };
 
   return (
@@ -1018,18 +993,20 @@ export default function App() {
               setBuyModal({ open: true, code, ledger: 'momentum', stopPrice })
             }
             onSelectStockForTrade={handleSelectStockForTrade}
-            onTransferToJournal={handleTransferToJournal}
+            onCloseHolding={handleCloseHolding}
           />
         )}
 
-        {activeTab === 'journal' && (
-          <JournalAndStatsTab
-            journal={userState.journal}
-            onJournalChange={(jr) => updateState({ journal: jr })}
-            accountEquity={userState.discipline.totalCapital || userState.accountEquity}
-            regime={userState.regime}
-            prefillEntry={journalPrefill}
-            onClearPrefill={() => setJournalPrefill(null)}
+        {activeTab === 'calculator' && (
+          <StockEntryCalculatorTab
+            data={marketData}
+            discipline={userState.discipline}
+            trafficLight={trafficLight}
+            currentExposureNtd={currentExposureNtd}
+            isSignedIn={Boolean(fbUser)}
+            cloudQuotaFallback={cloudQuotaFallback}
+            onSignInGoogle={() => void handleSignInGoogle()}
+            onAddBlueprintCard={handleAddBlueprintCard}
           />
         )}
       </main>

@@ -21,7 +21,7 @@ interface MomentumRadarTabProps {
   holdings: HoldingPosition[];
   onOpenBuyModal: (code: string, stopPrice?: number | null) => void;
   onSelectStockForTrade: (code: string) => void;
-  onTransferToJournal: (holding: HoldingPosition, currentPrice: number | null) => void;
+  onCloseHolding: (holdingId: string) => void;
 }
 
 export const MomentumRadarTab: React.FC<MomentumRadarTabProps> = ({
@@ -34,7 +34,7 @@ export const MomentumRadarTab: React.FC<MomentumRadarTabProps> = ({
   holdings,
   onOpenBuyModal,
   onSelectStockForTrade,
-  onTransferToJournal,
+  onCloseHolding,
 }) => {
   const [filterMode, setFilterMode] = useState<'all_valid' | 'top3_only' | 'bull_50' | 'bear_20'>('top3_only');
   const [expandedCode, setExpandedCode] = useState<string | null>(null);
@@ -535,10 +535,10 @@ export const MomentumRadarTab: React.FC<MomentumRadarTabProps> = ({
                     </span>
                     <button
                       type="button"
-                      onClick={() => onTransferToJournal(h, insp.currentPrice)}
+                      onClick={() => onCloseHolding(h.id)}
                       className="px-2.5 py-1 border border-slate-200 dark:border-slate-700 rounded hover:bg-slate-100 dark:hover:bg-slate-800"
                     >
-                      平倉寫入復盤
+                      平倉移除
                     </button>
                   </div>
                 </div>
