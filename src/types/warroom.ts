@@ -100,6 +100,18 @@ export interface Top3TrustPick {
   is_attention: boolean | null;
 }
 
+export interface MarketTemperatureEntry {
+  id: string;
+  date: string;
+  twTemp: number;
+  usTemp: number | null;
+  drawdown60dPct: number | null;
+  leadingSectors: string[];
+  laggingSectors: string[];
+  note: string;
+  authorUid?: string;
+}
+
 export interface StockRecord {
   code: string;
   name: string;

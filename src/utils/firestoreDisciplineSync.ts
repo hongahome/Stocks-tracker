@@ -24,6 +24,7 @@ import {
   DisciplineState,
   ExperimentTradeRecord,
   MarketRegimeId,
+  MarketTemperatureEntry,
   StoppedReclaimWatch,
   UserWarRoomState,
 } from '../types/warroom';
@@ -658,4 +659,130 @@ export async function seedInitialCloudData(
   }
 
   return { ok: true };
+}
+
+function sanitizeSectorList(list: string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of list) {
+    const cleaned = raw.trim().slice(0, 40);
+    if (!cleaned || seen.has(cleaned)) continue;
+    seen.add(cleaned);
+    out.push(cleaned);
+    if (out.length >= 3) break;
+  }
+  return out;
+}
+
+export interface LoadedTemperaturesResult {
+  entries: MarketTemperatureEntry[];
+  quotaExceeded: boolean;
+  offline: boolean;
+  errorMessage?: string;
+}
+
+export async function loadMarketTemperatures(): Promise<LoadedTemperaturesResult> {
+  const path = 'marketTemperatures';
+  try {
+    const snap = await getDocs(
+      query(collection(db, 'marketTemperatures'), where('isPublic', '==', true), limit(60)),
+    );
+    const entries: MarketTemperatureEntry[] = snap.docs
+      .map((d) => {
+        const data = d.data();
+        const date = typeof data.date === 'string' && DATE_RE.test(data.date) ? data.date : d.id;
+        return {
+          id: date,
+          date,
+          twTemp: clampNum(Number(data.twTemp), 0, 100, 0),
+          usTemp: data.hasUsTemp === true ? clampNum(Number(data.usTemp), 0, 100, 0) : null,
+          drawdown60dPct:
+            data.hasDrawdown60d === true
+              ? clampNum(Number(data.drawdown60dPct), -100, 100, 0)
+              : null,
+          leadingSectors: Array.isArray(data.leadingSectors)
+            ? sanitizeSectorList(data.leadingSectors.map((x: unknown) => String(x)))
+            : [],
+          laggingSectors: Array.isArray(data.laggingSectors)
+            ? sanitizeSectorList(data.laggingSectors.map((x: unknown) => String(x)))
+            : [],
+          note: typeof data.note === 'string' ? data.note.slice(0, 300) : '',
+          authorUid: typeof data.authorUid === 'string' ? data.authorUid : undefined,
+        } satisfies MarketTemperatureEntry;
+      })
+      .sort((a, b) => b.date.localeCompare(a.date));
+
+    return { entries, quotaExceeded: false, offline: false };
+  } catch (err) {
+    if (isQuotaExceededError(err)) {
+      return { entries: [], quotaExceeded: true, offline: false };
+    }
+    if (isOfflineError(err)) {
+      return { entries: [], quotaExceeded: false, offline: true };
+    }
+    try {
+      handleFirestoreError(err, OperationType.LIST, path);
+    } catch (wrapped) {
+      return {
+        entries: [],
+        quotaExceeded: false,
+        offline: false,
+        errorMessage: wrapped instanceof Error ? wrapped.message : String(wrapped),
+      };
+    }
+  }
+}
+
+export async function saveMarketTemperatureEntry(
+  uid: string,
+  entry: MarketTemperatureEntry,
+): Promise<CloudWriteResult> {
+  const safeDate = sanitizeDateReq(entry.date);
+  const path = `marketTemperatures/${safeDate}`;
+  const ref = doc(db, 'marketTemperatures', safeDate);
+  const hasUsTemp = entry.usTemp !== null && Number.isFinite(entry.usTemp);
+  const hasDrawdown60d = entry.drawdown60dPct !== null && Number.isFinite(entry.drawdown60dPct);
+
+  const mutableFields = {
+    twTemp: Number(clampNum(entry.twTemp, 0, 100, 0).toFixed(1)),
+    hasUsTemp,
+    usTemp: hasUsTemp ? Number(clampNum(entry.usTemp!, 0, 100, 0).toFixed(1)) : 0,
+    hasDrawdown60d,
+    drawdown60dPct: hasDrawdown60d
+      ? Number(clampNum(entry.drawdown60dPct!, -100, 100, 0).toFixed(2))
+      : 0,
+    leadingSectors: sanitizeSectorList(entry.leadingSectors || []),
+    laggingSectors: sanitizeSectorList(entry.laggingSectors || []),
+    note: (entry.note || '').trim().slice(0, 300),
+    updatedAt: serverTimestamp(),
+  };
+
+  try {
+    const existingSnap = await getDoc(ref);
+    if (existingSnap.exists()) {
+      await updateDoc(ref, mutableFields);
+    } else {
+      await setDoc(ref, {
+        isPublic: true,
+        date: safeDate,
+        ...mutableFields,
+        authorUid: uid,
+        createdAt: serverTimestamp(),
+      });
+    }
+    return { ok: true };
+  } catch (err) {
+    return mapCloudError(err, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteMarketTemperatureEntry(entryDate: string): Promise<CloudWriteResult> {
+  const safeDate = sanitizeDateReq(entryDate);
+  const path = `marketTemperatures/${safeDate}`;
+  try {
+    await deleteDoc(doc(db, 'marketTemperatures', safeDate));
+    return { ok: true };
+  } catch (err) {
+    return mapCloudError(err, OperationType.DELETE, path);
+  }
 }

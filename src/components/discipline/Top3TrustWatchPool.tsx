@@ -1,12 +1,23 @@
 import React, { useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, Plus, Search } from 'lucide-react';
-import { DisciplineState, MarketDataPayload, StockRecord, Top3TrustPick } from '../../types/warroom';
-import { TrafficLightEvaluation, calculateDisciplineSizing } from '../../utils/disciplineCalc';
+import {
+  DisciplineState,
+  MarketDataPayload,
+  MarketTemperatureEntry,
+  StockRecord,
+  Top3TrustPick,
+} from '../../types/warroom';
+import {
+  TrafficLightEvaluation,
+  calculateDisciplineSizing,
+  matchStockTemperatureSector,
+} from '../../utils/disciplineCalc';
 
 interface Top3TrustWatchPoolProps {
   data: MarketDataPayload | null;
   discipline: DisciplineState;
   trafficLight: TrafficLightEvaluation;
+  latestTemp: MarketTemperatureEntry | null;
   currentExposureNtd: number;
   isSignedIn: boolean;
   cloudQuotaFallback: boolean;
@@ -26,6 +37,7 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
   data,
   discipline,
   trafficLight,
+  latestTemp,
   currentExposureNtd,
   isSignedIn,
   cloudQuotaFallback,
@@ -74,6 +86,20 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
       is_attention: s.meta?.is_attention ?? null,
     }));
   }, [data]);
+
+  const prioritizedTop3 = useMemo(() => {
+    const priorityOrder = { leading: 0, neutral: 1, lagging: 2 } as const;
+    return top3
+      .map((pick) => ({
+        pick,
+        sectorMatch: matchStockTemperatureSector(pick.sectors, latestTemp),
+      }))
+      .sort(
+        (a, b) =>
+          priorityOrder[a.sectorMatch.status] - priorityOrder[b.sectorMatch.status] ||
+          a.pick.rank - b.pick.rank,
+      );
+  }, [top3, latestTemp]);
 
   const activeCodes = new Set(
     discipline.blueprintCards.filter((c) => c.stage !== 'exited').map((c) => c.code),
@@ -141,7 +167,10 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
     return `${million.toFixed(1)} 百萬`;
   };
 
-  const renderStockBlueprintCard = (pick: Top3TrustPick) => {
+  const renderStockBlueprintCard = (
+    pick: Top3TrustPick,
+    sectorMatch: { status: 'leading' | 'lagging' | 'neutral'; matchedSector: string | null },
+  ) => {
     const entryRef = pick.close;
     const stopPrice = pick.structural_stop_price;
     const hasStop = stopPrice !== null && stopPrice > 0 && stopPrice < entryRef;
@@ -161,17 +190,25 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
     const alreadyAdded = activeCodes.has(pick.code);
     const tp1 = Number((entryRef * 1.075).toFixed(2));
     const breakeven = Number((entryRef * 1.05).toFixed(2));
+    const isLagging = sectorMatch.status === 'lagging';
+    const isLeading = sectorMatch.status === 'leading';
 
     return (
       <article
         key={pick.code}
-        className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 flex flex-col justify-between gap-4"
+        className={`rounded-xl border p-5 flex flex-col justify-between gap-4 ${
+          isLagging
+            ? 'border-amber-300/80 dark:border-amber-800/70 bg-amber-50/30 dark:bg-amber-950/10'
+            : isLeading
+              ? 'border-emerald-300/80 dark:border-emerald-800/70 bg-white dark:bg-slate-900'
+              : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'
+        }`}
       >
         <div className="space-y-3.5">
           {/* 頂部排名、代號、收盤價 */}
           <div className="flex items-start justify-between gap-3">
             <div>
-              <div className="flex items-baseline gap-2">
+              <div className="flex flex-wrap items-baseline gap-2">
                 <span className="text-xs font-mono font-bold text-slate-500">#{pick.rank}</span>
                 <span className="text-base font-mono font-bold text-slate-900 dark:text-slate-100">
                   {pick.code}
@@ -180,13 +217,23 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
                   {pick.name}
                 </span>
               </div>
-              <div className="text-xs text-slate-500 mt-0.5">
-                {pick.sectors.length > 0 ? pick.sectors.join(' · ') : pick.market}
+              <div className="text-xs text-slate-500 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <span>{pick.sectors.length > 0 ? pick.sectors.join(' · ') : pick.market}</span>
+                {isLeading && (
+                  <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
+                    領先族群
+                  </span>
+                )}
+                {isLagging && (
+                  <span className="text-amber-700 dark:text-amber-400 font-semibold">
+                    落後族群・降優先
+                  </span>
+                )}
                 {pick.is_disposition && (
-                  <span className="ml-2 text-red-600 dark:text-red-400 font-semibold">處置股避雷</span>
+                  <span className="text-red-600 dark:text-red-400 font-semibold">處置股避雷</span>
                 )}
                 {pick.is_attention && !pick.is_disposition && (
-                  <span className="ml-2 text-amber-600 dark:text-amber-400 font-semibold">注意股</span>
+                  <span className="text-amber-600 dark:text-amber-400 font-semibold">注意股</span>
                 )}
               </div>
             </div>
@@ -350,13 +397,36 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
         </button>
       </div>
 
+      {/* MSBK 最新領先 / 落後族群提示列 */}
+      {latestTemp && (latestTemp.leadingSectors.length > 0 || latestTemp.laggingSectors.length > 0) && (
+        <div className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-wrap items-center justify-between gap-x-6 gap-y-1.5 text-xs">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+            <div>
+              <span className="text-slate-500 dark:text-slate-400">MSBK 領先族群：</span>
+              <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                {latestTemp.leadingSectors.length > 0 ? latestTemp.leadingSectors.join('、') : '未填寫'}
+              </span>
+            </div>
+            <div>
+              <span className="text-slate-500 dark:text-slate-400">落後族群（降優先）：</span>
+              <span className="font-semibold text-amber-700 dark:text-amber-400">
+                {latestTemp.laggingSectors.length > 0 ? latestTemp.laggingSectors.join('、') : '未填寫'}
+              </span>
+            </div>
+          </div>
+          <span className="font-mono text-[11px] text-slate-400">
+            依據 {latestTemp.date} 溫度紀錄
+          </span>
+        </div>
+      )}
+
       {feedbackMsg && (
         <div className="px-4 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-xs font-medium text-slate-800 dark:text-slate-200">
           {feedbackMsg}
         </div>
       )}
 
-      {top3.length === 0 ? (
+      {prioritizedTop3.length === 0 ? (
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 text-xs text-slate-600 dark:text-slate-400 space-y-1">
           <div className="font-semibold text-slate-800 dark:text-slate-200">
             今日追蹤池尚無符合「投信連買 ≥ 3 天」的標的
@@ -368,7 +438,9 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          {top3.map((pick) => renderStockBlueprintCard(pick))}
+          {prioritizedTop3.map(({ pick, sectorMatch }) =>
+            renderStockBlueprintCard(pick, sectorMatch),
+          )}
         </div>
       )}
 
@@ -400,6 +472,7 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {manualCandidates.map((s: StockRecord) => {
                   const stop = s.structural_stop_price ?? null;
+                  const sMatch = matchStockTemperatureSector(s.sectors, latestTemp);
                   const sizing = calculateDisciplineSizing({
                     totalCapital: discipline.totalCapital,
                     entryPrice: s.close || 0,
@@ -416,6 +489,16 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
                       <td className="py-2 pr-3 font-medium text-slate-900 dark:text-slate-100">
                         <span className="font-mono font-bold mr-1.5">{s.code}</span>
                         {s.name}
+                        {sMatch.status === 'leading' && (
+                          <span className="ml-2 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                            領先族群
+                          </span>
+                        )}
+                        {sMatch.status === 'lagging' && (
+                          <span className="ml-2 text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+                            落後・降優先
+                          </span>
+                        )}
                       </td>
                       <td className="py-2 px-2 text-right font-mono tabular-nums">{s.close?.toFixed(2)}</td>
                       <td className="py-2 px-2 text-right font-mono tabular-nums text-red-600 dark:text-red-400">

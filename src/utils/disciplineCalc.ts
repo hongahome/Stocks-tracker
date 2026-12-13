@@ -2,13 +2,29 @@ import {
   BlueprintCard,
   BossQuote,
   MarketDataPayload,
+  MarketTemperatureEntry,
   StockRecord,
   StoppedReclaimWatch,
   TrafficLightState,
 } from '../types/warroom';
 
+export type TemperatureZone = 'extreme_cold' | 'cold' | 'neutral' | 'overheated' | 'none';
+
+export interface TemperatureEvaluation {
+  hasRecord: boolean;
+  entry: MarketTemperatureEntry | null;
+  zone: TemperatureZone;
+  label: string;
+  shortLabel: string;
+  actionHint: string;
+  downgradesLight: boolean;
+}
+
 export interface TrafficLightEvaluation {
   light: TrafficLightState;
+  baseLight: TrafficLightState;
+  downgradedByTemp: boolean;
+  tempEval: TemperatureEvaluation;
   label: string;
   exposureCapPct: number;
   singleRiskPct: number;
@@ -88,10 +104,114 @@ export function addTradingDaysEstimate(startIso: string, tradingDays: number): s
   return d.toISOString().slice(0, 10);
 }
 
+export function evaluateMarketTemperature(
+  latestTemp: MarketTemperatureEntry | null | undefined,
+): TemperatureEvaluation {
+  if (!latestTemp || !Number.isFinite(latestTemp.twTemp)) {
+    return {
+      hasRecord: false,
+      entry: null,
+      zone: 'none',
+      label: '尚無溫度紀錄',
+      shortLabel: '尚無紀錄',
+      actionHint: '尚未輸入 MSBK 市場溫度數據，依零幻想原則不顯示假數值。',
+      downgradesLight: false,
+    };
+  }
+
+  const t = latestTemp.twTemp;
+  if (t < 20) {
+    return {
+      hasRecord: true,
+      entry: latestTemp,
+      zone: 'extreme_cold',
+      label: '極冷保守・燈號降一級',
+      shortLabel: '極冷保守',
+      actionHint: '台股溫度 < 20 極冷保守，大盤環境燈號自動降一級，嚴守現金與防禦上限。',
+      downgradesLight: true,
+    };
+  }
+  if (t < 40) {
+    return {
+      hasRecord: true,
+      entry: latestTemp,
+      zone: 'cold',
+      label: '偏冷・保守節奏',
+      shortLabel: '偏冷',
+      actionHint: '台股溫度 20–40 偏冷，進場節奏宜保守、只挑最強勢領先族群。',
+      downgradesLight: false,
+    };
+  }
+  if (t <= 60) {
+    return {
+      hasRecord: true,
+      entry: latestTemp,
+      zone: 'neutral',
+      label: '中性・常態紀律',
+      shortLabel: '中性',
+      actionHint: '台股溫度 40–60 中性，依常態燈號上限與停損紀律操作。',
+      downgradesLight: false,
+    };
+  }
+  return {
+    hasRecord: true,
+    entry: latestTemp,
+    zone: 'overheated',
+    label: '偏熱・提醒獲利了結',
+    shortLabel: '偏熱提醒',
+    actionHint: '台股溫度 > 60 偏熱，提醒分批獲利了結、嚴禁追高擴大曝險。',
+    downgradesLight: false,
+  };
+}
+
+function normalizeSectorName(name: string): string {
+  return name.trim().toLowerCase().replace(/[\s/・·_-]+/g, '');
+}
+
+function sectorNamesMatch(stockSector: string, tempSector: string): boolean {
+  const a = normalizeSectorName(stockSector);
+  const b = normalizeSectorName(tempSector);
+  if (!a || !b) return false;
+  if (a === b) return true;
+  if (a.length >= 2 && b.length >= 2) {
+    return a.includes(b) || b.includes(a);
+  }
+  return false;
+}
+
+export function matchStockTemperatureSector(
+  stockSectors: string[] | undefined,
+  latestTemp: MarketTemperatureEntry | null | undefined,
+): { status: 'leading' | 'lagging' | 'neutral'; matchedSector: string | null } {
+  if (!latestTemp || !stockSectors || stockSectors.length === 0) {
+    return { status: 'neutral', matchedSector: null };
+  }
+
+  for (const s of stockSectors) {
+    for (const lag of latestTemp.laggingSectors) {
+      if (sectorNamesMatch(s, lag)) {
+        return { status: 'lagging', matchedSector: lag };
+      }
+    }
+  }
+
+  for (const s of stockSectors) {
+    for (const lead of latestTemp.leadingSectors) {
+      if (sectorNamesMatch(s, lead)) {
+        return { status: 'leading', matchedSector: lead };
+      }
+    }
+  }
+
+  return { status: 'neutral', matchedSector: null };
+}
+
 export function evaluateTrafficLight(
   data: MarketDataPayload | null,
   manualCrashMode: boolean,
+  latestTemp?: MarketTemperatureEntry | null,
 ): TrafficLightEvaluation {
+  const tempEval = evaluateMarketTemperature(latestTemp);
   const twii = data?.market?.twii;
   const close = twii?.close ?? null;
   const ma20 = twii?.ma20 ?? null;
@@ -102,6 +222,9 @@ export function evaluateTrafficLight(
   if (!twii || close === null || ma20 === null) {
     return {
       light: 'unknown',
+      baseLight: 'unknown',
+      downgradedByTemp: false,
+      tempEval,
       label: '資料不足・保守防守',
       exposureCapPct: 30,
       singleRiskPct: manualCrashMode ? 0.5 : 0.8,
@@ -120,43 +243,83 @@ export function evaluateTrafficLight(
   const autoCrash = Boolean(twii.crash_mode);
   const crashMode = autoCrash || manualCrashMode;
 
-  let light: TrafficLightState = twii.traffic_light ?? 'unknown';
+  let baseLight: TrafficLightState = twii.traffic_light ?? 'unknown';
   let exposureCapPct = twii.exposure_cap_pct ?? 30;
-  if (light === 'unknown') {
+  if (baseLight === 'unknown') {
     if (close >= ma20 && twii.ma20_dir_5d !== 'down') {
-      light = 'green';
+      baseLight = 'green';
       exposureCapPct = 70;
     } else if (close < ma20 && ((distMa20Pct ?? 0) <= -2 || twii.broke_20d_low)) {
-      light = 'red';
+      baseLight = 'red';
       exposureCapPct = 30;
     } else {
-      light = 'yellow';
+      baseLight = 'yellow';
       exposureCapPct = 50;
     }
   }
 
   if (crashMode) {
-    light = 'red';
+    baseLight = 'red';
     exposureCapPct = 30;
+  }
+
+  let light: TrafficLightState = baseLight;
+  let downgradedByTemp = false;
+  if (tempEval.downgradesLight) {
+    if (baseLight === 'green') {
+      light = 'yellow';
+      exposureCapPct = 50;
+      downgradedByTemp = true;
+    } else if (baseLight === 'yellow') {
+      light = 'red';
+      exposureCapPct = 30;
+      downgradedByTemp = true;
+    } else if (baseLight === 'red') {
+      light = 'red';
+      exposureCapPct = 30;
+    }
   }
 
   const singleRiskPct = crashMode ? 0.5 : 0.8;
   const labelMap: Record<TrafficLightState, string> = {
     green: '綠燈・偏多推進',
-    yellow: '黃燈・月線震盪',
-    red: crashMode ? '紅燈・崩盤防禦' : '紅燈・破線防守',
+    yellow: downgradedByTemp ? '黃燈・極冷降級防守' : '黃燈・月線震盪',
+    red: crashMode
+      ? '紅燈・崩盤防禦'
+      : downgradedByTemp
+        ? '紅燈・極冷降級防守'
+        : '紅燈・破線防守',
     unknown: '資料不足・保守防守',
   };
 
-  const reason = manualCrashMode && !autoCrash
-    ? `已手動啟用崩盤防禦模式：個股總持股上限 ≤ 30%，單筆風險降為 0.5%`
-    : twii.traffic_light_reason ||
-      `加權指數 ${close.toLocaleString()} vs 20MA ${ma20.toLocaleString()}（乖離 ${
-        distMa20Pct !== null ? `${distMa20Pct > 0 ? '+' : ''}${distMa20Pct.toFixed(2)}%` : '--'
-      }）`;
+  const shortLightName: Record<TrafficLightState, string> = {
+    green: '綠燈',
+    yellow: '黃燈',
+    red: '紅燈',
+    unknown: '未知',
+  };
+
+  let reason =
+    manualCrashMode && !autoCrash
+      ? `已手動啟用崩盤防禦模式：個股總持股上限 ≤ 30%，單筆風險降為 0.5%`
+      : twii.traffic_light_reason ||
+        `加權指數 ${close.toLocaleString()} vs 20MA ${ma20.toLocaleString()}（乖離 ${
+          distMa20Pct !== null ? `${distMa20Pct > 0 ? '+' : ''}${distMa20Pct.toFixed(2)}%` : '--'
+        }）`;
+
+  if (tempEval.downgradesLight && tempEval.entry) {
+    if (downgradedByTemp) {
+      reason += `｜MSBK 溫度 ${tempEval.entry.twTemp} (<20 極冷保守)，燈號由${shortLightName[baseLight]}自動降一級至${shortLightName[light]}（上限 ≤ ${exposureCapPct}%）`;
+    } else {
+      reason += `｜MSBK 溫度 ${tempEval.entry.twTemp} (<20 極冷保守，已處最高防守層級)`;
+    }
+  }
 
   return {
     light,
+    baseLight,
+    downgradedByTemp,
+    tempEval,
     label: labelMap[light],
     exposureCapPct,
     singleRiskPct,

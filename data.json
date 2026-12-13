@@ -1,8 +1,130 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "status": "ok",
-  "last_updated_taipei": "2026-12-13 11:18:10",
+  "last_updated_taipei": "2026-12-13 11:38:32",
   "trade_date": "2026-12-11",
+  "trading_dates": [
+    "2026-06-18",
+    "2026-06-22",
+    "2026-06-23",
+    "2026-06-24",
+    "2026-06-25",
+    "2026-06-26",
+    "2026-06-29",
+    "2026-06-30",
+    "2026-07-01",
+    "2026-07-02",
+    "2026-07-03",
+    "2026-07-06",
+    "2026-07-07",
+    "2026-07-08",
+    "2026-07-09",
+    "2026-07-13",
+    "2026-07-14",
+    "2026-07-15",
+    "2026-07-16",
+    "2026-07-17",
+    "2026-07-20",
+    "2026-07-21",
+    "2026-07-22",
+    "2026-07-23",
+    "2026-07-24",
+    "2026-07-27",
+    "2026-07-28",
+    "2026-07-29",
+    "2026-07-30",
+    "2026-07-31",
+    "2026-08-03",
+    "2026-08-04",
+    "2026-08-05",
+    "2026-08-06",
+    "2026-08-07",
+    "2026-08-10",
+    "2026-08-11",
+    "2026-08-12",
+    "2026-08-13",
+    "2026-08-14",
+    "2026-08-17",
+    "2026-08-18",
+    "2026-08-19",
+    "2026-08-20",
+    "2026-08-21",
+    "2026-08-24",
+    "2026-08-25",
+    "2026-08-26",
+    "2026-08-27",
+    "2026-08-28",
+    "2026-08-31",
+    "2026-09-01",
+    "2026-09-02",
+    "2026-09-03",
+    "2026-09-04",
+    "2026-09-07",
+    "2026-09-08",
+    "2026-09-09",
+    "2026-09-10",
+    "2026-09-11",
+    "2026-09-14",
+    "2026-09-15",
+    "2026-09-16",
+    "2026-09-17",
+    "2026-09-18",
+    "2026-09-21",
+    "2026-09-22",
+    "2026-09-23",
+    "2026-09-24",
+    "2026-09-29",
+    "2026-09-30",
+    "2026-10-01",
+    "2026-10-02",
+    "2026-10-05",
+    "2026-10-06",
+    "2026-10-07",
+    "2026-10-08",
+    "2026-10-12",
+    "2026-10-13",
+    "2026-10-14",
+    "2026-10-15",
+    "2026-10-16",
+    "2026-10-19",
+    "2026-10-20",
+    "2026-10-21",
+    "2026-10-22",
+    "2026-10-27",
+    "2026-10-28",
+    "2026-10-29",
+    "2026-10-30",
+    "2026-11-02",
+    "2026-11-03",
+    "2026-11-04",
+    "2026-11-05",
+    "2026-11-06",
+    "2026-11-09",
+    "2026-11-10",
+    "2026-11-11",
+    "2026-11-12",
+    "2026-11-13",
+    "2026-11-16",
+    "2026-11-17",
+    "2026-11-18",
+    "2026-11-19",
+    "2026-11-20",
+    "2026-11-23",
+    "2026-11-24",
+    "2026-11-25",
+    "2026-11-26",
+    "2026-11-27",
+    "2026-11-30",
+    "2026-12-01",
+    "2026-12-02",
+    "2026-12-03",
+    "2026-12-04",
+    "2026-12-07",
+    "2026-12-08",
+    "2026-12-09",
+    "2026-12-10",
+    "2026-12-11"
+  ],
   "data_integrity": {
     "total_tracked_tickers": 103,
     "valid_price_tickers": 102,
@@ -14,15 +136,28 @@
     "price_source": "official_twse_tpex",
     "finmind_trade_date": null,
     "official_trade_date": "2026-12-11",
-    "finmind_status": "ok",
-    "finmind_requests_made": 173
+    "finmind_status": "no_token",
+    "finmind_requests_made": 0,
+    "fallback_mode": "official_t86_mi_index_fallback",
+    "trust_history_days": 10,
+    "is_stale": false,
+    "stale_reason": null,
+    "last_attempt_taipei": "2026-12-13 11:38:32"
   },
   "market": {
     "twii": {
       "close": 36814.39,
       "change_pct": -5.31,
       "date": "2026-12-11",
-      "broke_20d_low": false
+      "broke_20d_low": false,
+      "ma20": 39424.29,
+      "ma20_dir_5d": "down",
+      "dist_ma20_pct": -6.62,
+      "traffic_light": "red",
+      "crash_mode": true,
+      "exposure_cap_pct": 30,
+      "single_risk_pct": 0.5,
+      "traffic_light_reason": "崩盤防禦觸發：加權 36,814.39（日變動 -5.31%），跌破 20MA (39,424.29) 達 -6.62%，總持股 ≤30%、單筆風險降為 0.5%"
     },
     "twoii": {
       "close": 290.7,
@@ -48,6 +183,78 @@
       "vix": null
     }
   },
+  "top3_trust_picks": [
+    {
+      "rank": 1,
+      "code": "2357",
+      "name": "華碩",
+      "market": "TWSE",
+      "sectors": [
+        "AI 伺服器"
+      ],
+      "close": 750.0,
+      "change_pct": -2.34,
+      "ema5": 765.3,
+      "low_5d": 717.0,
+      "atr14": 38.21,
+      "atr14_pct": 5.09,
+      "structural_stop_price": 697.89,
+      "upper_shadow_rate_pct": 10.7,
+      "trust_consec_buy_days": 3,
+      "trust_net_buy_million": 1117.88,
+      "trust_consec_buy_million": 1174.62,
+      "inst_trust_net_lots": 1490.5,
+      "is_disposition": false,
+      "is_attention": false
+    },
+    {
+      "rank": 2,
+      "code": "3105",
+      "name": "穩懋",
+      "market": "TPEX",
+      "sectors": [
+        "第三代半導體"
+      ],
+      "close": 509.0,
+      "change_pct": -9.91,
+      "ema5": 543.39,
+      "low_5d": 509.0,
+      "atr14": 48.25,
+      "atr14_pct": 9.48,
+      "structural_stop_price": 484.88,
+      "upper_shadow_rate_pct": 10.3,
+      "trust_consec_buy_days": 4,
+      "trust_net_buy_million": 546.67,
+      "trust_consec_buy_million": 4498.86,
+      "inst_trust_net_lots": 1074.0,
+      "is_disposition": false,
+      "is_attention": false
+    },
+    {
+      "rank": 3,
+      "code": "2382",
+      "name": "廣達",
+      "market": "TWSE",
+      "sectors": [
+        "AI 伺服器"
+      ],
+      "close": 261.5,
+      "change_pct": -2.43,
+      "ema5": 266.14,
+      "low_5d": 259.5,
+      "atr14": 11.64,
+      "atr14_pct": 4.45,
+      "structural_stop_price": 253.68,
+      "upper_shadow_rate_pct": 58.1,
+      "trust_consec_buy_days": 4,
+      "trust_net_buy_million": 319.55,
+      "trust_consec_buy_million": 378.69,
+      "inst_trust_net_lots": 1222.0,
+      "is_disposition": false,
+      "is_attention": false
+    }
+  ],
+  "trust_qualified_count": 11,
   "watchlist": [],
   "sectors": [
     {
@@ -731,11 +938,20 @@
           "insufficient_days": null
         }
       },
+      "ema5": 30.23,
+      "low_5d": 27.9,
       "short_entangle_pct": 5.56,
-      "atr14_pct": 8.42,
+      "atr14": 2.38,
+      "atr14_pct": 8.41,
+      "structural_stop_price": 26.71,
+      "upper_shadow_rate_pct": 21.7,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -11.64,
       "bias_60d_p85": null,
-      "adaptive_bias_threshold": 21.05,
+      "adaptive_bias_threshold": 21.02,
       "stage_60": "階段 I（跌勢空頭結構）",
       "stage_47": "階段 I（跌勢空頭結構）",
       "first_res_60": {
@@ -780,17 +996,17 @@
         "inst_foreign_net": -551.3,
         "inst_trust_net": 0.0,
         "inst_total_net": -766.7,
-        "margin_balance": 7252,
-        "margin_chg": -152
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 14.05,
-        "operating_margin_pct": -4.44,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "第三代半導體"
@@ -907,8 +1123,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 85.46,
+      "low_5d": 79.0,
       "short_entangle_pct": 7.81,
+      "atr14": 7.24,
       "atr14_pct": 9.16,
+      "structural_stop_price": 75.38,
+      "upper_shadow_rate_pct": 27.3,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -14.53,
       "bias_60d_p85": null,
       "adaptive_bias_threshold": 22.9,
@@ -956,17 +1181,17 @@
         "inst_foreign_net": -1053.1,
         "inst_trust_net": 0.0,
         "inst_total_net": -1096.0,
-        "margin_balance": 6722,
-        "margin_chg": 27
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 25.82,
-        "operating_margin_pct": 19.08,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "第三代半導體",
@@ -1079,8 +1304,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 543.39,
+      "low_5d": 509.0,
       "short_entangle_pct": 11.13,
+      "atr14": 48.25,
       "atr14_pct": 9.48,
+      "structural_stop_price": 484.88,
+      "upper_shadow_rate_pct": 10.3,
+      "trust_consec_buy_days": 4,
+      "trust_net_buy_million": 546.67,
+      "trust_consec_buy_million": 4498.86,
+      "trust_history_days": 10,
       "ma20_bias_pct": 2.39,
       "bias_60d_p85": 18.1,
       "adaptive_bias_threshold": 23.7,
@@ -1135,10 +1369,10 @@
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 37.39,
-        "operating_margin_pct": 24.16,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "第三代半導體"
@@ -1260,11 +1494,20 @@
           "insufficient_days": null
         }
       },
+      "ema5": 30.42,
+      "low_5d": 27.5,
       "short_entangle_pct": 9.32,
-      "atr14_pct": 8.49,
+      "atr14": 2.45,
+      "atr14_pct": 8.51,
+      "structural_stop_price": 26.27,
+      "upper_shadow_rate_pct": 33.5,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -1.33,
       "bias_60d_p85": 19.33,
-      "adaptive_bias_threshold": 21.23,
+      "adaptive_bias_threshold": 21.27,
       "stage_60": "階段 I（跌勢空頭結構）",
       "stage_47": "階段 I（跌勢空頭結構）",
       "first_res_60": {
@@ -1309,17 +1552,17 @@
         "inst_foreign_net": 90.9,
         "inst_trust_net": 0.0,
         "inst_total_net": 88.9,
-        "margin_balance": 4749,
-        "margin_chg": -66
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": -16.39,
-        "operating_margin_pct": -74.79,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "第三代半導體"
@@ -1441,11 +1684,20 @@
           "insufficient_days": null
         }
       },
+      "ema5": 46.83,
+      "low_5d": 43.7,
       "short_entangle_pct": 4.9,
-      "atr14_pct": 7.78,
+      "atr14": 3.41,
+      "atr14_pct": 7.77,
+      "structural_stop_price": 42.0,
+      "upper_shadow_rate_pct": 19.5,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -9.2,
       "bias_60d_p85": null,
-      "adaptive_bias_threshold": 19.45,
+      "adaptive_bias_threshold": 19.42,
       "stage_60": "階段 I（跌勢空頭結構）",
       "stage_47": "階段 I（跌勢空頭結構）",
       "first_res_60": {
@@ -1497,10 +1749,10 @@
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 13.41,
-        "operating_margin_pct": 4.06,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "第三代半導體"
@@ -1612,8 +1864,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 260.46,
+      "low_5d": 234.0,
       "short_entangle_pct": 5.32,
+      "atr14": 27.71,
       "atr14_pct": 11.36,
+      "structural_stop_price": 220.15,
+      "upper_shadow_rate_pct": 24.5,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -9.9,
       "bias_60d_p85": null,
       "adaptive_bias_threshold": 28.4,
@@ -1668,10 +1929,10 @@
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 47.03,
-        "operating_margin_pct": 19.26,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "第三代半導體",
@@ -1789,11 +2050,20 @@
           "insufficient_days": null
         }
       },
+      "ema5": 63.24,
+      "low_5d": 59.1,
       "short_entangle_pct": 6.39,
-      "atr14_pct": 9.21,
+      "atr14": 5.44,
+      "atr14_pct": 9.2,
+      "structural_stop_price": 56.38,
+      "upper_shadow_rate_pct": 26.4,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -10.13,
       "bias_60d_p85": null,
-      "adaptive_bias_threshold": 23.03,
+      "adaptive_bias_threshold": 23.0,
       "stage_60": "階段 I（跌勢空頭結構）",
       "stage_47": "階段 I（跌勢空頭結構）",
       "first_res_60": {
@@ -1845,10 +2115,10 @@
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 22.84,
-        "operating_margin_pct": 5.59,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "第三代半導體",
@@ -1961,8 +2231,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 533.03,
+      "low_5d": 497.5,
       "short_entangle_pct": 5.01,
+      "atr14": 47.82,
       "atr14_pct": 9.47,
+      "structural_stop_price": 473.59,
+      "upper_shadow_rate_pct": 30.2,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -5.2,
       "bias_60d_p85": null,
       "adaptive_bias_threshold": 23.68,
@@ -2017,10 +2296,10 @@
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 19.97,
-        "operating_margin_pct": 9.77,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "第三代半導體",
@@ -2143,11 +2422,20 @@
           "insufficient_days": null
         }
       },
+      "ema5": 19.85,
+      "low_5d": 18.85,
       "short_entangle_pct": 3.75,
-      "atr14_pct": 6.59,
+      "atr14": 1.24,
+      "atr14_pct": 6.58,
+      "structural_stop_price": 18.23,
+      "upper_shadow_rate_pct": 6.8,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -7.03,
       "bias_60d_p85": null,
-      "adaptive_bias_threshold": 16.48,
+      "adaptive_bias_threshold": 16.45,
       "stage_60": "階段 I（跌勢空頭結構）",
       "stage_47": "階段 I（跌勢空頭結構）",
       "first_res_60": {
@@ -2199,10 +2487,10 @@
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 15.24,
-        "operating_margin_pct": -1.71,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "第三代半導體"
@@ -2314,8 +2602,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 121.63,
+      "low_5d": 116.0,
       "short_entangle_pct": 2.52,
+      "atr14": 7.25,
       "atr14_pct": 6.12,
+      "structural_stop_price": 112.38,
+      "upper_shadow_rate_pct": 41.2,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -3.85,
       "bias_60d_p85": null,
       "adaptive_bias_threshold": 15.3,
@@ -2363,17 +2660,17 @@
         "inst_foreign_net": -44.5,
         "inst_trust_net": 0.0,
         "inst_total_net": -87.7,
-        "margin_balance": 3358,
-        "margin_chg": 48
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 32.69,
-        "operating_margin_pct": 18.44,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "散熱"
@@ -2495,8 +2792,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 2509.42,
+      "low_5d": 2285.0,
       "short_entangle_pct": 7.94,
+      "atr14": 225.0,
       "atr14_pct": 9.85,
+      "structural_stop_price": 2172.5,
+      "upper_shadow_rate_pct": 26.4,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": -637.51,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -13.59,
       "bias_60d_p85": 11.95,
       "adaptive_bias_threshold": 24.62,
@@ -2544,17 +2850,17 @@
         "inst_foreign_net": 118.6,
         "inst_trust_net": -279.0,
         "inst_total_net": -207.3,
-        "margin_balance": 2972,
-        "margin_chg": -30
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 33.86,
-        "operating_margin_pct": 28.53,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "散熱"
@@ -2671,8 +2977,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 866.71,
+      "low_5d": 816.0,
       "short_entangle_pct": 2.92,
+      "atr14": 76.86,
       "atr14_pct": 9.42,
+      "structural_stop_price": 777.57,
+      "upper_shadow_rate_pct": 22.6,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -7.36,
       "bias_60d_p85": null,
       "adaptive_bias_threshold": 23.55,
@@ -2727,10 +3042,10 @@
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 25.65,
-        "operating_margin_pct": 13.92,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "散熱"
@@ -2847,8 +3162,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 4852.97,
+      "low_5d": 4250.0,
       "short_entangle_pct": 7.74,
+      "atr14": 474.64,
       "atr14_pct": 10.06,
+      "structural_stop_price": 4012.68,
+      "upper_shadow_rate_pct": 20.1,
+      "trust_consec_buy_days": 2,
+      "trust_net_buy_million": 1556.18,
+      "trust_consec_buy_million": 3374.33,
+      "trust_history_days": 10,
       "ma20_bias_pct": 1.47,
       "bias_60d_p85": 8.45,
       "adaptive_bias_threshold": 25.15,
@@ -2896,17 +3220,17 @@
         "inst_foreign_net": 53.1,
         "inst_trust_net": 329.7,
         "inst_total_net": 378.9,
-        "margin_balance": 1504,
-        "margin_chg": -121
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 49.97,
-        "operating_margin_pct": 37.38,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "散熱"
@@ -3028,8 +3352,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 205.91,
+      "low_5d": 192.0,
       "short_entangle_pct": 3.55,
+      "atr14": 16.43,
       "atr14_pct": 8.36,
+      "structural_stop_price": 183.78,
+      "upper_shadow_rate_pct": 27.5,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": -39.1,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -3.77,
       "bias_60d_p85": 3.72,
       "adaptive_bias_threshold": 20.9,
@@ -3077,17 +3410,17 @@
         "inst_foreign_net": 761.4,
         "inst_trust_net": -199.0,
         "inst_total_net": 539.8,
-        "margin_balance": 9472,
-        "margin_chg": -680
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 25.9,
-        "operating_margin_pct": 15.08,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "AI 伺服器"
@@ -3204,8 +3537,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 1036.78,
+      "low_5d": 941.0,
       "short_entangle_pct": 6.44,
+      "atr14": 85.36,
       "atr14_pct": 8.94,
+      "structural_stop_price": 898.32,
+      "upper_shadow_rate_pct": 13.1,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": -2235.27,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -11.55,
       "bias_60d_p85": null,
       "adaptive_bias_threshold": 22.35,
@@ -3253,17 +3595,17 @@
         "inst_foreign_net": -821.2,
         "inst_trust_net": -2340.6,
         "inst_total_net": -3437.8,
-        "margin_balance": 9273,
-        "margin_chg": -159
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 34.08,
-        "operating_margin_pct": 16.55,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "AI 伺服器"
@@ -3375,11 +3717,20 @@
           "insufficient_days": null
         }
       },
+      "ema5": 212.95,
+      "low_5d": 206.0,
       "short_entangle_pct": 2.91,
-      "atr14_pct": 4.72,
+      "atr14": 9.71,
+      "atr14_pct": 4.71,
+      "structural_stop_price": 201.15,
+      "upper_shadow_rate_pct": 24.4,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": -128.01,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -5.46,
       "bias_60d_p85": 1.62,
-      "adaptive_bias_threshold": 11.8,
+      "adaptive_bias_threshold": 11.78,
       "stage_60": "階段 I（跌勢空頭結構）",
       "stage_47": "階段 I（跌勢空頭結構）",
       "first_res_60": {
@@ -3388,7 +3739,7 @@
         "value": 217.9,
         "dir_5d": "down",
         "space_pct": 5.78,
-        "space_in_atr": 1.22
+        "space_in_atr": 1.23
       },
       "first_res_47": {
         "period": 20,
@@ -3396,7 +3747,7 @@
         "value": 217.9,
         "dir_5d": "down",
         "space_pct": 5.78,
-        "space_in_atr": 1.22
+        "space_in_atr": 1.23
       },
       "obv": 59319830.0,
       "obv20": 162065092.0,
@@ -3424,17 +3775,17 @@
         "inst_foreign_net": 121.4,
         "inst_trust_net": -621.4,
         "inst_total_net": -1398.9,
-        "margin_balance": 44976,
-        "margin_chg": -1681
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 6.02,
-        "operating_margin_pct": 3.83,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "AI 伺服器"
@@ -3556,11 +3907,20 @@
           "insufficient_days": null
         }
       },
+      "ema5": 765.3,
+      "low_5d": 717.0,
       "short_entangle_pct": 4.09,
-      "atr14_pct": 5.1,
+      "atr14": 38.21,
+      "atr14_pct": 5.09,
+      "structural_stop_price": 697.89,
+      "upper_shadow_rate_pct": 10.7,
+      "trust_consec_buy_days": 3,
+      "trust_net_buy_million": 1117.88,
+      "trust_consec_buy_million": 1174.62,
+      "trust_history_days": 10,
       "ma20_bias_pct": -5.38,
       "bias_60d_p85": null,
-      "adaptive_bias_threshold": 12.75,
+      "adaptive_bias_threshold": 12.72,
       "stage_60": "階段 I（跌勢空頭結構）",
       "stage_47": "階段 I（跌勢空頭結構）",
       "first_res_60": {
@@ -3605,17 +3965,17 @@
         "inst_foreign_net": -1444.5,
         "inst_trust_net": 1490.5,
         "inst_total_net": 21.7,
-        "margin_balance": 1223,
-        "margin_chg": -49
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 16.46,
-        "operating_margin_pct": 8.42,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "AI 伺服器"
@@ -3732,8 +4092,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 239.27,
+      "low_5d": 220.5,
       "short_entangle_pct": 8.14,
+      "atr14": 15.32,
       "atr14_pct": 6.78,
+      "structural_stop_price": 212.84,
+      "upper_shadow_rate_pct": 15.1,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": -115.26,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -13.18,
       "bias_60d_p85": null,
       "adaptive_bias_threshold": 16.95,
@@ -3781,17 +4150,17 @@
         "inst_foreign_net": 1446.3,
         "inst_trust_net": -510.0,
         "inst_total_net": 1146.0,
-        "margin_balance": 6251,
-        "margin_chg": -7
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 14.0,
-        "operating_margin_pct": 8.3,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "AI 伺服器"
@@ -3903,8 +4272,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 266.14,
+      "low_5d": 259.5,
       "short_entangle_pct": 1.83,
+      "atr14": 11.64,
       "atr14_pct": 4.45,
+      "structural_stop_price": 253.68,
+      "upper_shadow_rate_pct": 58.1,
+      "trust_consec_buy_days": 4,
+      "trust_net_buy_million": 319.55,
+      "trust_consec_buy_million": 378.69,
+      "trust_history_days": 10,
       "ma20_bias_pct": -2.57,
       "bias_60d_p85": null,
       "adaptive_bias_threshold": 11.12,
@@ -3952,17 +4330,17 @@
         "inst_foreign_net": 87.8,
         "inst_trust_net": 1222.0,
         "inst_total_net": 1681.7,
-        "margin_balance": 12717,
-        "margin_chg": -167
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 4.75,
-        "operating_margin_pct": 2.89,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "AI 伺服器"
@@ -4084,8 +4462,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 155.22,
+      "low_5d": 148.0,
       "short_entangle_pct": 3.33,
+      "atr14": 8.43,
       "atr14_pct": 5.66,
+      "structural_stop_price": 143.78,
+      "upper_shadow_rate_pct": 20.9,
+      "trust_consec_buy_days": 2,
+      "trust_net_buy_million": 14.6,
+      "trust_consec_buy_million": 50.64,
+      "trust_history_days": 10,
       "ma20_bias_pct": -6.3,
       "bias_60d_p85": 2.85,
       "adaptive_bias_threshold": 14.15,
@@ -4133,17 +4520,17 @@
         "inst_foreign_net": -464.8,
         "inst_trust_net": 98.0,
         "inst_total_net": -1796.8,
-        "margin_balance": 41820,
-        "margin_chg": -55
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 5.9,
-        "operating_margin_pct": 4.24,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "AI 伺服器"
@@ -4255,8 +4642,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 1468.82,
+      "low_5d": 1385.0,
       "short_entangle_pct": 5.5,
+      "atr14": 124.29,
       "atr14_pct": 8.88,
+      "structural_stop_price": 1322.86,
+      "upper_shadow_rate_pct": 24.6,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": -144.06,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -7.22,
       "bias_60d_p85": null,
       "adaptive_bias_threshold": 22.2,
@@ -4304,17 +4700,17 @@
         "inst_foreign_net": 1071.2,
         "inst_trust_net": -102.9,
         "inst_total_net": 853.1,
-        "margin_balance": 3985,
-        "margin_chg": -86
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 8.87,
-        "operating_margin_pct": 7.47,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "AI 伺服器"
@@ -4426,11 +4822,20 @@
           "insufficient_days": null
         }
       },
+      "ema5": 38.93,
+      "low_5d": 38.45,
       "short_entangle_pct": 0.71,
-      "atr14_pct": 1.52,
+      "atr14": 0.59,
+      "atr14_pct": 1.53,
+      "structural_stop_price": 38.16,
+      "upper_shadow_rate_pct": 31.5,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -2.02,
       "bias_60d_p85": 0.8,
-      "adaptive_bias_threshold": 3.8,
+      "adaptive_bias_threshold": 3.83,
       "stage_60": "階段 I（跌勢空頭結構）",
       "stage_47": "階段 I（跌勢空頭結構）",
       "first_res_60": {
@@ -4439,7 +4844,7 @@
         "value": 39.13,
         "dir_5d": "flat",
         "space_pct": 1.64,
-        "space_in_atr": 1.08
+        "space_in_atr": 1.07
       },
       "first_res_47": {
         "period": 10,
@@ -4447,7 +4852,7 @@
         "value": 39.13,
         "dir_5d": "flat",
         "space_pct": 1.64,
-        "space_in_atr": 1.08
+        "space_in_atr": 1.07
       },
       "obv": 2052223.0,
       "obv20": 2150773.0,
@@ -4475,17 +4880,17 @@
         "inst_foreign_net": -48.0,
         "inst_trust_net": 0.0,
         "inst_total_net": -56.0,
-        "margin_balance": 1395,
-        "margin_chg": -1
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 5.37,
-        "operating_margin_pct": 3.56,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "離岸風電"
@@ -4537,7 +4942,7 @@
         },
         "10": {
           "period": 10,
-          "value": 41.83,
+          "value": 41.84,
           "pos": "above",
           "dist_pct": 2.31,
           "dir_5d": "up",
@@ -4602,8 +5007,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 42.46,
+      "low_5d": 40.8,
       "short_entangle_pct": 2.62,
+      "atr14": 1.12,
       "atr14_pct": 2.62,
+      "structural_stop_price": 40.24,
+      "upper_shadow_rate_pct": 39.7,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": 3.68,
       "bias_60d_p85": 4.44,
       "adaptive_bias_threshold": 6.55,
@@ -4651,17 +5065,17 @@
         "inst_foreign_net": 68.2,
         "inst_trust_net": 0.0,
         "inst_total_net": 83.8,
-        "margin_balance": 1818,
-        "margin_chg": -31
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 12.69,
-        "operating_margin_pct": 9.91,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "離岸風電"
@@ -4783,8 +5197,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 15.62,
+      "low_5d": 14.95,
       "short_entangle_pct": 1.4,
+      "atr14": 0.55,
       "atr14_pct": 3.55,
+      "structural_stop_price": 14.67,
+      "upper_shadow_rate_pct": 21.1,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -1.62,
       "bias_60d_p85": null,
       "adaptive_bias_threshold": 8.88,
@@ -4832,17 +5255,17 @@
         "inst_foreign_net": 63.9,
         "inst_trust_net": 0.0,
         "inst_total_net": 44.9,
-        "margin_balance": 0,
-        "margin_chg": 0
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": -1.29,
-        "operating_margin_pct": -4.15,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "離岸風電"
@@ -4959,8 +5382,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 86.63,
+      "low_5d": 82.5,
       "short_entangle_pct": 4.27,
+      "atr14": 4.69,
       "atr14_pct": 5.5,
+      "structural_stop_price": 80.16,
+      "upper_shadow_rate_pct": 16.5,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": -0.26,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": 1.27,
       "bias_60d_p85": 5.41,
       "adaptive_bias_threshold": 13.75,
@@ -5008,17 +5440,17 @@
         "inst_foreign_net": -11.0,
         "inst_trust_net": -3.0,
         "inst_total_net": -34.6,
-        "margin_balance": 2995,
-        "margin_chg": 44
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 13.92,
-        "operating_margin_pct": -22.48,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "離岸風電"
@@ -5063,10 +5495,10 @@
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": -50.62,
-        "operating_margin_pct": -58.58,
-        "fin_quarter": "2026-06",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "離岸風電"
@@ -5178,11 +5610,20 @@
           "insufficient_days": null
         }
       },
+      "ema5": 58.26,
+      "low_5d": 53.7,
       "short_entangle_pct": 1.62,
-      "atr14_pct": 5.83,
+      "atr14": 3.39,
+      "atr14_pct": 5.82,
+      "structural_stop_price": 52.01,
+      "upper_shadow_rate_pct": 32.9,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": 1.45,
       "bias_60d_p85": null,
-      "adaptive_bias_threshold": 14.57,
+      "adaptive_bias_threshold": 14.55,
       "stage_60": "階段 III（築底收斂站上月線）",
       "stage_47": "階段 III（築底收斂站上月線）",
       "first_res_60": {
@@ -5191,7 +5632,7 @@
         "value": 76.59,
         "dir_5d": "down",
         "space_pct": 31.6,
-        "space_in_atr": 5.42
+        "space_in_atr": 5.43
       },
       "first_res_47": {
         "period": 47,
@@ -5199,7 +5640,7 @@
         "value": 72.43,
         "dir_5d": "down",
         "space_pct": 24.45,
-        "space_in_atr": 4.19
+        "space_in_atr": 4.2
       },
       "obv": -55468583.0,
       "obv20": -56255718.0,
@@ -5227,17 +5668,17 @@
         "inst_foreign_net": -266.2,
         "inst_trust_net": 0.0,
         "inst_total_net": -291.9,
-        "margin_balance": 7152,
-        "margin_chg": -6
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 19.06,
-        "operating_margin_pct": 13.65,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "離岸風電"
@@ -5354,8 +5795,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 257.64,
+      "low_5d": 250.0,
       "short_entangle_pct": 1.89,
+      "atr14": 9.61,
       "atr14_pct": 3.82,
+      "structural_stop_price": 245.19,
+      "upper_shadow_rate_pct": 21.5,
+      "trust_consec_buy_days": 7,
+      "trust_net_buy_million": 133.29,
+      "trust_consec_buy_million": 1072.38,
+      "trust_history_days": 10,
       "ma20_bias_pct": -1.22,
       "bias_60d_p85": 6.78,
       "adaptive_bias_threshold": 9.55,
@@ -5403,17 +5853,17 @@
         "inst_foreign_net": -2616.0,
         "inst_trust_net": 530.0,
         "inst_total_net": -1843.5,
-        "margin_balance": 5548,
-        "margin_chg": -52
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 38.47,
-        "operating_margin_pct": 35.35,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "貨櫃航運"
@@ -5481,7 +5931,7 @@
         },
         "20": {
           "period": 20,
-          "value": 56.98,
+          "value": 56.99,
           "pos": "below",
           "dist_pct": -3.13,
           "dir_5d": "down",
@@ -5535,11 +5985,20 @@
           "insufficient_days": null
         }
       },
-      "short_entangle_pct": 0.16,
-      "atr14_pct": 3.34,
+      "ema5": 56.74,
+      "low_5d": 55.1,
+      "short_entangle_pct": 0.14,
+      "atr14": 1.84,
+      "atr14_pct": 3.33,
+      "structural_stop_price": 54.18,
+      "upper_shadow_rate_pct": 25.4,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": -124.81,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -3.13,
       "bias_60d_p85": 2.78,
-      "adaptive_bias_threshold": 8.35,
+      "adaptive_bias_threshold": 8.32,
       "stage_60": "階段 I（跌勢空頭結構）",
       "stage_47": "階段 I（跌勢空頭結構）",
       "first_res_60": {
@@ -5548,7 +6007,7 @@
         "value": 56.68,
         "dir_5d": "up",
         "space_pct": 2.68,
-        "space_in_atr": 0.8
+        "space_in_atr": 0.81
       },
       "first_res_47": {
         "period": 120,
@@ -5556,7 +6015,7 @@
         "value": 56.68,
         "dir_5d": "up",
         "space_pct": 2.68,
-        "space_in_atr": 0.8
+        "space_in_atr": 0.81
       },
       "obv": 816640114.0,
       "obv20": 812865970.0,
@@ -5584,17 +6043,17 @@
         "inst_foreign_net": -200.1,
         "inst_trust_net": -2261.0,
         "inst_total_net": -2791.3,
-        "margin_balance": 20044,
-        "margin_chg": 171
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 37.15,
-        "operating_margin_pct": 32.9,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "貨櫃航運"
@@ -5716,11 +6175,20 @@
           "insufficient_days": null
         }
       },
+      "ema5": 101.18,
+      "low_5d": 98.0,
       "short_entangle_pct": 0.67,
-      "atr14_pct": 5.07,
+      "atr14": 5.01,
+      "atr14_pct": 5.08,
+      "structural_stop_price": 95.5,
+      "upper_shadow_rate_pct": 21.2,
+      "trust_consec_buy_days": 1,
+      "trust_net_buy_million": 27.44,
+      "trust_consec_buy_million": 27.44,
+      "trust_history_days": 10,
       "ma20_bias_pct": -3.16,
       "bias_60d_p85": 2.82,
-      "adaptive_bias_threshold": 12.68,
+      "adaptive_bias_threshold": 12.7,
       "stage_60": "階段 I（跌勢空頭結構）",
       "stage_47": "階段 I（跌勢空頭結構）",
       "first_res_60": {
@@ -5765,17 +6233,17 @@
         "inst_foreign_net": 380.0,
         "inst_trust_net": 278.0,
         "inst_total_net": 172.2,
-        "margin_balance": 11551,
-        "margin_chg": 52
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 47.62,
-        "operating_margin_pct": 44.17,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "貨櫃航運"
@@ -5897,8 +6365,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 2103.05,
+      "low_5d": 2000.0,
       "short_entangle_pct": 4.31,
+      "atr14": 88.93,
       "atr14_pct": 4.42,
+      "structural_stop_price": 1955.54,
+      "upper_shadow_rate_pct": 36.0,
+      "trust_consec_buy_days": 1,
+      "trust_net_buy_million": 140.7,
+      "trust_consec_buy_million": 140.7,
+      "trust_history_days": 10,
       "ma20_bias_pct": -7.27,
       "bias_60d_p85": null,
       "adaptive_bias_threshold": 11.05,
@@ -5946,17 +6423,17 @@
         "inst_foreign_net": -7111.2,
         "inst_trust_net": 70.0,
         "inst_total_net": -7291.6,
-        "margin_balance": 27298,
-        "margin_chg": -371
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 66.41,
-        "operating_margin_pct": 58.65,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "矽光子 / CPO",
@@ -6078,8 +6555,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 1617.56,
+      "low_5d": 1415.0,
       "short_entangle_pct": 3.14,
+      "atr14": 165.36,
       "atr14_pct": 10.84,
+      "structural_stop_price": 1332.32,
+      "upper_shadow_rate_pct": 6.0,
+      "trust_consec_buy_days": 1,
+      "trust_net_buy_million": 51.85,
+      "trust_consec_buy_million": 51.85,
+      "trust_history_days": 10,
       "ma20_bias_pct": -4.36,
       "bias_60d_p85": null,
       "adaptive_bias_threshold": 27.1,
@@ -6134,10 +6620,10 @@
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 58.56,
-        "operating_margin_pct": 49.38,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "矽光子 / CPO"
@@ -6254,8 +6740,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 399.99,
+      "low_5d": 341.0,
       "short_entangle_pct": 3.71,
+      "atr14": 41.57,
       "atr14_pct": 10.95,
+      "structural_stop_price": 320.21,
+      "upper_shadow_rate_pct": 20.3,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -2.82,
       "bias_60d_p85": null,
       "adaptive_bias_threshold": 27.38,
@@ -6310,10 +6805,10 @@
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 14.99,
-        "operating_margin_pct": 2.13,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "矽光子 / CPO"
@@ -6435,8 +6930,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 266.7,
+      "low_5d": 243.5,
       "short_entangle_pct": 6.76,
+      "atr14": 26.04,
       "atr14_pct": 10.69,
+      "structural_stop_price": 230.48,
+      "upper_shadow_rate_pct": 38.1,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -14.03,
       "bias_60d_p85": null,
       "adaptive_bias_threshold": 26.72,
@@ -6491,10 +6995,10 @@
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 10.65,
-        "operating_margin_pct": -4.28,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "矽光子 / CPO"
@@ -6606,8 +7110,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 282.74,
+      "low_5d": 262.0,
       "short_entangle_pct": 5.3,
+      "atr14": 27.07,
       "atr14_pct": 10.33,
+      "structural_stop_price": 248.47,
+      "upper_shadow_rate_pct": 22.7,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -10.68,
       "bias_60d_p85": null,
       "adaptive_bias_threshold": 25.82,
@@ -6655,17 +7168,17 @@
         "inst_foreign_net": -418.9,
         "inst_trust_net": 0.0,
         "inst_total_net": -440.5,
-        "margin_balance": 9493,
-        "margin_chg": -78
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 33.64,
-        "operating_margin_pct": 23.74,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "矽光子 / CPO"
@@ -6777,8 +7290,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 127.52,
+      "low_5d": 116.5,
       "short_entangle_pct": 14.45,
+      "atr14": 12.82,
       "atr14_pct": 10.68,
+      "structural_stop_price": 110.09,
+      "upper_shadow_rate_pct": 28.8,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -18.52,
       "bias_60d_p85": 6.32,
       "adaptive_bias_threshold": 26.7,
@@ -6826,17 +7348,17 @@
         "inst_foreign_net": -719.7,
         "inst_trust_net": 0.0,
         "inst_total_net": -768.5,
-        "margin_balance": 7868,
-        "margin_chg": -160
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 47.44,
-        "operating_margin_pct": 26.18,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "矽光子 / CPO"
@@ -6953,8 +7475,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 316.27,
+      "low_5d": 293.0,
       "short_entangle_pct": 4.84,
+      "atr14": 32.46,
       "atr14_pct": 10.93,
+      "structural_stop_price": 276.77,
+      "upper_shadow_rate_pct": 22.0,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -2.44,
       "bias_60d_p85": null,
       "adaptive_bias_threshold": 27.32,
@@ -7009,10 +7540,10 @@
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 27.22,
-        "operating_margin_pct": 23.23,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "矽光子 / CPO"
@@ -7129,8 +7660,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 683.06,
+      "low_5d": 634.0,
       "short_entangle_pct": 8.48,
+      "atr14": 56.21,
       "atr14_pct": 8.87,
+      "structural_stop_price": 605.89,
+      "upper_shadow_rate_pct": 41.5,
+      "trust_consec_buy_days": 3,
+      "trust_net_buy_million": 16.48,
+      "trust_consec_buy_million": 219.56,
+      "trust_history_days": 10,
       "ma20_bias_pct": -3.92,
       "bias_60d_p85": 13.21,
       "adaptive_bias_threshold": 22.17,
@@ -7178,17 +7718,17 @@
         "inst_foreign_net": -106.7,
         "inst_trust_net": 26.0,
         "inst_total_net": -117.1,
-        "margin_balance": 1036,
-        "margin_chg": 4
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 42.22,
-        "operating_margin_pct": 26.96,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "矽晶圓"
@@ -7310,8 +7850,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 184.03,
+      "low_5d": 171.0,
       "short_entangle_pct": 8.93,
+      "atr14": 16.14,
       "atr14_pct": 9.44,
+      "structural_stop_price": 162.93,
+      "upper_shadow_rate_pct": 37.8,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -14.53,
       "bias_60d_p85": null,
       "adaptive_bias_threshold": 23.6,
@@ -7359,17 +7908,17 @@
         "inst_foreign_net": -237.3,
         "inst_trust_net": 0.0,
         "inst_total_net": -447.8,
-        "margin_balance": 3238,
-        "margin_chg": -100
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 10.21,
-        "operating_margin_pct": 6.22,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "矽晶圓"
@@ -7481,8 +8030,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 142.13,
+      "low_5d": 134.5,
       "short_entangle_pct": 3.28,
+      "atr14": 9.89,
       "atr14_pct": 7.22,
+      "structural_stop_price": 129.56,
+      "upper_shadow_rate_pct": 16.8,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": -0.14,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -3.28,
       "bias_60d_p85": null,
       "adaptive_bias_threshold": 18.05,
@@ -7537,10 +8095,10 @@
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 22.02,
-        "operating_margin_pct": 10.7,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "矽晶圓"
@@ -7662,8 +8220,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 154.05,
+      "low_5d": 143.5,
       "short_entangle_pct": 6.22,
+      "atr14": 12.25,
       "atr14_pct": 8.54,
+      "structural_stop_price": 137.38,
+      "upper_shadow_rate_pct": 34.1,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -9.78,
       "bias_60d_p85": null,
       "adaptive_bias_threshold": 21.35,
@@ -7711,17 +8278,17 @@
         "inst_foreign_net": -590.6,
         "inst_trust_net": 0.0,
         "inst_total_net": -613.3,
-        "margin_balance": 4399,
-        "margin_chg": -11
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 37.16,
-        "operating_margin_pct": 25.45,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "矽晶圓"
@@ -7833,8 +8400,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 159.82,
+      "low_5d": 155.0,
       "short_entangle_pct": 2.55,
+      "atr14": 7.5,
       "atr14_pct": 4.82,
+      "structural_stop_price": 151.25,
+      "upper_shadow_rate_pct": 32.6,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": -2.02,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -3.3,
       "bias_60d_p85": null,
       "adaptive_bias_threshold": 12.05,
@@ -7882,17 +8458,17 @@
         "inst_foreign_net": 37.0,
         "inst_trust_net": -13.0,
         "inst_total_net": -37.0,
-        "margin_balance": 1805,
-        "margin_chg": -3
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 21.68,
-        "operating_margin_pct": 10.39,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "重電四雄"
@@ -8014,8 +8590,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 136.62,
+      "low_5d": 130.0,
       "short_entangle_pct": 1.81,
+      "atr14": 6.04,
       "atr14_pct": 4.49,
+      "structural_stop_price": 126.98,
+      "upper_shadow_rate_pct": 31.3,
+      "trust_consec_buy_days": 2,
+      "trust_net_buy_million": 7.53,
+      "trust_consec_buy_million": 18.64,
+      "trust_history_days": 10,
       "ma20_bias_pct": -2.61,
       "bias_60d_p85": null,
       "adaptive_bias_threshold": 11.23,
@@ -8063,17 +8648,17 @@
         "inst_foreign_net": -246.5,
         "inst_trust_net": 56.0,
         "inst_total_net": -130.0,
-        "margin_balance": 5552,
-        "margin_chg": 54
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 27.6,
-        "operating_margin_pct": 18.58,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "重電四雄"
@@ -8195,8 +8780,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 74.09,
+      "low_5d": 71.5,
       "short_entangle_pct": 4.35,
+      "atr14": 4.15,
       "atr14_pct": 5.78,
+      "structural_stop_price": 69.42,
+      "upper_shadow_rate_pct": 18.1,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -5.34,
       "bias_60d_p85": null,
       "adaptive_bias_threshold": 14.45,
@@ -8244,17 +8838,17 @@
         "inst_foreign_net": -21.4,
         "inst_trust_net": 0.0,
         "inst_total_net": -30.0,
-        "margin_balance": 4087,
-        "margin_chg": -10
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 20.57,
-        "operating_margin_pct": 10.69,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "重電四雄"
@@ -8366,8 +8960,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 498.54,
+      "low_5d": 471.0,
       "short_entangle_pct": 6.22,
+      "atr14": 35.25,
       "atr14_pct": 7.3,
+      "structural_stop_price": 453.38,
+      "upper_shadow_rate_pct": 33.1,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": -28.01,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -1.62,
       "bias_60d_p85": 14.12,
       "adaptive_bias_threshold": 18.25,
@@ -8415,17 +9018,17 @@
         "inst_foreign_net": 214.3,
         "inst_trust_net": -58.0,
         "inst_total_net": 138.1,
-        "margin_balance": 2438,
-        "margin_chg": -28
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 45.0,
-        "operating_margin_pct": 30.01,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "重電四雄"
@@ -8547,8 +9150,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 62.4,
+      "low_5d": 58.5,
       "short_entangle_pct": 5.71,
+      "atr14": 4.56,
       "atr14_pct": 7.54,
+      "structural_stop_price": 56.22,
+      "upper_shadow_rate_pct": 24.1,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": 1.33,
       "bias_60d_p85": 9.32,
       "adaptive_bias_threshold": 18.85,
@@ -8596,17 +9208,17 @@
         "inst_foreign_net": 427.9,
         "inst_trust_net": 0.0,
         "inst_total_net": 420.9,
-        "margin_balance": 2685,
-        "margin_chg": -206
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 25.29,
-        "operating_margin_pct": 4.39,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "資安"
@@ -8718,8 +9330,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 71.29,
+      "low_5d": 67.0,
       "short_entangle_pct": 3.03,
+      "atr14": 6.86,
       "atr14_pct": 9.7,
+      "structural_stop_price": 63.57,
+      "upper_shadow_rate_pct": 36.8,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": 2.15,
       "bias_60d_p85": 20.52,
       "adaptive_bias_threshold": 24.25,
@@ -8767,17 +9388,17 @@
         "inst_foreign_net": 343.7,
         "inst_trust_net": 0.0,
         "inst_total_net": 354.7,
-        "margin_balance": 4328,
-        "margin_chg": -271
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 9.8,
-        "operating_margin_pct": 3.08,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "資安"
@@ -8889,8 +9510,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 188.02,
+      "low_5d": 178.0,
       "short_entangle_pct": 3.23,
+      "atr14": 11.89,
       "atr14_pct": 6.5,
+      "structural_stop_price": 172.06,
+      "upper_shadow_rate_pct": 37.1,
+      "trust_consec_buy_days": 2,
+      "trust_net_buy_million": 22.33,
+      "trust_consec_buy_million": 22.52,
+      "trust_history_days": 10,
       "ma20_bias_pct": -0.34,
       "bias_60d_p85": 7.81,
       "adaptive_bias_threshold": 16.25,
@@ -8938,17 +9568,17 @@
         "inst_foreign_net": -9.4,
         "inst_trust_net": 122.0,
         "inst_total_net": 61.0,
-        "margin_balance": 845,
-        "margin_chg": -51
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 22.72,
-        "operating_margin_pct": 11.11,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "資安"
@@ -9060,8 +9690,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 146.13,
+      "low_5d": 137.0,
       "short_entangle_pct": 15.67,
+      "atr14": 10.82,
       "atr14_pct": 7.46,
+      "structural_stop_price": 131.59,
+      "upper_shadow_rate_pct": 24.5,
+      "trust_consec_buy_days": 3,
+      "trust_net_buy_million": 0.72,
+      "trust_consec_buy_million": 23.57,
+      "trust_history_days": 10,
       "ma20_bias_pct": 12.8,
       "bias_60d_p85": 15.63,
       "adaptive_bias_threshold": 18.65,
@@ -9095,17 +9734,17 @@
         "inst_foreign_net": -307.2,
         "inst_trust_net": 5.0,
         "inst_total_net": -287.1,
-        "margin_balance": 4362,
-        "margin_chg": -130
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 10.56,
-        "operating_margin_pct": 5.4,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "資安"
@@ -9217,11 +9856,20 @@
           "insufficient_days": null
         }
       },
+      "ema5": 6.74,
+      "low_5d": 5.99,
       "short_entangle_pct": 5.63,
-      "atr14_pct": 8.74,
+      "atr14": 0.57,
+      "atr14_pct": 8.8,
+      "structural_stop_price": 5.71,
+      "upper_shadow_rate_pct": 0.0,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": null,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -8.85,
       "bias_60d_p85": null,
-      "adaptive_bias_threshold": 21.85,
+      "adaptive_bias_threshold": 22.0,
       "stage_60": "階段 I（跌勢空頭結構）",
       "stage_47": "階段 I（跌勢空頭結構）",
       "first_res_60": {
@@ -9230,7 +9878,7 @@
         "value": 6.71,
         "dir_5d": "down",
         "space_pct": 3.55,
-        "space_in_atr": 0.41
+        "space_in_atr": 0.4
       },
       "first_res_47": {
         "period": 10,
@@ -9238,7 +9886,7 @@
         "value": 6.71,
         "dir_5d": "down",
         "space_pct": 3.55,
-        "space_in_atr": 0.41
+        "space_in_atr": 0.4
       },
       "obv": -4896285.0,
       "obv20": -4961799.0,
@@ -9263,9 +9911,9 @@
         "monthly_rev_period": null,
         "is_disposition": false,
         "is_attention": false,
-        "inst_foreign_net": -2.0,
-        "inst_trust_net": 0.0,
-        "inst_total_net": -2.0,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
         "margin_balance": 0,
         "margin_chg": 0
       },
@@ -9273,10 +9921,10 @@
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 69.28,
-        "operating_margin_pct": 13.59,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "資安"
@@ -9388,8 +10036,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 47.26,
+      "low_5d": 44.1,
       "short_entangle_pct": 3.66,
+      "atr14": 4.22,
       "atr14_pct": 9.52,
+      "structural_stop_price": 41.99,
+      "upper_shadow_rate_pct": 38.5,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -5.73,
       "bias_60d_p85": 12.16,
       "adaptive_bias_threshold": 23.8,
@@ -9437,17 +10094,17 @@
         "inst_foreign_net": 628.8,
         "inst_trust_net": 0.0,
         "inst_total_net": 591.9,
-        "margin_balance": 3789,
-        "margin_chg": -383
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 12.28,
-        "operating_margin_pct": 2.08,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "資安"
@@ -9559,8 +10216,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 48.23,
+      "low_5d": 45.65,
       "short_entangle_pct": 4.46,
+      "atr14": 4.93,
       "atr14_pct": 10.8,
+      "structural_stop_price": 43.19,
+      "upper_shadow_rate_pct": 38.8,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -9.9,
       "bias_60d_p85": 20.79,
       "adaptive_bias_threshold": 27.0,
@@ -9615,10 +10281,10 @@
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 23.39,
-        "operating_margin_pct": 1.79,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "資安"
@@ -9730,8 +10396,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 179.33,
+      "low_5d": 175.5,
       "short_entangle_pct": 1.88,
+      "atr14": 8.32,
       "atr14_pct": 4.73,
+      "structural_stop_price": 171.34,
+      "upper_shadow_rate_pct": 28.6,
+      "trust_consec_buy_days": 3,
+      "trust_net_buy_million": 22.88,
+      "trust_consec_buy_million": 23.42,
+      "trust_history_days": 10,
       "ma20_bias_pct": -0.83,
       "bias_60d_p85": 4.07,
       "adaptive_bias_threshold": 11.83,
@@ -9779,17 +10454,17 @@
         "inst_foreign_net": -153.0,
         "inst_trust_net": 130.0,
         "inst_total_net": -29.6,
-        "margin_balance": 492,
-        "margin_chg": -31
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 15.14,
-        "operating_margin_pct": 2.83,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "資安"
@@ -9847,7 +10522,7 @@
         },
         "20": {
           "period": 20,
-          "value": 88.3,
+          "value": 88.31,
           "pos": "above",
           "dist_pct": 26.27,
           "dir_5d": "up",
@@ -9901,8 +10576,17 @@
           "insufficient_days": null
         }
       },
-      "short_entangle_pct": 27.97,
+      "ema5": 110.18,
+      "low_5d": 99.9,
+      "short_entangle_pct": 27.96,
+      "atr14": 7.79,
       "atr14_pct": 6.99,
+      "structural_stop_price": 96.01,
+      "upper_shadow_rate_pct": 28.0,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": 26.27,
       "bias_60d_p85": 30.31,
       "adaptive_bias_threshold": 30.31,
@@ -9943,10 +10627,10 @@
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 28.2,
-        "operating_margin_pct": 12.82,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "資安"
@@ -10063,11 +10747,20 @@
           "insufficient_days": null
         }
       },
+      "ema5": 61.2,
+      "low_5d": 56.6,
       "short_entangle_pct": 3.89,
-      "atr14_pct": 9.9,
+      "atr14": 5.62,
+      "atr14_pct": 9.89,
+      "structural_stop_price": 53.79,
+      "upper_shadow_rate_pct": 30.3,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -11.53,
       "bias_60d_p85": 11.9,
-      "adaptive_bias_threshold": 24.75,
+      "adaptive_bias_threshold": 24.73,
       "stage_60": "階段 I（跌勢空頭結構）",
       "stage_47": "階段 I（跌勢空頭結構）",
       "first_res_60": {
@@ -10112,17 +10805,17 @@
         "inst_foreign_net": -82.6,
         "inst_trust_net": 0.0,
         "inst_total_net": -83.5,
-        "margin_balance": 1813,
-        "margin_chg": -75
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 8.12,
-        "operating_margin_pct": -0.15,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "資安"
@@ -10234,8 +10927,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 299.25,
+      "low_5d": 272.5,
       "short_entangle_pct": 30.29,
+      "atr14": 22.86,
       "atr14_pct": 7.67,
+      "structural_stop_price": 261.07,
+      "upper_shadow_rate_pct": 31.4,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": 26.67,
       "bias_60d_p85": 29.64,
       "adaptive_bias_threshold": 29.64,
@@ -10276,10 +10978,10 @@
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 42.24,
-        "operating_margin_pct": 16.25,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "資安"
@@ -10401,8 +11103,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 106.21,
+      "low_5d": 96.2,
       "short_entangle_pct": 14.41,
+      "atr14": 6.89,
       "atr14_pct": 5.99,
+      "structural_stop_price": 92.76,
+      "upper_shadow_rate_pct": 29.6,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": 25.57,
       "bias_60d_p85": 17.92,
       "adaptive_bias_threshold": 17.92,
@@ -10443,10 +11154,10 @@
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 50.53,
-        "operating_margin_pct": 16.42,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "資安"
@@ -10558,8 +11269,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 42.79,
+      "low_5d": 37.5,
       "short_entangle_pct": 27.12,
-      "atr14_pct": 6.25,
+      "atr14": 2.91,
+      "atr14_pct": 6.26,
+      "structural_stop_price": 36.05,
+      "upper_shadow_rate_pct": 14.1,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": 37.38,
       "bias_60d_p85": 28.05,
       "adaptive_bias_threshold": 28.05,
@@ -10600,10 +11320,10 @@
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 39.87,
-        "operating_margin_pct": -18.86,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "資安"
@@ -10725,8 +11445,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 401.43,
+      "low_5d": 346.5,
       "short_entangle_pct": 20.5,
+      "atr14": 37.04,
       "atr14_pct": 8.9,
+      "structural_stop_price": 327.98,
+      "upper_shadow_rate_pct": 40.3,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": 25.92,
       "bias_60d_p85": 25.39,
       "adaptive_bias_threshold": 25.39,
@@ -10760,17 +11489,17 @@
         "inst_foreign_net": 352.0,
         "inst_trust_net": 0.0,
         "inst_total_net": 282.6,
-        "margin_balance": 1880,
-        "margin_chg": 4
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 43.18,
-        "operating_margin_pct": 21.7,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "資安"
@@ -10887,11 +11616,20 @@
           "insufficient_days": null
         }
       },
+      "ema5": 176.14,
+      "low_5d": 162.0,
       "short_entangle_pct": 6.66,
-      "atr14_pct": 8.96,
+      "atr14": 14.64,
+      "atr14_pct": 8.95,
+      "structural_stop_price": 154.68,
+      "upper_shadow_rate_pct": 26.8,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": -3.11,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -10.32,
       "bias_60d_p85": null,
-      "adaptive_bias_threshold": 22.4,
+      "adaptive_bias_threshold": 22.38,
       "stage_60": "階段 I（跌勢空頭結構）",
       "stage_47": "階段 I（跌勢空頭結構）",
       "first_res_60": {
@@ -10900,7 +11638,7 @@
         "value": 182.32,
         "dir_5d": "down",
         "space_pct": 11.51,
-        "space_in_atr": 1.28
+        "space_in_atr": 1.29
       },
       "first_res_47": {
         "period": 20,
@@ -10908,7 +11646,7 @@
         "value": 182.32,
         "dir_5d": "down",
         "space_pct": 11.51,
-        "space_in_atr": 1.28
+        "space_in_atr": 1.29
       },
       "obv": 457655121.0,
       "obv20": 446804283.0,
@@ -10936,17 +11674,17 @@
         "inst_foreign_net": -2015.6,
         "inst_trust_net": -19.0,
         "inst_total_net": -2318.6,
-        "margin_balance": 19600,
-        "margin_chg": -243
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 37.55,
-        "operating_margin_pct": 25.8,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "先進封裝"
@@ -11058,8 +11796,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 1435.25,
+      "low_5d": 1320.0,
       "short_entangle_pct": 7.79,
+      "atr14": 133.57,
       "atr14_pct": 10.12,
+      "structural_stop_price": 1253.21,
+      "upper_shadow_rate_pct": 20.5,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": -64.68,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -12.12,
       "bias_60d_p85": null,
       "adaptive_bias_threshold": 25.3,
@@ -11114,10 +11861,10 @@
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 36.59,
-        "operating_margin_pct": 21.96,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "先進封裝"
@@ -11229,8 +11976,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 317.65,
+      "low_5d": 292.5,
       "short_entangle_pct": 11.18,
+      "atr14": 30.57,
       "atr14_pct": 10.45,
+      "structural_stop_price": 277.21,
+      "upper_shadow_rate_pct": 43.9,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -17.65,
       "bias_60d_p85": 6.62,
       "adaptive_bias_threshold": 26.12,
@@ -11285,10 +12041,10 @@
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 32.92,
-        "operating_margin_pct": 27.98,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "先進封裝"
@@ -11400,8 +12156,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 368.78,
+      "low_5d": 347.0,
       "short_entangle_pct": 4.66,
+      "atr14": 26.86,
       "atr14_pct": 7.49,
+      "structural_stop_price": 333.57,
+      "upper_shadow_rate_pct": 13.3,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -0.69,
       "bias_60d_p85": null,
       "adaptive_bias_threshold": 18.73,
@@ -11456,10 +12221,10 @@
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 45.99,
-        "operating_margin_pct": 22.33,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "先進封裝"
@@ -11576,8 +12341,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 524.1,
+      "low_5d": 487.0,
       "short_entangle_pct": 4.38,
+      "atr14": 36.71,
       "atr14_pct": 7.49,
+      "structural_stop_price": 468.64,
+      "upper_shadow_rate_pct": 25.5,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": -1558.35,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -7.56,
       "bias_60d_p85": null,
       "adaptive_bias_threshold": 18.73,
@@ -11625,17 +12399,17 @@
         "inst_foreign_net": 744.8,
         "inst_trust_net": -3180.3,
         "inst_total_net": -2383.3,
-        "margin_balance": 9119,
-        "margin_chg": -297
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 22.1,
-        "operating_margin_pct": 13.57,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "先進封裝"
@@ -11752,8 +12526,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 749.49,
+      "low_5d": 695.0,
       "short_entangle_pct": 4.82,
+      "atr14": 72.0,
       "atr14_pct": 10.16,
+      "structural_stop_price": 659.0,
+      "upper_shadow_rate_pct": 30.0,
+      "trust_consec_buy_days": 4,
+      "trust_net_buy_million": 1.42,
+      "trust_consec_buy_million": 281.72,
+      "trust_history_days": 10,
       "ma20_bias_pct": -5.64,
       "bias_60d_p85": null,
       "adaptive_bias_threshold": 25.4,
@@ -11808,10 +12591,10 @@
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 48.46,
-        "operating_margin_pct": 32.87,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "先進封裝"
@@ -11928,8 +12711,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 200.68,
+      "low_5d": 187.0,
       "short_entangle_pct": 4.54,
+      "atr14": 14.68,
       "atr14_pct": 7.75,
+      "structural_stop_price": 179.66,
+      "upper_shadow_rate_pct": 32.2,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": -198.03,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -8.55,
       "bias_60d_p85": null,
       "adaptive_bias_threshold": 19.38,
@@ -11977,17 +12769,17 @@
         "inst_foreign_net": 1841.3,
         "inst_trust_net": -1045.0,
         "inst_total_net": 800.7,
-        "margin_balance": 14607,
-        "margin_chg": 90
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 24.02,
-        "operating_margin_pct": 17.65,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "先進封裝"
@@ -12104,8 +12896,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 3421.96,
+      "low_5d": 3175.0,
       "short_entangle_pct": 5.9,
+      "atr14": 332.14,
       "atr14_pct": 10.46,
+      "structural_stop_price": 3008.93,
+      "upper_shadow_rate_pct": 16.8,
+      "trust_consec_buy_days": 2,
+      "trust_net_buy_million": 13.02,
+      "trust_consec_buy_million": 76.47,
+      "trust_history_days": 10,
       "ma20_bias_pct": -7.74,
       "bias_60d_p85": null,
       "adaptive_bias_threshold": 26.15,
@@ -12153,17 +12954,17 @@
         "inst_foreign_net": -14.7,
         "inst_trust_net": 4.1,
         "inst_total_net": -12.8,
-        "margin_balance": 807,
-        "margin_chg": -35
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 40.55,
-        "operating_margin_pct": 27.2,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "先進封裝",
@@ -12281,8 +13082,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 683.16,
+      "low_5d": 633.0,
       "short_entangle_pct": 5.32,
+      "atr14": 54.36,
       "atr14_pct": 8.59,
+      "structural_stop_price": 605.82,
+      "upper_shadow_rate_pct": 23.8,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -8.01,
       "bias_60d_p85": null,
       "adaptive_bias_threshold": 21.48,
@@ -12337,10 +13147,10 @@
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 41.04,
-        "operating_margin_pct": 20.71,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "先進封裝"
@@ -12452,8 +13262,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 65.39,
+      "low_5d": 60.8,
       "short_entangle_pct": 5.03,
+      "atr14": 5.33,
       "atr14_pct": 8.68,
+      "structural_stop_price": 58.13,
+      "upper_shadow_rate_pct": 30.8,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": -1.29,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -8.9,
       "bias_60d_p85": null,
       "adaptive_bias_threshold": 21.7,
@@ -12501,17 +13320,17 @@
         "inst_foreign_net": -1842.2,
         "inst_trust_net": -21.0,
         "inst_total_net": -2358.5,
-        "margin_balance": 67985,
-        "margin_chg": 239
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 70.49,
-        "operating_margin_pct": 53.36,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "記憶體"
@@ -12623,8 +13442,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 107.9,
+      "low_5d": 99.9,
       "short_entangle_pct": 5.23,
+      "atr14": 9.47,
       "atr14_pct": 9.38,
+      "structural_stop_price": 95.17,
+      "upper_shadow_rate_pct": 21.1,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": -1.41,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -6.27,
       "bias_60d_p85": 5.73,
       "adaptive_bias_threshold": 23.45,
@@ -12672,17 +13500,17 @@
         "inst_foreign_net": 3735.4,
         "inst_trust_net": -14.0,
         "inst_total_net": 3431.4,
-        "margin_balance": 77095,
-        "margin_chg": -1518
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 70.57,
-        "operating_margin_pct": 53.18,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "記憶體"
@@ -12794,8 +13622,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 320.72,
+      "low_5d": 298.5,
       "short_entangle_pct": 5.83,
+      "atr14": 27.5,
       "atr14_pct": 9.08,
+      "structural_stop_price": 284.75,
+      "upper_shadow_rate_pct": 22.7,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": -395.14,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -5.78,
       "bias_60d_p85": null,
       "adaptive_bias_threshold": 22.7,
@@ -12843,17 +13680,17 @@
         "inst_foreign_net": 1334.3,
         "inst_trust_net": -1304.1,
         "inst_total_net": -696.3,
-        "margin_balance": 37579,
-        "margin_chg": -146
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 85.67,
-        "operating_margin_pct": 79.98,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "記憶體"
@@ -12965,8 +13802,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 226.24,
+      "low_5d": 214.5,
       "short_entangle_pct": 4.26,
+      "atr14": 14.93,
       "atr14_pct": 6.83,
+      "structural_stop_price": 207.03,
+      "upper_shadow_rate_pct": 7.5,
+      "trust_consec_buy_days": 3,
+      "trust_net_buy_million": 14.55,
+      "trust_consec_buy_million": 41.72,
+      "trust_history_days": 10,
       "ma20_bias_pct": -5.08,
       "bias_60d_p85": 4.83,
       "adaptive_bias_threshold": 17.07,
@@ -13014,17 +13860,17 @@
         "inst_foreign_net": -48.8,
         "inst_trust_net": 66.6,
         "inst_total_net": -3.1,
-        "margin_balance": 3631,
-        "margin_chg": -19
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 56.5,
-        "operating_margin_pct": 52.36,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "記憶體"
@@ -13136,8 +13982,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 194.83,
+      "low_5d": 180.5,
       "short_entangle_pct": 3.62,
+      "atr14": 16.0,
       "atr14_pct": 8.72,
+      "structural_stop_price": 172.5,
+      "upper_shadow_rate_pct": 24.0,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": -0.55,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -7.19,
       "bias_60d_p85": null,
       "adaptive_bias_threshold": 21.8,
@@ -13185,17 +14040,17 @@
         "inst_foreign_net": 246.7,
         "inst_trust_net": -3.0,
         "inst_total_net": 18.3,
-        "margin_balance": 13681,
-        "margin_chg": -110
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 77.44,
-        "operating_margin_pct": 59.37,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "記憶體"
@@ -13312,11 +14167,20 @@
           "insufficient_days": null
         }
       },
+      "ema5": 104.77,
+      "low_5d": 101.5,
       "short_entangle_pct": 3.82,
-      "atr14_pct": 5.87,
+      "atr14": 6.07,
+      "atr14_pct": 5.86,
+      "structural_stop_price": 98.47,
+      "upper_shadow_rate_pct": 27.5,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -3.61,
       "bias_60d_p85": null,
-      "adaptive_bias_threshold": 14.68,
+      "adaptive_bias_threshold": 14.65,
       "stage_60": "階段 I（跌勢空頭結構）",
       "stage_47": "階段 I（跌勢空頭結構）",
       "first_res_60": {
@@ -13361,17 +14225,17 @@
         "inst_foreign_net": -91.5,
         "inst_trust_net": 0.0,
         "inst_total_net": -97.6,
-        "margin_balance": 2182,
-        "margin_chg": 34
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 24.43,
-        "operating_margin_pct": 23.38,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "記憶體"
@@ -13483,11 +14347,20 @@
           "insufficient_days": null
         }
       },
+      "ema5": 267.73,
+      "low_5d": 254.0,
       "short_entangle_pct": 2.27,
-      "atr14_pct": 6.86,
+      "atr14": 17.61,
+      "atr14_pct": 6.87,
+      "structural_stop_price": 245.19,
+      "upper_shadow_rate_pct": 16.3,
+      "trust_consec_buy_days": 7,
+      "trust_net_buy_million": 0.49,
+      "trust_consec_buy_million": 67.5,
+      "trust_history_days": 10,
       "ma20_bias_pct": -4.34,
       "bias_60d_p85": null,
-      "adaptive_bias_threshold": 17.15,
+      "adaptive_bias_threshold": 17.18,
       "stage_60": "階段 I（跌勢空頭結構）",
       "stage_47": "階段 I（跌勢空頭結構）",
       "first_res_60": {
@@ -13539,10 +14412,10 @@
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 35.93,
-        "operating_margin_pct": 28.9,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "記憶體"
@@ -13654,8 +14527,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 218.98,
+      "low_5d": 203.0,
       "short_entangle_pct": 5.08,
+      "atr14": 12.11,
       "atr14_pct": 5.92,
+      "structural_stop_price": 196.94,
+      "upper_shadow_rate_pct": 20.1,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -11.73,
       "bias_60d_p85": 6.06,
       "adaptive_bias_threshold": 14.8,
@@ -13703,17 +14585,17 @@
         "inst_foreign_net": -565.5,
         "inst_trust_net": 0.0,
         "inst_total_net": -599.9,
-        "margin_balance": 7049,
-        "margin_chg": -62
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 49.27,
-        "operating_margin_pct": 44.5,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "記憶體"
@@ -13825,8 +14707,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 98.95,
+      "low_5d": 93.7,
       "short_entangle_pct": 4.3,
+      "atr14": 6.11,
       "atr14_pct": 6.52,
+      "structural_stop_price": 90.64,
+      "upper_shadow_rate_pct": 20.2,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -9.55,
       "bias_60d_p85": null,
       "adaptive_bias_threshold": 16.3,
@@ -13881,10 +14772,10 @@
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 42.55,
-        "operating_margin_pct": 31.53,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "記憶體"
@@ -13996,8 +14887,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 781.57,
+      "low_5d": 724.0,
       "short_entangle_pct": 5.43,
+      "atr14": 56.29,
       "atr14_pct": 7.73,
+      "structural_stop_price": 695.86,
+      "upper_shadow_rate_pct": 17.3,
+      "trust_consec_buy_days": 2,
+      "trust_net_buy_million": 17.47,
+      "trust_consec_buy_million": 18.27,
+      "trust_history_days": 10,
       "ma20_bias_pct": -10.5,
       "bias_60d_p85": null,
       "adaptive_bias_threshold": 19.33,
@@ -14052,10 +14952,10 @@
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 49.47,
-        "operating_margin_pct": 43.86,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "記憶體"
@@ -14167,11 +15067,20 @@
           "insufficient_days": null
         }
       },
+      "ema5": 89.58,
+      "low_5d": 84.1,
       "short_entangle_pct": 5.11,
-      "atr14_pct": 8.16,
+      "atr14": 6.89,
+      "atr14_pct": 8.15,
+      "structural_stop_price": 80.66,
+      "upper_shadow_rate_pct": 33.8,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -4.43,
       "bias_60d_p85": 8.22,
-      "adaptive_bias_threshold": 20.4,
+      "adaptive_bias_threshold": 20.38,
       "stage_60": "階段 I（跌勢空頭結構）",
       "stage_47": "階段 I（跌勢空頭結構）",
       "first_res_60": {
@@ -14223,10 +15132,10 @@
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 57.8,
-        "operating_margin_pct": 40.95,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "記憶體"
@@ -14284,7 +15193,7 @@
         },
         "20": {
           "period": 20,
-          "value": 51.01,
+          "value": 51.0,
           "pos": "below",
           "dist_pct": -7.36,
           "dir_5d": "down",
@@ -14338,27 +15247,36 @@
           "insufficient_days": null
         }
       },
+      "ema5": 49.81,
+      "low_5d": 46.9,
       "short_entangle_pct": 3.96,
-      "atr14_pct": 7.86,
+      "atr14": 3.71,
+      "atr14_pct": 7.85,
+      "structural_stop_price": 45.05,
+      "upper_shadow_rate_pct": 26.1,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": -28.49,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -7.36,
       "bias_60d_p85": null,
-      "adaptive_bias_threshold": 19.65,
+      "adaptive_bias_threshold": 19.62,
       "stage_60": "階段 I（跌勢空頭結構）",
       "stage_47": "階段 I（跌勢空頭結構）",
       "first_res_60": {
         "period": 20,
         "label": "MA20",
-        "value": 51.01,
+        "value": 51.0,
         "dir_5d": "down",
-        "space_pct": 7.96,
+        "space_pct": 7.94,
         "space_in_atr": 1.01
       },
       "first_res_47": {
         "period": 20,
         "label": "MA20",
-        "value": 51.01,
+        "value": 51.0,
         "dir_5d": "down",
-        "space_pct": 7.96,
+        "space_pct": 7.94,
         "space_in_atr": 1.01
       },
       "obv": 7501568410.0,
@@ -14387,17 +15305,17 @@
         "inst_foreign_net": -8790.9,
         "inst_trust_net": -603.0,
         "inst_total_net": -12324.5,
-        "margin_balance": 100723,
-        "margin_chg": -314
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 47.55,
-        "operating_margin_pct": 36.69,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "記憶體"
@@ -14509,11 +15427,20 @@
           "insufficient_days": null
         }
       },
+      "ema5": 33.15,
+      "low_5d": 29.3,
       "short_entangle_pct": 2.33,
-      "atr14_pct": 5.67,
+      "atr14": 2.05,
+      "atr14_pct": 5.68,
+      "structural_stop_price": 28.28,
+      "upper_shadow_rate_pct": 10.7,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": 15.11,
       "bias_60d_p85": null,
-      "adaptive_bias_threshold": 14.18,
+      "adaptive_bias_threshold": 14.2,
       "stage_60": "階段 III（築底收斂站上月線）",
       "stage_47": "階段 III（築底收斂站上月線）",
       "first_res_60": {
@@ -14565,10 +15492,10 @@
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 8.77,
-        "operating_margin_pct": 5.36,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "記憶體"
@@ -14636,7 +15563,7 @@
         },
         "20": {
           "period": 20,
-          "value": 77.38,
+          "value": 77.37,
           "pos": "below",
           "dist_pct": -3.2,
           "dir_5d": "down",
@@ -14690,8 +15617,17 @@
           "insufficient_days": null
         }
       },
-      "short_entangle_pct": 2.05,
+      "ema5": 76.4,
+      "low_5d": 73.4,
+      "short_entangle_pct": 2.06,
+      "atr14": 2.78,
       "atr14_pct": 3.71,
+      "structural_stop_price": 72.01,
+      "upper_shadow_rate_pct": 20.4,
+      "trust_consec_buy_days": 9,
+      "trust_net_buy_million": 74.9,
+      "trust_consec_buy_million": 459.62,
+      "trust_history_days": 10,
       "ma20_bias_pct": -3.2,
       "bias_60d_p85": 2.91,
       "adaptive_bias_threshold": 9.28,
@@ -14700,17 +15636,17 @@
       "first_res_60": {
         "period": 20,
         "label": "MA20",
-        "value": 77.38,
+        "value": 77.37,
         "dir_5d": "down",
-        "space_pct": 3.31,
+        "space_pct": 3.3,
         "space_in_atr": 0.89
       },
       "first_res_47": {
         "period": 20,
         "label": "MA20",
-        "value": 77.38,
+        "value": 77.37,
         "dir_5d": "down",
-        "space_pct": 3.31,
+        "space_pct": 3.3,
         "space_in_atr": 0.89
       },
       "obv": 966304911.0,
@@ -14739,17 +15675,17 @@
         "inst_foreign_net": -537.4,
         "inst_trust_net": 1000.0,
         "inst_total_net": 427.5,
-        "margin_balance": 14458,
-        "margin_chg": -125
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 4.27,
-        "operating_margin_pct": 3.71,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "記憶體"
@@ -14866,8 +15802,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 143.0,
+      "low_5d": 137.0,
       "short_entangle_pct": 3.04,
+      "atr14": 8.14,
       "atr14_pct": 5.9,
+      "structural_stop_price": 132.93,
+      "upper_shadow_rate_pct": 17.7,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -5.67,
       "bias_60d_p85": null,
       "adaptive_bias_threshold": 14.75,
@@ -14915,17 +15860,17 @@
         "inst_foreign_net": 32.4,
         "inst_trust_net": 0.0,
         "inst_total_net": 15.9,
-        "margin_balance": 3866,
-        "margin_chg": -54
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 40.08,
-        "operating_margin_pct": 30.48,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "記憶體"
@@ -15037,11 +15982,20 @@
           "insufficient_days": null
         }
       },
+      "ema5": 12.17,
+      "low_5d": 11.8,
       "short_entangle_pct": 5.4,
-      "atr14_pct": 7.31,
+      "atr14": 0.87,
+      "atr14_pct": 7.34,
+      "structural_stop_price": 11.37,
+      "upper_shadow_rate_pct": 0.0,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": null,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -0.05,
       "bias_60d_p85": 6.8,
-      "adaptive_bias_threshold": 18.27,
+      "adaptive_bias_threshold": 18.35,
       "stage_60": "階段 I（跌勢空頭結構）",
       "stage_47": "階段 I（跌勢空頭結構）",
       "first_res_60": {
@@ -15083,9 +16037,9 @@
         "monthly_rev_period": null,
         "is_disposition": false,
         "is_attention": false,
-        "inst_foreign_net": -1.0,
-        "inst_trust_net": 0.0,
-        "inst_total_net": -1.0,
+        "inst_foreign_net": null,
+        "inst_trust_net": null,
+        "inst_total_net": null,
         "margin_balance": 0,
         "margin_chg": 0
       },
@@ -15093,10 +16047,10 @@
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 29.23,
-        "operating_margin_pct": -29.23,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "記憶體"
@@ -15213,8 +16167,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 1637.49,
+      "low_5d": 1525.0,
       "short_entangle_pct": 6.52,
+      "atr14": 127.86,
       "atr14_pct": 8.3,
+      "structural_stop_price": 1461.07,
+      "upper_shadow_rate_pct": 19.8,
+      "trust_consec_buy_days": 2,
+      "trust_net_buy_million": 49.28,
+      "trust_consec_buy_million": 68.59,
+      "trust_history_days": 10,
       "ma20_bias_pct": -4.57,
       "bias_60d_p85": 12.37,
       "adaptive_bias_threshold": 20.75,
@@ -15269,10 +16232,10 @@
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 59.85,
-        "operating_margin_pct": 38.22,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "記憶體"
@@ -15389,8 +16352,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 214.69,
+      "low_5d": 200.5,
       "short_entangle_pct": 12.1,
-      "atr14_pct": 8.34,
+      "atr14": 16.96,
+      "atr14_pct": 8.33,
+      "structural_stop_price": 192.02,
+      "upper_shadow_rate_pct": 24.0,
+      "trust_consec_buy_days": 2,
+      "trust_net_buy_million": 869.35,
+      "trust_consec_buy_million": 870.71,
+      "trust_history_days": 10,
       "ma20_bias_pct": 4.24,
       "bias_60d_p85": 22.9,
       "adaptive_bias_threshold": 22.9,
@@ -15438,17 +16410,17 @@
         "inst_foreign_net": -4982.1,
         "inst_trust_net": 4272.0,
         "inst_total_net": -1400.6,
-        "margin_balance": 27655,
-        "margin_chg": -1217
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 21.33,
-        "operating_margin_pct": 12.4,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "PCB 供應鏈"
@@ -15570,8 +16542,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 736.79,
+      "low_5d": 648.0,
       "short_entangle_pct": 13.65,
+      "atr14": 78.21,
       "atr14_pct": 12.07,
+      "structural_stop_price": 608.89,
+      "upper_shadow_rate_pct": 25.5,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": -1774.87,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -23.97,
       "bias_60d_p85": 8.87,
       "adaptive_bias_threshold": 30.18,
@@ -15619,17 +16600,17 @@
         "inst_foreign_net": 1225.6,
         "inst_trust_net": -2739.0,
         "inst_total_net": -1566.1,
-        "margin_balance": 7581,
-        "margin_chg": -68
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 38.7,
-        "operating_margin_pct": 29.6,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "PCB 供應鏈"
@@ -15741,8 +16722,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 3878.03,
+      "low_5d": 3575.0,
       "short_entangle_pct": 9.38,
+      "atr14": 351.43,
       "atr14_pct": 9.79,
+      "structural_stop_price": 3399.28,
+      "upper_shadow_rate_pct": 40.7,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": -236.94,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -3.85,
       "bias_60d_p85": 15.75,
       "adaptive_bias_threshold": 24.47,
@@ -15790,17 +16780,17 @@
         "inst_foreign_net": 348.7,
         "inst_trust_net": -66.0,
         "inst_total_net": 215.2,
-        "margin_balance": 2377,
-        "margin_chg": -419
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 37.7,
-        "operating_margin_pct": 30.69,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "PCB 供應鏈",
@@ -15931,8 +16921,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 664.03,
+      "low_5d": 604.0,
       "short_entangle_pct": 7.95,
+      "atr14": 65.43,
       "atr14_pct": 10.83,
+      "structural_stop_price": 571.28,
+      "upper_shadow_rate_pct": 43.8,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": -704.69,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -9.72,
       "bias_60d_p85": null,
       "adaptive_bias_threshold": 27.07,
@@ -15980,17 +16979,17 @@
         "inst_foreign_net": -883.8,
         "inst_trust_net": -1166.7,
         "inst_total_net": -2135.8,
-        "margin_balance": 33213,
-        "margin_chg": -2456
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 28.85,
-        "operating_margin_pct": 20.0,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "PCB 供應鏈",
@@ -16113,8 +17112,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 479.96,
+      "low_5d": 427.5,
       "short_entangle_pct": 10.5,
+      "atr14": 51.89,
       "atr14_pct": 12.14,
+      "structural_stop_price": 401.56,
+      "upper_shadow_rate_pct": 33.5,
+      "trust_consec_buy_days": 1,
+      "trust_net_buy_million": 32.92,
+      "trust_consec_buy_million": 32.92,
+      "trust_history_days": 10,
       "ma20_bias_pct": -19.48,
       "bias_60d_p85": null,
       "adaptive_bias_threshold": 30.35,
@@ -16162,17 +17170,17 @@
         "inst_foreign_net": -174.6,
         "inst_trust_net": 77.0,
         "inst_total_net": -162.2,
-        "margin_balance": 14478,
-        "margin_chg": -343
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 33.94,
-        "operating_margin_pct": 22.12,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "PCB 供應鏈",
@@ -16295,8 +17303,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 345.42,
+      "low_5d": 310.0,
       "short_entangle_pct": 7.88,
+      "atr14": 30.5,
       "atr14_pct": 9.84,
+      "structural_stop_price": 294.75,
+      "upper_shadow_rate_pct": 14.6,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": -639.53,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -15.04,
       "bias_60d_p85": 7.1,
       "adaptive_bias_threshold": 24.6,
@@ -16344,17 +17361,17 @@
         "inst_foreign_net": 401.8,
         "inst_trust_net": -2063.0,
         "inst_total_net": -1653.3,
-        "margin_balance": 22954,
-        "margin_chg": -273
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 27.72,
-        "operating_margin_pct": 13.49,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "PCB 供應鏈"
@@ -16466,8 +17483,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 501.4,
+      "low_5d": 463.0,
       "short_entangle_pct": 10.55,
+      "atr14": 45.04,
       "atr14_pct": 9.73,
+      "structural_stop_price": 440.48,
+      "upper_shadow_rate_pct": 22.4,
+      "trust_consec_buy_days": 1,
+      "trust_net_buy_million": 1.39,
+      "trust_consec_buy_million": 1.39,
+      "trust_history_days": 10,
       "ma20_bias_pct": -0.38,
       "bias_60d_p85": 15.02,
       "adaptive_bias_threshold": 24.33,
@@ -16515,17 +17541,17 @@
         "inst_foreign_net": 1336.2,
         "inst_trust_net": 3.0,
         "inst_total_net": 1200.9,
-        "margin_balance": 15775,
-        "margin_chg": -1224
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 34.33,
-        "operating_margin_pct": 27.75,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "PCB 供應鏈",
@@ -16656,8 +17682,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 667.95,
+      "low_5d": 597.0,
       "short_entangle_pct": 10.22,
+      "atr14": 73.0,
       "atr14_pct": 12.23,
+      "structural_stop_price": 560.5,
+      "upper_shadow_rate_pct": 52.0,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -20.01,
       "bias_60d_p85": null,
       "adaptive_bias_threshold": 30.58,
@@ -16712,10 +17747,10 @@
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 36.93,
-        "operating_margin_pct": 31.02,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "PCB 供應鏈",
@@ -16828,8 +17863,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 626.26,
+      "low_5d": 553.0,
       "short_entangle_pct": 11.49,
+      "atr14": 70.57,
       "atr14_pct": 12.76,
+      "structural_stop_price": 517.72,
+      "upper_shadow_rate_pct": 31.7,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": -244.98,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -22.4,
       "bias_60d_p85": null,
       "adaptive_bias_threshold": 31.9,
@@ -16877,17 +17921,17 @@
         "inst_foreign_net": 1122.8,
         "inst_trust_net": -443.0,
         "inst_total_net": 452.5,
-        "margin_balance": 7012,
-        "margin_chg": -349
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 29.31,
-        "operating_margin_pct": 26.39,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "PCB 供應鏈",
@@ -17010,8 +18054,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 237.53,
+      "low_5d": 222.5,
       "short_entangle_pct": 5.64,
+      "atr14": 20.89,
       "atr14_pct": 9.39,
+      "structural_stop_price": 212.06,
+      "upper_shadow_rate_pct": 40.4,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": -1131.03,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -9.31,
       "bias_60d_p85": 9.58,
       "adaptive_bias_threshold": 23.48,
@@ -17059,17 +18112,17 @@
         "inst_foreign_net": -8487.6,
         "inst_trust_net": -5083.3,
         "inst_total_net": -15102.8,
-        "margin_balance": 37299,
-        "margin_chg": -614
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 24.48,
-        "operating_margin_pct": 19.13,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "CCL 銅箔基板"
@@ -17191,8 +18244,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 378.73,
+      "low_5d": 339.0,
       "short_entangle_pct": 6.85,
+      "atr14": 37.61,
       "atr14_pct": 11.09,
+      "structural_stop_price": 320.19,
+      "upper_shadow_rate_pct": 40.0,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -15.3,
       "bias_60d_p85": 30.22,
       "adaptive_bias_threshold": 30.22,
@@ -17240,17 +18302,17 @@
         "inst_foreign_net": 19.5,
         "inst_trust_net": 0.0,
         "inst_total_net": -71.0,
-        "margin_balance": 6750,
-        "margin_chg": 31
+        "margin_balance": null,
+        "margin_chg": null
       },
       "finmind": {
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 43.23,
-        "operating_margin_pct": 27.45,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "CCL 銅箔基板"
@@ -17362,8 +18424,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 74.44,
+      "low_5d": 67.1,
       "short_entangle_pct": 6.58,
+      "atr14": 6.41,
       "atr14_pct": 8.47,
+      "structural_stop_price": 63.89,
+      "upper_shadow_rate_pct": 31.0,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": 9.54,
       "bias_60d_p85": 10.61,
       "adaptive_bias_threshold": 21.18,
@@ -17418,10 +18489,10 @@
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 40.28,
-        "operating_margin_pct": 15.32,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "探針卡"
@@ -17484,7 +18555,7 @@
         },
         "20": {
           "period": 20,
-          "value": 98.44,
+          "value": 98.43,
           "pos": "below",
           "dist_pct": -9.79,
           "dir_5d": "down",
@@ -17538,8 +18609,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 94.73,
+      "low_5d": 87.1,
       "short_entangle_pct": 5.86,
+      "atr14": 9.58,
       "atr14_pct": 10.79,
+      "structural_stop_price": 82.31,
+      "upper_shadow_rate_pct": 28.5,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -9.79,
       "bias_60d_p85": null,
       "adaptive_bias_threshold": 26.97,
@@ -17548,17 +18628,17 @@
       "first_res_60": {
         "period": 20,
         "label": "MA20",
-        "value": 98.44,
+        "value": 98.43,
         "dir_5d": "down",
-        "space_pct": 10.86,
+        "space_pct": 10.84,
         "space_in_atr": 1.01
       },
       "first_res_47": {
         "period": 20,
         "label": "MA20",
-        "value": 98.44,
+        "value": 98.43,
         "dir_5d": "down",
-        "space_pct": 10.86,
+        "space_pct": 10.84,
         "space_in_atr": 1.01
       },
       "obv": 100155895.0,
@@ -17594,10 +18674,10 @@
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 16.6,
-        "operating_margin_pct": -5.54,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "探針卡"
@@ -17709,8 +18789,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 4238.81,
+      "low_5d": 3980.0,
       "short_entangle_pct": 6.08,
+      "atr14": 410.0,
       "atr14_pct": 10.3,
+      "structural_stop_price": 3775.0,
+      "upper_shadow_rate_pct": 20.3,
+      "trust_consec_buy_days": 2,
+      "trust_net_buy_million": 0.8,
+      "trust_consec_buy_million": 491.42,
+      "trust_history_days": 10,
       "ma20_bias_pct": -6.13,
       "bias_60d_p85": 16.14,
       "adaptive_bias_threshold": 25.75,
@@ -17765,10 +18854,10 @@
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 61.68,
-        "operating_margin_pct": 38.55,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "探針卡"
@@ -17890,8 +18979,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 2313.79,
+      "low_5d": 2130.0,
       "short_entangle_pct": 9.02,
+      "atr14": 246.43,
       "atr14_pct": 11.57,
+      "structural_stop_price": 2006.79,
+      "upper_shadow_rate_pct": 17.8,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": -70.29,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -15.71,
       "bias_60d_p85": 9.08,
       "adaptive_bias_threshold": 28.93,
@@ -17946,10 +19044,10 @@
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 57.26,
-        "operating_margin_pct": 35.21,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "探針卡"
@@ -18066,8 +19164,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 759.93,
+      "low_5d": 710.0,
       "short_entangle_pct": 3.94,
+      "atr14": 72.29,
       "atr14_pct": 10.04,
+      "structural_stop_price": 673.86,
+      "upper_shadow_rate_pct": 13.6,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -5.86,
       "bias_60d_p85": null,
       "adaptive_bias_threshold": 25.1,
@@ -18122,10 +19229,10 @@
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 47.91,
-        "operating_margin_pct": 25.93,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "探針卡"
@@ -18242,8 +19349,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 1290.08,
+      "low_5d": 1205.0,
       "short_entangle_pct": 4.31,
+      "atr14": 127.5,
       "atr14_pct": 10.58,
+      "structural_stop_price": 1141.25,
+      "upper_shadow_rate_pct": 8.6,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -8.05,
       "bias_60d_p85": 10.56,
       "adaptive_bias_threshold": 26.45,
@@ -18298,10 +19414,10 @@
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 78.51,
-        "operating_margin_pct": 46.71,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "探針卡"
@@ -18418,8 +19534,17 @@
           "insufficient_days": null
         }
       },
+      "ema5": 177.38,
+      "low_5d": 156.5,
       "short_entangle_pct": 15.93,
+      "atr14": 18.0,
       "atr14_pct": 11.5,
+      "structural_stop_price": 147.5,
+      "upper_shadow_rate_pct": 29.0,
+      "trust_consec_buy_days": 0,
+      "trust_net_buy_million": 0.0,
+      "trust_consec_buy_million": 0.0,
+      "trust_history_days": 10,
       "ma20_bias_pct": -25.07,
       "bias_60d_p85": null,
       "adaptive_bias_threshold": 28.75,
@@ -18474,10 +19599,10 @@
         "broker_diff_1d": null,
         "broker_diff_5d": null,
         "chip_concentration_5d": null,
-        "gross_margin_pct": 26.85,
-        "operating_margin_pct": 18.31,
-        "fin_quarter": "2026-09",
-        "finmind_note": "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
+        "gross_margin_pct": null,
+        "operating_margin_pct": null,
+        "fin_quarter": null,
+        "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援"
       },
       "sectors": [
         "探針卡"

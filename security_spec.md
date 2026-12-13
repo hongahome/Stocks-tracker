@@ -7,6 +7,7 @@
 4. **Immutable Ownership & Timestamps**: `ownerUid` and `createdAt` are immutable after document creation. Server `request.time` is strictly enforced on `createdAt` (create) and `updatedAt` (create/update).
 5. **Terminal State Locking**: Once a `BlueprintCardDoc` reaches `stage == 'exited'`, subsequent updates are forbidden. `ExperimentTradeDoc` and `StoppedReclaimDoc` are append-only/deletable (updates forbidden).
 6. **Strict Schema & Bounds**: Every string has `.size()` bounds; every ID matches `^[a-zA-Z0-9_\-]+$`; `watchlist` array is bounded `<= 50` with string type check on element 0; no ghost/shadow keys permitted.
+7. **Public Market Temperature Log (`/marketTemperatures/{entryId}`)**: Publicly readable (`get` / `list` gated by `resource.data.isPublic == true`) with date-keyed IDs (`YYYY-MM-DD`); writable ONLY by email-verified signed-in users (`isVerifiedUser()`), with `authorUid == request.auth.uid` on create and author-or-admin (`hongahome@gmail.com`) enforcement + strict `affectedKeys().hasOnly(...)` on update and delete. `twTemp`/`usTemp` bounded `0..100`, `drawdown60dPct` bounded `-100..100`, and `leadingSectors`/`laggingSectors` strictly bounded to 3 string items (1–40 chars each).
 
 ## 2. The "Dirty Dozen" Attack Payloads (All MUST Return PERMISSION_DENIED)
 1. **Unauthenticated Read**: `GET /users/uid_owner` with `auth == null` -> DENIED.

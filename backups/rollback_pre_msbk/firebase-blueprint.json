@@ -1,0 +1,380 @@
+{
+  "entities": {
+    "UserDisciplineProfile": {
+      "title": "UserDisciplineProfile",
+      "description": "Private trading capital, risk toggles, experiment counters, and preferences owned exclusively by a single authenticated user.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the document owner."
+        },
+        "totalCapital": {
+          "type": "number",
+          "description": "Total trading capital in NTD (0 to 100,000,000,000)."
+        },
+        "manualCrashMode": {
+          "type": "boolean",
+          "description": "Whether crash defense mode (0.5% risk) is manually active."
+        },
+        "halfPositionExperiment": {
+          "type": "boolean",
+          "description": "Whether the 20-trade half-position experiment sizing multiplier is enabled."
+        },
+        "experimentTarget": {
+          "type": "number",
+          "description": "Target trade count for the experiment (default 20, 1 to 200)."
+        },
+        "consecutiveLosses": {
+          "type": "number",
+          "description": "Current consecutive loss streak count (0 to 100)."
+        },
+        "pauseUntilDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$",
+          "description": "Mandatory 3-day cool-down end date (YYYY-MM-DD) after 5 consecutive losses, or empty string."
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["light", "dark"],
+          "description": "UI color theme preference."
+        },
+        "regime": {
+          "type": "string",
+          "enum": ["panic", "stabilize", "repair", "trend"],
+          "description": "Secondary sector radar market regime selection."
+        },
+        "maMode": {
+          "type": "string",
+          "enum": ["ma60", "ma47"],
+          "description": "Moving average system preference for diagnostic view."
+        },
+        "watchlist": {
+          "type": "array",
+          "description": "Bounded personal watchlist ticker array (max 50 tickers)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-update timestamp."
+        }
+      },
+      "required": [
+        "ownerUid",
+        "totalCapital",
+        "manualCrashMode",
+        "halfPositionExperiment",
+        "experimentTarget",
+        "consecutiveLosses",
+        "pauseUntilDate",
+        "theme",
+        "regime",
+        "maMode",
+        "watchlist",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BlueprintCardDoc": {
+      "title": "BlueprintCardDoc",
+      "description": "An active or settled individual stock discipline blueprint card (max 3 active enforced in UI).",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 12,
+          "pattern": "^[A-Z0-9]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "market": {
+          "type": "string",
+          "enum": ["TWSE", "TPEX"]
+        },
+        "stage": {
+          "type": "string",
+          "enum": ["planned", "bought", "half_sold", "exited"]
+        },
+        "entryDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$"
+        },
+        "entryPrice": {
+          "type": "number"
+        },
+        "hardStopPrice": {
+          "type": "number"
+        },
+        "tranche1Shares": {
+          "type": "number"
+        },
+        "tranche2Shares": {
+          "type": "number"
+        },
+        "tranche2Filled": {
+          "type": "boolean"
+        },
+        "tp1Price": {
+          "type": "number"
+        },
+        "breakevenPrice": {
+          "type": "number"
+        },
+        "livePriceOverride": {
+          "type": "number"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "code",
+        "name",
+        "market",
+        "stage",
+        "entryDate",
+        "entryPrice",
+        "hardStopPrice",
+        "tranche1Shares",
+        "tranche2Shares",
+        "tranche2Filled",
+        "tp1Price",
+        "breakevenPrice",
+        "livePriceOverride",
+        "note",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ExperimentTradeDoc": {
+      "title": "ExperimentTradeDoc",
+      "description": "Immutable record of a completed trade in the 20-trade half-position discipline experiment.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 12,
+          "pattern": "^[A-Z0-9]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "entryDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "exitDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "entryPrice": {
+          "type": "number"
+        },
+        "exitPrice": {
+          "type": "number"
+        },
+        "shares": {
+          "type": "number"
+        },
+        "pnlNtd": {
+          "type": "number"
+        },
+        "pnlPct": {
+          "type": "number"
+        },
+        "outcome": {
+          "type": "string",
+          "enum": ["win", "loss", "breakeven"]
+        },
+        "exitType": {
+          "type": "string",
+          "enum": ["tp_ema5", "hard_stop", "day11_settle", "manual"]
+        },
+        "daysHeld": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "code",
+        "name",
+        "entryDate",
+        "exitDate",
+        "entryPrice",
+        "exitPrice",
+        "shares",
+        "pnlNtd",
+        "pnlPct",
+        "outcome",
+        "exitType",
+        "daysHeld",
+        "createdAt"
+      ]
+    },
+    "StoppedReclaimDoc": {
+      "title": "StoppedReclaimDoc",
+      "description": "Stopped-out stock tracked for next-day +1% volume reclaim re-entry (same-day re-entry blocked).",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 12,
+          "pattern": "^[A-Z0-9]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "stopOutDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "stopOutPrice": {
+          "type": "number"
+        },
+        "reclaimPrice": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "code",
+        "name",
+        "stopOutDate",
+        "stopOutPrice",
+        "reclaimPrice",
+        "createdAt"
+      ]
+    },
+    "CustomBossQuoteDoc": {
+      "title": "CustomBossQuoteDoc",
+      "description": "User-authored anti-foolishness quote mapped to a market traffic-light tone.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "quote": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["red", "yellow", "green"]
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "title",
+        "quote",
+        "severity",
+        "enabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserDisciplineProfile" },
+      "description": "Root owner-private discipline profile and risk settings."
+    },
+    "/users/{userId}/blueprints/{cardId}": {
+      "schema": { "$ref": "#/entities/BlueprintCardDoc" },
+      "description": "Owner-private stock discipline blueprint cards."
+    },
+    "/users/{userId}/experimentTrades/{tradeId}": {
+      "schema": { "$ref": "#/entities/ExperimentTradeDoc" },
+      "description": "Owner-private immutable 20-trade experiment ledger."
+    },
+    "/users/{userId}/reclaimWatch/{watchId}": {
+      "schema": { "$ref": "#/entities/StoppedReclaimDoc" },
+      "description": "Owner-private stopped-out stocks monitored for next-day +1% reclaim."
+    },
+    "/users/{userId}/customQuotes/{quoteId}": {
+      "schema": { "$ref": "#/entities/CustomBossQuoteDoc" },
+      "description": "Owner-private custom Boss anti-foolishness quotes."
+    }
+  }
+}

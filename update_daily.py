@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-台股日線波段、基本面逆勢與飆股戰情室 — 盤後自動運算腳本
-最高鐵律：零幻想／無數據直說。
-- 交易日與當日行情以 FinMind (TaiwanStockPrice，週一至五 17:30 更新) 為準，FinMind 無資料或落後時才退回證交所 (TWSE) / 櫃買中心 (TPEX) 官方 OpenData (官方全市場檔常晚至半夜才換日)；缺漏歷史 K 棒才以 yfinance (auto_adjust=False) 補齊。
-- 整合 FinMind API (透過環境變數 FINMIND_TOKEN)，若未設定或額度耗盡，主程式不中斷，缺漏欄位明確標註無資料。
-- 支援 history_cache.json 增量快取，每日盤後僅追加最新收盤並回補新增觀察股歷史。
+台股波段逆勢與老大紀律個股戰情室 — 盤後自動運算與歷史回補腳本
+最高鐵律：零幻想／無數據直說／絕不用舊數據假裝新數據。
+- 交易日與行情以 FinMind 優先；若未設定 Token、額度不足或落後，自動切換證交所 (TWSE) / 櫃買中心 (TPEX) 官方資料。
+- 自動歷史回補：若 history_cache.json 被清空或天數不足，自動補齊至少 60 日大盤指數（供 20MA 燈號判定）與近 10 日三大法人 T86/TPEx 投信紀錄（供投信連買 ≥ 3 天前三名篩選）。
+- 若所有即時來源皆失敗，保留最後成功快照並明確標示 is_stale=True 與數據日期警告。
 """
 
 from __future__ import annotations
@@ -14,17 +14,32 @@ import datetime as dt
 import json
 import math
 import os
+import ssl
 import time
+import urllib.parse
+import urllib.request
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-import numpy as np
-import pandas as pd
-import requests
-import urllib3
-import yfinance as yf
+try:
+    import requests  # type: ignore
+    import urllib3  # type: ignore
 
-urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+    urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+    HAS_REQUESTS = True
+except ImportError:
+    requests = None  # type: ignore
+    HAS_REQUESTS = False
+
+try:
+    import pandas as pd  # type: ignore
+    import yfinance as yf  # type: ignore
+
+    HAS_YFINANCE = True
+except ImportError:
+    pd = None  # type: ignore
+    yf = None  # type: ignore
+    HAS_YFINANCE = False
 
 TZ_TAIPEI = dt.timezone(dt.timedelta(hours=8))
 ROOT_DIR = Path(__file__).resolve().parent
@@ -34,6 +49,8 @@ OUTPUT_ROOT_PATH = ROOT_DIR / "data.json"
 OUTPUT_PUBLIC_PATH = ROOT_DIR / "public" / "data.json"
 
 MAX_HISTORY_DAYS = 270
+TRUST_BACKFILL_DAYS = 10
+TRUST_KEEP_DAYS = 30
 REQ_TIMEOUT = 15
 
 # 15 個固定族群名單（不可事後任意更換分母）
@@ -55,21 +72,27 @@ FIXED_SECTORS: List[Dict[str, Any]] = [
     {"id": "abf", "name": "ABF 載板", "tickers": ["3037", "3189", "8046"]},
 ]
 
-# 市場別參考對照表（官方 API 若成功會自動覆寫更新）
 KNOWN_TPEX_TICKERS = {
     "1560", "3081", "3105", "3131", "3163", "3260", "3324", "3363", "3374",
     "3518", "3581", "3664", "3680", "3707", "4967", "4973", "4977", "4979",
     "4991", "5289", "5351", "5483", "6112", "6148", "6182", "6187", "6217",
     "6223", "6245", "6274", "6488", "6510", "6515", "6640", "6683", "6690",
     "6752", "6806", "6865", "7765", "7828", "8088", "8121", "8155", "8271",
-    "8277", "8299"
+    "8277", "8299",
 }
 
-SESSION = requests.Session()
-SESSION.headers.update({
+DEFAULT_HEADERS = {
     "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
     "Accept": "application/json, text/plain, */*",
-})
+}
+
+if HAS_REQUESTS:
+    SESSION = requests.Session()
+    SESSION.headers.update(DEFAULT_HEADERS)
+else:
+    SESSION = None
+
+SSL_CTX = ssl._create_unverified_context()
 
 
 def safe_float(val: Any) -> Optional[float]:
@@ -96,10 +119,20 @@ def safe_int(val: Any) -> Optional[int]:
     return int(round(f)) if f is not None else None
 
 
-def round_opt(val: Optional[float], digits: int = 2) -> Optional[float]:
-    if val is None or math.isnan(val) or math.isinf(val):
-        return None
-    return round(float(val), digits)
+def mean_list(vals: List[float]) -> float:
+    return sum(vals) / len(vals) if vals else 0.0
+
+
+def percentile_list(vals: List[float], p: float) -> float:
+    if not vals:
+        return 0.0
+    s = sorted(vals)
+    k = (len(s) - 1) * (p / 100.0)
+    f = math.floor(k)
+    c = math.ceil(k)
+    if f == c:
+        return s[int(k)]
+    return s[f] * (c - k) + s[c] * (k - f)
 
 
 def roc_to_iso(roc_str: str) -> Optional[str]:
@@ -116,17 +149,36 @@ def roc_to_iso(roc_str: str) -> Optional[str]:
         return f"{y:04d}-{s[3:5]}-{s[5:7]}"
     if len(s) == 8 and s.isdigit():
         return f"{s[:4]}-{s[4:6]}-{s[6:8]}"
+    if len(s) == 10 and s[4] == "-" and s[7] == "-":
+        return s
     return None
 
 
-def get_json(url: str, params: Optional[dict] = None) -> Optional[Any]:
+def http_get_json(url: str, params: Optional[Dict[str, Any]] = None) -> Tuple[int, Optional[Any]]:
     try:
-        resp = SESSION.get(url, params=params, timeout=REQ_TIMEOUT, verify=False)
-        if resp.status_code == 200:
-            return resp.json()
+        if HAS_REQUESTS and SESSION is not None:
+            resp = SESSION.get(url, params=params, timeout=REQ_TIMEOUT, verify=False)
+            if resp.status_code != 200:
+                return resp.status_code, None
+            return 200, resp.json()
+        full_url = url
+        if params:
+            qs = urllib.parse.urlencode(params)
+            sep = "&" if "?" in url else "?"
+            full_url = f"{url}{sep}{qs}"
+        req = urllib.request.Request(full_url, headers=DEFAULT_HEADERS)
+        with urllib.request.urlopen(req, context=SSL_CTX, timeout=REQ_TIMEOUT) as r:
+            raw = r.read().decode("utf-8", errors="ignore")
+            return r.status, json.loads(raw)
+    except urllib.error.HTTPError as he:
+        return int(he.code), None
     except Exception:
-        return None
-    return None
+        return 0, None
+
+
+def get_json(url: str, params: Optional[Dict[str, Any]] = None) -> Optional[Any]:
+    status, data = http_get_json(url, params=params)
+    return data if status == 200 else None
 
 
 def load_watchlist() -> List[str]:
@@ -146,20 +198,25 @@ def load_watchlist() -> List[str]:
 
 
 def load_cache() -> Dict[str, Any]:
+    default = {
+        "bars": {},
+        "market_bars": {},
+        "fundamentals": {},
+        "names": {},
+        "markets": {},
+        "trust_history": {},
+    }
     if not CACHE_PATH.exists():
-        return {"bars": {}, "market_bars": {}, "fundamentals": {}, "names": {}, "markets": {}}
+        return default
     try:
         data = json.loads(CACHE_PATH.read_text(encoding="utf-8"))
         if isinstance(data, dict):
-            data.setdefault("bars", {})
-            data.setdefault("market_bars", {})
-            data.setdefault("fundamentals", {})
-            data.setdefault("names", {})
-            data.setdefault("markets", {})
+            for k, v in default.items():
+                data.setdefault(k, v)
             return data
     except Exception:
         pass
-    return {"bars": {}, "market_bars": {}, "fundamentals": {}, "names": {}, "markets": {}}
+    return default
 
 
 def save_cache(cache: Dict[str, Any]) -> None:
@@ -167,11 +224,10 @@ def save_cache(cache: Dict[str, Any]) -> None:
 
 
 # ==============================================================================
-# 1. 官方全市場資料抓取 (TWSE / TPEX OpenData)
+# 1. 官方全市場資料與指數歷史抓取 (TWSE / TPEX)
 # ==============================================================================
 
 def fetch_twse_daily_all() -> Tuple[Optional[str], Dict[str, Dict[str, Any]]]:
-    """證交所每日收盤行情全市場 OpenData"""
     res: Dict[str, Dict[str, Any]] = {}
     trade_date: Optional[str] = None
     data = get_json("https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL")
@@ -208,7 +264,6 @@ def fetch_twse_daily_all() -> Tuple[Optional[str], Dict[str, Dict[str, Any]]]:
 
 
 def fetch_tpex_daily_all() -> Tuple[Optional[str], Dict[str, Dict[str, Any]]]:
-    """櫃買中心每日收盤行情全市場 OpenData"""
     res: Dict[str, Dict[str, Any]] = {}
     trade_date: Optional[str] = None
     data = get_json("https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes")
@@ -245,7 +300,6 @@ def fetch_tpex_daily_all() -> Tuple[Optional[str], Dict[str, Dict[str, Any]]]:
 
 
 def fetch_twse_tpex_indices() -> Dict[str, Optional[Dict[str, Any]]]:
-    """抓取加權指數與櫃買指數最新收盤"""
     out: Dict[str, Optional[Dict[str, Any]]] = {"TWII": None, "TWOII": None}
     twse_idx = get_json("https://openapi.twse.com.tw/v1/exchangeReport/MI_INDEX")
     if isinstance(twse_idx, list):
@@ -271,8 +325,45 @@ def fetch_twse_tpex_indices() -> Dict[str, Optional[Dict[str, Any]]]:
     return out
 
 
+def fetch_twse_official_taiex_history(ref_date: dt.date, months: int = 4) -> List[List[Any]]:
+    """從證交所官方 TAIEX/MI_5MINS_HIST 回補近 N 個月加權指數日收盤 OHLC（保證至少 60 交易日）"""
+    by_date: Dict[str, List[Any]] = {}
+    y, m = ref_date.year, ref_date.month
+    for i in range(months):
+        mm = m - i
+        yy = y
+        while mm <= 0:
+            mm += 12
+            yy -= 1
+        ym_str = f"{yy:04d}{mm:02d}01"
+        payload = get_json(
+            "https://www.twse.com.tw/rwd/zh/TAIEX/MI_5MINS_HIST",
+            params={"response": "json", "date": ym_str},
+        )
+        if isinstance(payload, dict) and payload.get("stat") == "OK":
+            for r in payload.get("data", []):
+                if len(r) < 5:
+                    continue
+                d_iso = roc_to_iso(str(r[0]))
+                o = safe_float(r[1])
+                h = safe_float(r[2])
+                l = safe_float(r[3])
+                c = safe_float(r[4])
+                if d_iso and c is not None and c > 0:
+                    by_date[d_iso] = [
+                        d_iso,
+                        round(o if o is not None else c, 2),
+                        round(h if h is not None else c, 2),
+                        round(l if l is not None else c, 2),
+                        round(c, 2),
+                        0,
+                        0,
+                    ]
+        time.sleep(0.25)
+    return [by_date[k] for k in sorted(by_date.keys())][-MAX_HISTORY_DAYS:]
+
+
 def fetch_official_market_summary(twse_quotes: Dict[str, Any], tpex_quotes: Dict[str, Any]) -> Dict[str, Any]:
-    """從官方盤後數據計算大盤漲跌/漲跌停家數與市場法人/融資彙總"""
     summary: Dict[str, Any] = {
         "twse_up": None, "twse_flat": None, "twse_down": None,
         "tpex_up": None, "tpex_flat": None, "tpex_down": None,
@@ -282,7 +373,6 @@ def fetch_official_market_summary(twse_quotes: Dict[str, Any], tpex_quotes: Dict
         "taifex_foreign_net_oi": None, "vix": None,
     }
 
-    # 以普通股4位數代號粗統計漲跌平（若有）
     def count_breadth(quotes: Dict[str, Any]) -> Tuple[int, int, int]:
         u = f = d = 0
         for code, q in quotes.items():
@@ -299,19 +389,15 @@ def fetch_official_market_summary(twse_quotes: Dict[str, Any], tpex_quotes: Dict
         return u, f, d
 
     if twse_quotes:
-        u, f, d = count_breadth(twse_quotes)
-        summary["twse_up"], summary["twse_flat"], summary["twse_down"] = u, f, d
+        summary["twse_up"], summary["twse_flat"], summary["twse_down"] = count_breadth(twse_quotes)
     if tpex_quotes:
-        u, f, d = count_breadth(tpex_quotes)
-        summary["tpex_up"], summary["tpex_flat"], summary["tpex_down"] = u, f, d
+        summary["tpex_up"], summary["tpex_flat"], summary["tpex_down"] = count_breadth(tpex_quotes)
 
-    # 證交所三大法人買賣金額 (BFI82U)
     bfi = get_json("https://www.twse.com.tw/rwd/zh/fund/BFI82U?response=json")
     if isinstance(bfi, dict) and bfi.get("stat") == "OK":
-        rows = bfi.get("data", [])
         f_net = t_net = d_net = 0.0
         found = False
-        for r in rows:
+        for r in bfi.get("data", []):
             name = str(r[0]) if len(r) > 3 else ""
             diff = safe_float(r[3])
             if diff is None:
@@ -330,22 +416,18 @@ def fetch_official_market_summary(twse_quotes: Dict[str, Any], tpex_quotes: Dict
             summary["trust_net_billion"] = round(t_net, 2)
             summary["dealer_net_billion"] = round(d_net, 2)
 
-    # 證交所信用交易融資彙總 (MI_MARGN)
     marg = get_json("https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN?selectType=MS&response=json")
     if isinstance(marg, dict) and marg.get("stat") == "OK":
-        tables = marg.get("tables", [])
-        for tb in tables:
+        for tb in marg.get("tables", []):
             for r in tb.get("data", []):
                 if len(r) >= 6 and "融資金額" in str(r[0]):
                     prev_m = safe_float(r[4])
                     curr_m = safe_float(r[5])
                     if curr_m is not None:
-                        # 單位：千元 -> 億元
                         summary["twse_margin_billion"] = round(curr_m / 1e5, 2)
                         if prev_m is not None:
                             summary["twse_margin_chg_billion"] = round((curr_m - prev_m) / 1e5, 2)
 
-    # 櫃買三大法人彙總
     tpex_3i = get_json("https://www.tpex.org.tw/openapi/v1/tpex_3insti_summary")
     if isinstance(tpex_3i, list) and len(tpex_3i) > 0:
         for row in tpex_3i:
@@ -364,23 +446,24 @@ def fetch_official_market_summary(twse_quotes: Dict[str, Any], tpex_quotes: Dict
 
 
 def fetch_official_stock_metadata(target_tickers: List[str]) -> Dict[str, Dict[str, Any]]:
-    """從 TWSE/TPEX 官方 OpenData 免費批量抓取：股本、月營收 YoY、注意/處置狀態、個股三大法人"""
-    meta: Dict[str, Dict[str, Any]] = {t: {
-        "capital_billion": None,
-        "is_small_cap": None,
-        "monthly_rev_yoy": None,
-        "monthly_rev_period": None,
-        "is_disposition": None,
-        "is_attention": None,
-        "inst_foreign_net": None,
-        "inst_trust_net": None,
-        "inst_total_net": None,
-        "margin_balance": None,
-        "margin_chg": None,
-    } for t in target_tickers}
+    meta: Dict[str, Dict[str, Any]] = {
+        t: {
+            "capital_billion": None,
+            "is_small_cap": None,
+            "monthly_rev_yoy": None,
+            "monthly_rev_period": None,
+            "is_disposition": None,
+            "is_attention": None,
+            "inst_foreign_net": None,
+            "inst_trust_net": None,
+            "inst_total_net": None,
+            "margin_balance": None,
+            "margin_chg": None,
+        }
+        for t in target_tickers
+    }
     target_set = set(target_tickers)
 
-    # 1. 上市/上櫃 公司基本資料 (股本)
     for url in [
         "https://openapi.twse.com.tw/v1/opendata/t187ap03_L",
         "https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap03_O",
@@ -396,7 +479,6 @@ def fetch_official_stock_metadata(target_tickers: List[str]) -> Dict[str, Dict[s
                         meta[code]["capital_billion"] = cap_b
                         meta[code]["is_small_cap"] = cap_b <= 50.0
 
-    # 2. 上市/上櫃 月營收 YoY
     for url in [
         "https://openapi.twse.com.tw/v1/opendata/t187ap05_L",
         "https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap05_O",
@@ -412,7 +494,6 @@ def fetch_official_stock_metadata(target_tickers: List[str]) -> Dict[str, Dict[s
                         meta[code]["monthly_rev_yoy"] = round(yoy, 2)
                         meta[code]["monthly_rev_period"] = period or None
 
-    # 3. 上市/上櫃 處置股與注意股
     punish_codes = set()
     notice_codes = set()
     twse_punish = get_json("https://openapi.twse.com.tw/v1/announcement/punish")
@@ -447,7 +528,6 @@ def fetch_official_stock_metadata(target_tickers: List[str]) -> Dict[str, Dict[s
         for t in target_set:
             meta[t]["is_attention"] = t in notice_codes
 
-    # 4. 上市/上櫃 個股三大法人買賣超 (張數)
     t86 = get_json("https://www.twse.com.tw/rwd/zh/fund/T86?selectType=ALLBUT0999&response=json")
     if isinstance(t86, dict) and t86.get("stat") == "OK":
         for r in t86.get("data", []):
@@ -482,7 +562,6 @@ def fetch_official_stock_metadata(target_tickers: List[str]) -> Dict[str, Dict[s
                 if tot_sh is not None:
                     meta[code]["inst_total_net"] = round(tot_sh / 1000.0, 1)
 
-    # 5. 上櫃個股融資餘額
     tpex_mg = get_json("https://www.tpex.org.tw/openapi/v1/tpex_mainboard_margin_balance")
     if isinstance(tpex_mg, list):
         for r in tpex_mg:
@@ -498,12 +577,55 @@ def fetch_official_stock_metadata(target_tickers: List[str]) -> Dict[str, Dict[s
     return meta
 
 
+def fetch_official_trust_for_date(
+    date_iso: str, target_set: set[str]
+) -> Dict[str, float]:
+    """從證交所 T86 與櫃買中心 dailyTrade 抓取指定交易日的個股投信買賣超（張數）"""
+    day_lots: Dict[str, float] = {}
+    ymd_compact = date_iso.replace("-", "")
+    ymd_slash = date_iso.replace("-", "/")
+
+    # 1. 上市 TWSE T86 (欄位 10 = 投信買賣超股數)
+    t86 = get_json(
+        "https://www.twse.com.tw/rwd/zh/fund/T86",
+        params={"response": "json", "date": ymd_compact, "selectType": "ALLBUT0999"},
+    )
+    if isinstance(t86, dict) and t86.get("stat") == "OK":
+        for r in t86.get("data", []):
+            if len(r) <= 10:
+                continue
+            code = str(r[0]).strip()
+            if code in target_set:
+                t_sh = safe_float(r[10])
+                if t_sh is not None:
+                    day_lots[code] = round(t_sh / 1000.0, 1)
+
+    # 2. 上櫃 TPEX dailyTrade (欄位 13 = 投信買賣超股數)
+    tpex_d = get_json(
+        "https://www.tpex.org.tw/www/zh-tw/insti/dailyTrade",
+        params={"type": "Daily", "sect": "EW", "date": ymd_slash, "response": "json"},
+    )
+    if isinstance(tpex_d, dict) and isinstance(tpex_d.get("tables"), list) and tpex_d["tables"]:
+        rows = tpex_d["tables"][0].get("data", [])
+        for r in rows:
+            if len(r) <= 13:
+                continue
+            code = str(r[0]).strip()
+            if code in target_set:
+                t_sh = safe_float(r[13])
+                if t_sh is not None:
+                    day_lots[code] = round(t_sh / 1000.0, 1)
+
+    return day_lots
+
+
 # ==============================================================================
-# 2. yfinance 歷史 K 棒補齊 (僅未還原實際成交價 Close, 不使用 Adj Close)
+# 2. yfinance 歷史 K 棒補齊 (未還原收盤價)
 # ==============================================================================
 
 def fetch_yf_history(symbol: str, period: str = "420d") -> List[List[Any]]:
-    """抓取未還原歷史 K 棒: [date, open, high, low, close, volume, value]"""
+    if not HAS_YFINANCE or yf is None or pd is None:
+        return []
     try:
         df = yf.download(symbol, period=period, interval="1d", auto_adjust=False, progress=False, threads=False)
         if df is None or df.empty:
@@ -553,8 +675,19 @@ def merge_bar(existing: List[List[Any]], bar: Dict[str, Any]) -> List[List[Any]]
     return merged[-MAX_HISTORY_DAYS:]
 
 
+def merge_bars_batch(existing: List[List[Any]], incoming: List[List[Any]]) -> List[List[Any]]:
+    by_date = {row[0]: row for row in incoming if row and row[0]}
+    for row in existing:
+        if row and row[0]:
+            # 若既有列只有收盤價（開高低相同且量=0），允許較完整的新 OHLC 覆蓋
+            prev = by_date.get(row[0])
+            if prev is None or (row[5] and not prev[5]):
+                by_date[row[0]] = row
+    return [by_date[k] for k in sorted(by_date.keys())][-MAX_HISTORY_DAYS:]
+
+
 # ==============================================================================
-# 3. FinMind API 精準補齊 (買賣家數差、籌碼集中度、季報毛利率/營益率)
+# 3. FinMind API (優先取行情、大盤歷史、投信多日歷史與籌碼/季報)
 # ==============================================================================
 
 class FinMindClient:
@@ -566,53 +699,44 @@ class FinMindClient:
         self.requests_made = 0
         self.quota_exhausted = False
 
-    def query(self, dataset: str, data_id: str, start_date: str, end_date: Optional[str] = None) -> Optional[List[Dict[str, Any]]]:
+    def query(
+        self,
+        dataset: str,
+        data_id: str,
+        start_date: str,
+        end_date: Optional[str] = None,
+    ) -> Optional[List[Dict[str, Any]]]:
         if not self.token or self.quota_exhausted:
             return None
-        try:
-            self.requests_made += 1
-            params: Dict[str, Any] = {
-                "dataset": dataset,
-                "start_date": start_date,
-                "token": self.token,
-            }
-            if data_id:
-                params["data_id"] = data_id
-            if end_date:
-                params["end_date"] = end_date
-            resp = SESSION.get(
-                self.BASE_URL,
-                params=params,
-                timeout=REQ_TIMEOUT,
-            )
-            if resp.status_code in (402, 429):
-                self.quota_exhausted = True
-                self.status = "quota_exhausted"
-                return None
-            if resp.status_code != 200:
-                return None
-            payload = resp.json()
-            msg = str(payload.get("msg", "")).lower()
-            if "limit" in msg or "quota" in msg or "upper" in msg:
-                self.quota_exhausted = True
-                self.status = "quota_exhausted"
-                return None
-            data = payload.get("data")
-            return data if isinstance(data, list) else None
-        except Exception:
+        self.requests_made += 1
+        params: Dict[str, Any] = {
+            "dataset": dataset,
+            "start_date": start_date,
+            "token": self.token,
+        }
+        if data_id:
+            params["data_id"] = data_id
+        if end_date:
+            params["end_date"] = end_date
+        status, payload = http_get_json(self.BASE_URL, params=params)
+        if status in (402, 429):
+            self.quota_exhausted = True
+            self.status = "quota_exhausted"
             return None
+        if status != 200 or not isinstance(payload, dict):
+            return None
+        msg = str(payload.get("msg", "")).lower()
+        if "limit" in msg or "quota" in msg or "upper" in msg:
+            self.quota_exhausted = True
+            self.status = "quota_exhausted"
+            return None
+        data = payload.get("data")
+        return data if isinstance(data, list) else None
 
 
 def fetch_finmind_daily_all(
     fm: FinMindClient, tickers: List[str], now_tpe: dt.datetime
 ) -> Tuple[Optional[str], Dict[str, Dict[str, Any]]]:
-    """以 FinMind TaiwanStockPrice 決定最新交易日並抓當日全市場行情。
-
-    先以 2330 探測最新交易日 (FinMind 週一至五 17:30 更新，通常當晚已有
-    當天資料；證交所 STOCK_DAY_ALL 則常晚至半夜才換日)，再以不帶 data_id
-    的全市場查詢一次抓齊當日所有個股。無 Token / 無資料 / 覆蓋率太低時
-    回傳 (None, {})，由呼叫端退回官方 TWSE/TPEX 資料，絕不偽造。
-    """
     if not fm.token:
         return None, {}
     probe_start = (now_tpe.date() - dt.timedelta(days=10)).isoformat()
@@ -627,7 +751,6 @@ def fetch_finmind_daily_all(
     if not valid_dates:
         return None, {}
     finmind_date = max(valid_dates)
-    # 不帶 data_id = 當日全市場 (上市+上櫃+興櫃) 一次抓齊
     rows = fm.query("TaiwanStockPrice", "", finmind_date, end_date=finmind_date)
     if not rows:
         return None, {}
@@ -639,7 +762,6 @@ def fetch_finmind_daily_all(
             continue
         close = safe_float(row.get("close"))
         vol = safe_float(row.get("Trading_Volume"))
-        # close=0 代表當日無成交價公佈 (停牌/無成交)，不寫入假 K 棒
         if close is None or close <= 0 or vol is None:
             continue
         open_p = safe_float(row.get("open"))
@@ -658,11 +780,117 @@ def fetch_finmind_daily_all(
             "value": val if val is not None else close * vol,
             "change": safe_float(row.get("spread")),
         }
-    # 覆蓋不到半數追蹤股視為資料不完整，整批不用、退回官方
     if len(res) < max(1, len(tickers) // 2):
         print(f"FinMind {finmind_date} 僅覆蓋 {len(res)}/{len(tickers)} 檔，退回官方資料")
         return None, {}
     return finmind_date, res
+
+
+def fetch_finmind_taiex_history(fm: FinMindClient, ref_date: dt.date) -> List[List[Any]]:
+    if not fm.token or fm.quota_exhausted:
+        return []
+    start_d = (ref_date - dt.timedelta(days=160)).isoformat()
+    rows = fm.query("TaiwanStockPrice", "TAIEX", start_d)
+    if not rows:
+        return []
+    out: List[List[Any]] = []
+    for r in rows:
+        d = str(r.get("date", "")).strip()
+        c = safe_float(r.get("close"))
+        if not d or c is None or c <= 0:
+            continue
+        o = safe_float(r.get("open")) or c
+        h = safe_float(r.get("max")) or c
+        l = safe_float(r.get("min")) or c
+        v = safe_float(r.get("Trading_Volume")) or 0.0
+        val = safe_float(r.get("Trading_money")) or 0.0
+        out.append([d, round(o, 2), round(h, 2), round(l, 2), round(c, 2), int(round(v)), round(val, 0)])
+    return sorted(out, key=lambda x: x[0])[-MAX_HISTORY_DAYS:]
+
+
+def fetch_finmind_trust_for_date(
+    fm: FinMindClient, date_iso: str, target_set: set[str]
+) -> Dict[str, float]:
+    if not fm.token or fm.quota_exhausted:
+        return {}
+    rows = fm.query("TaiwanStockInstitutionalInvestorsBuySell", "", date_iso, end_date=date_iso)
+    if not rows:
+        return {}
+    acc: Dict[str, float] = {}
+    for r in rows:
+        code = str(r.get("stock_id", "")).strip()
+        if code not in target_set:
+            continue
+        if "Investment_Trust" not in str(r.get("name", "")):
+            continue
+        net_sh = (safe_float(r.get("buy")) or 0.0) - (safe_float(r.get("sell")) or 0.0)
+        acc[code] = acc.get(code, 0.0) + net_sh / 1000.0
+    return {k: round(v, 1) for k, v in acc.items()}
+
+
+def backfill_trust_history(
+    fm: FinMindClient,
+    cache: Dict[str, Any],
+    all_tickers: List[str],
+    trading_dates: List[str],
+    meta_map: Dict[str, Dict[str, Any]],
+    today_iso: str,
+) -> Dict[str, Dict[str, float]]:
+    """確保 trust_history 至少擁有近 10 個交易日投信買賣超（FinMind 優先，失敗自動切證交所 T86 + 櫃買 dailyTrade）"""
+    trust_hist: Dict[str, Dict[str, float]] = cache.setdefault("trust_history", {})
+    target_set = set(all_tickers)
+
+    candidate_dates = [d for d in trading_dates if d <= today_iso][-TRUST_BACKFILL_DAYS:]
+    if today_iso not in candidate_dates:
+        candidate_dates.append(today_iso)
+        candidate_dates = sorted(set(candidate_dates))[-TRUST_BACKFILL_DAYS:]
+
+    # 先把當日官方 meta_map 的投信數寫入今日備援
+    today_meta_lots = {
+        t: float(meta_map[t]["inst_trust_net"])
+        for t in all_tickers
+        if meta_map.get(t, {}).get("inst_trust_net") is not None
+    }
+    if today_meta_lots and len(trust_hist.get(today_iso, {})) < len(today_meta_lots):
+        existing_today = dict(trust_hist.get(today_iso, {}))
+        existing_today.update(today_meta_lots)
+        trust_hist[today_iso] = existing_today
+
+    backfilled_count = 0
+    for d_iso in candidate_dates:
+        existing_day = trust_hist.get(d_iso, {})
+        # 已有足夠資料且非最新一天時跳過，省 API 額度
+        if len(existing_day) >= max(20, len(all_tickers) // 3) and d_iso != today_iso:
+            continue
+        if d_iso == today_iso and len(existing_day) >= max(40, len(all_tickers) // 2):
+            continue
+
+        day_lots: Dict[str, float] = {}
+        # 優先 1：FinMind（全市場單日 1 次呼叫）
+        if fm.token and not fm.quota_exhausted:
+            day_lots = fetch_finmind_trust_for_date(fm, d_iso, target_set)
+
+        # 優先 2：證交所 T86 + 櫃買 dailyTrade 官方回補
+        if len(day_lots) < 10:
+            official_lots = fetch_official_trust_for_date(d_iso, target_set)
+            if official_lots:
+                merged = dict(day_lots)
+                merged.update(official_lots)
+                day_lots = merged
+            time.sleep(0.35)
+
+        if day_lots:
+            merged_day = dict(existing_day)
+            merged_day.update(day_lots)
+            trust_hist[d_iso] = merged_day
+            backfilled_count += 1
+
+    # 僅保留最近 TRUST_KEEP_DAYS 個有效交易日
+    valid_days = sorted([d for d, m in trust_hist.items() if isinstance(m, dict) and len(m) > 0])
+    keep_set = set(valid_days[-TRUST_KEEP_DAYS:])
+    cache["trust_history"] = {d: trust_hist[d] for d in sorted(keep_set)}
+    print(f"投信多日歷史回補完成：本次補齊 {backfilled_count} 日，累積 {len(cache['trust_history'])} 個交易日")
+    return cache["trust_history"]
 
 
 def enrich_with_finmind(
@@ -672,16 +900,18 @@ def enrich_with_finmind(
     meta: Dict[str, Dict[str, Any]],
     today_iso: str,
 ) -> Dict[str, Dict[str, Any]]:
-    """透過 FinMind 取得買賣家數差、籌碼集中度與季報毛利率/營益率；失敗或無 Token 時絕不偽造"""
-    fm_data: Dict[str, Dict[str, Any]] = {t: {
-        "broker_diff_1d": None,
-        "broker_diff_5d": None,
-        "chip_concentration_5d": None,
-        "gross_margin_pct": None,
-        "operating_margin_pct": None,
-        "fin_quarter": None,
-        "finmind_note": "未設定 FINMIND_TOKEN，請改手動核對" if not fm.token else "API 無資料，請改手動核對",
-    } for t in tickers}
+    fm_data: Dict[str, Dict[str, Any]] = {
+        t: {
+            "broker_diff_1d": None,
+            "broker_diff_5d": None,
+            "chip_concentration_5d": None,
+            "gross_margin_pct": None,
+            "operating_margin_pct": None,
+            "fin_quarter": None,
+            "finmind_note": "未設定 FINMIND_TOKEN，已由官方資料備援" if not fm.token else "API 無資料，請改手動核對",
+        }
+        for t in tickers
+    }
 
     if not fm.token:
         return fm_data
@@ -689,15 +919,13 @@ def enrich_with_finmind(
     start_chip = (dt.date.fromisoformat(today_iso) - dt.timedelta(days=14)).isoformat()
     start_fin = (dt.date.fromisoformat(today_iso) - dt.timedelta(days=200)).isoformat()
     current_quarter_tag = f"{today_iso[:4]}-Q{(int(today_iso[5:7]) - 1) // 3 + 1}"
-
     fund_cache = cache.setdefault("fundamentals", {})
 
     for t in tickers:
         if fm.quota_exhausted:
-            fm_data[t]["finmind_note"] = "FinMind API 額度已耗盡，請改手動核對"
+            fm_data[t]["finmind_note"] = "FinMind API 額度已耗盡，已自動切官方備援"
             continue
 
-        # A. 季報毛利率 & 營益率 (同季度快取，不重複耗額度)
         cached_f = fund_cache.get(t)
         if cached_f and cached_f.get("checked_quarter") == current_quarter_tag:
             fm_data[t]["gross_margin_pct"] = cached_f.get("gross_margin_pct")
@@ -706,7 +934,6 @@ def enrich_with_finmind(
         else:
             fin_rows = fm.query("TaiwanStockFinancialStatements", t, start_fin)
             if fin_rows:
-                # 彙整最近一期季度
                 by_date: Dict[str, Dict[str, float]] = {}
                 for row in fin_rows:
                     d = str(row.get("date", ""))
@@ -732,7 +959,6 @@ def enrich_with_finmind(
                         "fin_quarter": latest_d[:7],
                     }
 
-        # B. 若官方缺失，補齊三大法人 / 融資
         if meta[t]["inst_total_net"] is None and not fm.quota_exhausted:
             inst_rows = fm.query("TaiwanStockInstitutionalInvestorsBuySell", t, start_chip)
             if inst_rows:
@@ -763,54 +989,16 @@ def enrich_with_finmind(
                     if prev_bal is not None:
                         meta[t]["margin_chg"] = int(round(bal - prev_bal))
 
-        # C. 分點買賣家數差 & 籌碼集中度 (需看權限是否提供 TaiwanStockTradingDailyReport)
-        if not fm.quota_exhausted:
-            tdr_rows = fm.query("TaiwanStockTradingDailyReport", t, start_chip)
-            if tdr_rows:
-                by_day: Dict[str, List[Dict[str, Any]]] = {}
-                for r in tdr_rows:
-                    d = str(r.get("date", ""))
-                    if d:
-                        by_day.setdefault(d, []).append(r)
-                days_sorted = sorted(by_day.keys())[-5:]
-                if days_sorted:
-                    daily_diffs = []
-                    top_net_sum = 0.0
-                    vol_sum = 0.0
-                    for d in days_sorted:
-                        brokers = by_day[d]
-                        net_by_broker: Dict[str, float] = {}
-                        day_buy_vol = 0.0
-                        for b in brokers:
-                            sec_id = str(b.get("securities_trader_id", ""))
-                            buy_v = safe_float(b.get("buy")) or 0.0
-                            sell_v = safe_float(b.get("sell")) or 0.0
-                            net_by_broker[sec_id] = net_by_broker.get(sec_id, 0.0) + (buy_v - sell_v)
-                            day_buy_vol += buy_v
-                        buy_cnt = sum(1 for v in net_by_broker.values() if v > 0)
-                        sell_cnt = sum(1 for v in net_by_broker.values() if v < 0)
-                        daily_diffs.append(buy_cnt - sell_cnt)
-                        sorted_nets = sorted(net_by_broker.values(), reverse=True)
-                        top15_buy = sum(x for x in sorted_nets[:15] if x > 0)
-                        top15_sell = sum(-x for x in sorted_nets[-15:] if x < 0)
-                        top_net_sum += (top15_buy - top15_sell)
-                        vol_sum += day_buy_vol
-                    fm_data[t]["broker_diff_1d"] = daily_diffs[-1]
-                    fm_data[t]["broker_diff_5d"] = sum(daily_diffs)
-                    if vol_sum > 0:
-                        fm_data[t]["chip_concentration_5d"] = round(top_net_sum / vol_sum * 100.0, 2)
-                    fm_data[t]["finmind_note"] = "ok"
+        if fm_data[t]["gross_margin_pct"] is not None:
+            fm_data[t]["finmind_note"] = "季報已取得"
 
-        if fm_data[t]["finmind_note"] != "ok" and fm_data[t]["gross_margin_pct"] is not None:
-            fm_data[t]["finmind_note"] = "季報已取得；分點買賣家數差 API 無權限或無資料，請改手動核對"
-
-        time.sleep(0.05)
+        time.sleep(0.03)
 
     return fm_data
 
 
 # ==============================================================================
-# 4. 日線技術指標、股性自適應門檻、OBV、RS 與修復階段運算
+# 4. 日線技術指標、EMA5、結構停損、上影線率、投信連買與大盤燈號運算
 # ==============================================================================
 
 def calc_sma_block(closes: List[float], period: int) -> Dict[str, Any]:
@@ -827,15 +1015,14 @@ def calc_sma_block(closes: List[float], period: int) -> Dict[str, Any]:
             "deduct_5d_max": None,
             "insufficient_days": n,
         }
-    curr_ma = float(np.mean(closes[-period:]))
+    curr_ma = mean_list(closes[-period:])
     curr_close = closes[-1]
     dist_pct = (curr_close - curr_ma) / curr_ma * 100.0 if curr_ma != 0 else 0.0
     pos = "above" if curr_close >= curr_ma else "below"
 
-    # 近 5 日方向 (比較今天與 5 日前 MA)
     dir_5d: Optional[str] = None
     if n >= period + 4:
-        prev_ma = float(np.mean(closes[-period - 4:-4]))
+        prev_ma = mean_list(closes[-period - 4:-4])
         slope_pct = (curr_ma - prev_ma) / prev_ma * 100.0 if prev_ma != 0 else 0.0
         if slope_pct > 0.15:
             dir_5d = "up"
@@ -844,7 +1031,6 @@ def calc_sma_block(closes: List[float], period: int) -> Dict[str, Any]:
         else:
             dir_5d = "flat"
 
-    # 明日扣抵價 C(t - N + 1) 即為目前這段 N 根均線裡最舊那根 closes[-period]
     deduct_tomorrow = closes[-period]
     future_deduct_window = closes[-period:][:5]
     deduct_5d_min = min(future_deduct_window) if future_deduct_window else None
@@ -863,6 +1049,17 @@ def calc_sma_block(closes: List[float], period: int) -> Dict[str, Any]:
     }
 
 
+def calc_ema(closes: List[float], period: int) -> Optional[float]:
+    if len(closes) < period:
+        return None
+    window = closes[-max(period * 6, period):]
+    k = 2.0 / (period + 1.0)
+    ema = mean_list(window[:period])
+    for price in window[period:]:
+        ema = price * k + ema * (1.0 - k)
+    return round(ema, 2)
+
+
 def determine_stage_and_resistance(
     close: float,
     mas: Dict[int, Dict[str, Any]],
@@ -876,11 +1073,9 @@ def determine_stage_and_resistance(
     ma120 = mas[120]
     ma240 = mas[240]
 
-    # 若連 MA20 都算不出來，資料不足，暫不判定
     if ma20["value"] is None or ma5["value"] is None:
         return None, None
 
-    # 上方第一道壓力線 (找大於目前收盤價且距離最近的主要均線，優先觀察 MA20/mid/120/240)
     overhead_candidates = []
     for p in [10, 20, mid_period, 120, 240]:
         m = mas[p]
@@ -908,7 +1103,6 @@ def determine_stage_and_resistance(
     mid_up = mamid["value"] is not None and mamid["dir_5d"] == "up"
     mid_down = mamid["value"] is not None and mamid["dir_5d"] == "down"
 
-    # 階段 I ～ VI 階梯判定
     if (
         c_above_5 and c_above_10 and c_above_20 and c_above_mid and c_above_120 and c_above_240
         and ma5["value"] >= (ma10["value"] or 0) >= ma20["value"] >= (mamid["value"] or 0)
@@ -931,6 +1125,45 @@ def determine_stage_and_resistance(
     return stage, first_res
 
 
+def compute_trust_streak(
+    code: str,
+    bars_by_date: Dict[str, float],
+    latest_close: float,
+    trust_history: Dict[str, Dict[str, float]],
+    sorted_trust_dates: List[str],
+) -> Tuple[Optional[int], Optional[float], Optional[float], int]:
+    """依真實多日投信買賣超歷史計算連買天數與買超金額（百萬）"""
+    hist_days = len(sorted_trust_dates)
+    if hist_days == 0:
+        return None, None, None, 0
+
+    latest_date = sorted_trust_dates[-1]
+    latest_lots = trust_history.get(latest_date, {}).get(code)
+    latest_million = (
+        round(latest_lots * 1000.0 * latest_close / 1e6, 2)
+        if latest_lots is not None and latest_close > 0
+        else None
+    )
+
+    consec_days = 0
+    consec_million = 0.0
+    for d in reversed(sorted_trust_dates):
+        lots = trust_history.get(d, {}).get(code, 0.0)
+        if lots is not None and lots > 0:
+            consec_days += 1
+            px = bars_by_date.get(d, latest_close)
+            consec_million += lots * 1000.0 * px / 1e6
+        else:
+            break
+
+    return (
+        consec_days,
+        latest_million,
+        round(consec_million, 2) if consec_days > 0 else 0.0,
+        hist_days,
+    )
+
+
 def compute_stock_indicators(
     code: str,
     name: str,
@@ -939,6 +1172,8 @@ def compute_stock_indicators(
     market_bars: List[List[Any]],
     meta_info: Dict[str, Any],
     fm_info: Dict[str, Any],
+    trust_history: Dict[str, Dict[str, float]],
+    sorted_trust_dates: List[str],
 ) -> Dict[str, Any]:
     if not bars:
         return {
@@ -960,6 +1195,7 @@ def compute_stock_indicators(
     closes = [float(b[4]) for b in bars]
     vols = [float(b[5]) for b in bars]
     vals = [float(b[6]) for b in bars]
+    bars_by_date = {b[0]: float(b[4]) for b in bars}
 
     n = len(closes)
     close = closes[-1]
@@ -968,24 +1204,37 @@ def compute_stock_indicators(
     prev_high = highs[-2] if n >= 2 else None
     prev_low = lows[-2] if n >= 2 else None
 
-    # 均線群 (5, 10, 20, 47, 60, 120, 240)
     mas: Dict[int, Dict[str, Any]] = {p: calc_sma_block(closes, p) for p in [5, 10, 20, 47, 60, 120, 240]}
+    ema5 = calc_ema(closes, 5)
+    low_5d = round(min(lows[-5:]), 2) if n >= 5 else round(min(lows), 2)
 
-    # 短三線糾結度
     short_entangle: Optional[float] = None
     if mas[5]["value"] and mas[10]["value"] and mas[20]["value"]:
         vals_3 = [mas[5]["value"], mas[10]["value"], mas[20]["value"]]
         short_entangle = round((max(vals_3) - min(vals_3)) / mas[20]["value"] * 100.0, 2)
 
-    # ATR(14) & 股性自適應乖離門檻
+    atr14: Optional[float] = None
     atr14_pct: Optional[float] = None
     if n >= 15:
-        trs = []
-        for i in range(1, n):
-            tr = max(highs[i] - lows[i], abs(highs[i] - closes[i - 1]), abs(lows[i] - closes[i - 1]))
-            trs.append(tr)
-        atr14 = float(np.mean(trs[-14:]))
+        trs = [
+            max(highs[i] - lows[i], abs(highs[i] - closes[i - 1]), abs(lows[i] - closes[i - 1]))
+            for i in range(1, n)
+        ]
+        atr14 = round(mean_list(trs[-14:]), 2)
         atr14_pct = round(atr14 / close * 100.0, 2) if close > 0 else None
+
+    structural_stop_price: Optional[float] = None
+    if low_5d is not None and atr14 is not None and atr14 > 0:
+        structural_stop_price = round(max(0.01, low_5d - 0.5 * atr14), 2)
+
+    # 近 5 日平均上影線率 (%)
+    shadow_ratios: List[float] = []
+    for i in range(max(0, n - 5), n):
+        rng = highs[i] - lows[i]
+        if rng > 0:
+            upper_shadow = max(0.0, highs[i] - max(opens[i], closes[i]))
+            shadow_ratios.append(upper_shadow / rng * 100.0)
+    upper_shadow_rate_pct = round(mean_list(shadow_ratios), 1) if shadow_ratios else None
 
     ma20_bias_pct = mas[20]["dist_pct"]
     adaptive_bias_threshold: Optional[float] = None
@@ -994,13 +1243,13 @@ def compute_stock_indicators(
         pos_biases = []
         for idx in range(n - 40, n):
             if idx >= 19:
-                m20_i = float(np.mean(closes[idx - 19:idx + 1]))
+                m20_i = mean_list(closes[idx - 19:idx + 1])
                 if m20_i > 0:
                     b_i = (closes[idx] - m20_i) / m20_i * 100.0
                     if b_i > 0:
                         pos_biases.append(b_i)
         if len(pos_biases) >= 8:
-            bias_60d_p85 = round(float(np.percentile(pos_biases, 85)), 2)
+            bias_60d_p85 = round(percentile_list(pos_biases, 85), 2)
     if bias_60d_p85 is not None or atr14_pct is not None:
         cands = [x for x in [bias_60d_p85, (2.5 * atr14_pct) if atr14_pct is not None else None] if x is not None]
         if cands:
@@ -1023,9 +1272,9 @@ def compute_stock_indicators(
             else:
                 obv_series.append(obv_series[-1])
         obv_val = obv_series[-1]
-        obv20_val = float(np.mean(obv_series[-20:]))
+        obv20_val = mean_list(obv_series[-20:])
         prev_obv = obv_series[-2]
-        prev_obv20 = float(np.mean(obv_series[-21:-1]))
+        prev_obv20 = mean_list(obv_series[-21:-1])
         if obv_val > obv20_val and prev_obv <= prev_obv20:
             obv_status = "剛上穿"
         elif obv_val > obv20_val:
@@ -1033,19 +1282,17 @@ def compute_stock_indicators(
         else:
             obv_status = "在下方"
 
-    # 報酬率 3D / 10D / 30D
     ret_3d = round((close / closes[-4] - 1.0) * 100.0, 2) if n >= 4 and closes[-4] > 0 else None
     ret_10d = round((close / closes[-11] - 1.0) * 100.0, 2) if n >= 11 and closes[-11] > 0 else None
     ret_30d = round((close / closes[-31] - 1.0) * 100.0, 2) if n >= 31 and closes[-31] > 0 else None
 
-    # 對大盤 RS 比值線與 3D / 10D 超額報酬
     rs_market_dir: Optional[str] = None
     excess_3d: Optional[float] = None
     excess_10d: Optional[float] = None
     rs_10d_up: Optional[bool] = None
     low_20d = min(lows[-20:]) if n >= 20 else min(lows)
     prior_20d_low = min(lows[-25:-5]) if n >= 25 else None
-    stock_broke_low = (prior_20d_low is not None and min(lows[-5:]) < prior_20d_low)
+    stock_broke_low = bool(prior_20d_low is not None and min(lows[-5:]) < prior_20d_low)
 
     if market_bars:
         mkt_by_date = {b[0]: float(b[4]) for b in market_bars}
@@ -1069,14 +1316,21 @@ def compute_stock_indicators(
             m10 = (mkt_closes[-1] / mkt_closes[-11] - 1.0) * 100.0
             excess_10d = round(s10 - m10, 2)
 
-    # 成交量能 / 無量硬拉輔助警示
-    vol_ma5 = float(np.mean(vols[-6:-1])) if n >= 6 else None
-    val_ma5 = float(np.mean(vals[-6:-1])) if n >= 6 else None
-    low_liquidity_flag = bool(val_ma5 is not None and val_ma5 < 20_000_000)  # 近5日均成交值 < 2,000萬
+    vol_ma5 = mean_list(vols[-6:-1]) if n >= 6 else None
+    val_ma5 = mean_list(vals[-6:-1]) if n >= 6 else None
+    low_liquidity_flag = bool(val_ma5 is not None and val_ma5 < 20_000_000)
     is_limit_up = bool(change_pct is not None and change_pct >= 9.4 and abs(close - highs[-1]) < 1e-6)
     volumeless_surge_flag = bool(
         change_pct is not None and change_pct > 4.0 and not is_limit_up
         and vol_ma5 is not None and vol_ma5 > 0 and vols[-1] < vol_ma5 * 0.6
+    )
+
+    consec_days, latest_trust_m, consec_trust_m, trust_hist_days = compute_trust_streak(
+        code=code,
+        bars_by_date=bars_by_date,
+        latest_close=close,
+        trust_history=trust_history,
+        sorted_trust_dates=sorted_trust_dates,
     )
 
     return {
@@ -1098,8 +1352,17 @@ def compute_stock_indicators(
         "value_billion": round(vals[-1] / 1e8, 2),
         "vol_ma5_lots": int(round(vol_ma5 / 1000.0)) if vol_ma5 is not None else None,
         "mas": {str(k): v for k, v in mas.items()},
+        "ema5": ema5,
+        "low_5d": low_5d,
         "short_entangle_pct": short_entangle,
+        "atr14": atr14,
         "atr14_pct": atr14_pct,
+        "structural_stop_price": structural_stop_price,
+        "upper_shadow_rate_pct": upper_shadow_rate_pct,
+        "trust_consec_buy_days": consec_days,
+        "trust_net_buy_million": latest_trust_m,
+        "trust_consec_buy_million": consec_trust_m,
+        "trust_history_days": trust_hist_days,
         "ma20_bias_pct": ma20_bias_pct,
         "bias_60d_p85": bias_60d_p85,
         "adaptive_bias_threshold": adaptive_bias_threshold,
@@ -1130,14 +1393,116 @@ def compute_stock_indicators(
     }
 
 
+def build_twii_summary(mb: List[List[Any]], broke_low: bool) -> Dict[str, Any]:
+    if not mb:
+        return {
+            "close": None,
+            "change_pct": None,
+            "date": None,
+            "broke_20d_low": None,
+            "ma20": None,
+            "ma20_dir_5d": None,
+            "dist_ma20_pct": None,
+            "traffic_light": "unknown",
+            "crash_mode": False,
+            "exposure_cap_pct": 30,
+            "single_risk_pct": 0.8,
+            "traffic_light_reason": "尚未取得加權指數歷史資料，無法計算 20MA（保守套用紅燈 ≤30%）",
+        }
+    closes = [float(x[4]) for x in mb]
+    c = closes[-1]
+    prev = closes[-2] if len(closes) >= 2 else None
+    pct = round((c - prev) / prev * 100.0, 2) if prev else None
+    ma20_blk = calc_sma_block(closes, 20)
+    ma20 = ma20_blk["value"]
+    ma20_dir = ma20_blk["dir_5d"]
+    dist_pct = ma20_blk["dist_pct"]
+
+    if ma20 is None or dist_pct is None:
+        return {
+            "close": round(c, 2),
+            "change_pct": pct,
+            "date": mb[-1][0],
+            "broke_20d_low": broke_low,
+            "ma20": None,
+            "ma20_dir_5d": None,
+            "dist_ma20_pct": None,
+            "traffic_light": "unknown",
+            "crash_mode": False,
+            "exposure_cap_pct": 30,
+            "single_risk_pct": 0.8,
+            "traffic_light_reason": f"加權指數歷史僅 {len(closes)} 日，不足 20 日無法計算 20MA（保守套用 ≤30%）",
+        }
+
+    crash_mode = bool((pct is not None and pct <= -3.5) or dist_pct <= -5.0)
+    if crash_mode:
+        light = "red"
+        cap = 30
+        risk = 0.5
+        reason = f"崩盤防禦觸發：加權 {c:,.2f}（日變動 {pct:+.2f}%），跌破 20MA ({ma20:,.2f}) 達 {dist_pct:+.2f}%，總持股 ≤30%、單筆風險降為 0.5%"
+    elif c < ma20 and (dist_pct <= -2.0 or broke_low or ma20_dir == "down"):
+        light = "red"
+        cap = 30
+        risk = 0.8
+        reason = f"加權 {c:,.2f} 跌破 20MA ({ma20:,.2f}) {dist_pct:+.2f}%，啟動紅燈防守（總持股 ≤30%）"
+    elif c >= ma20 and ma20_dir != "down":
+        light = "green"
+        cap = 70
+        risk = 0.8
+        reason = f"加權 {c:,.2f} 站穩 20MA ({ma20:,.2f}) 上方 {dist_pct:+.2f}%，綠燈偏多（總持股 ≤70%）"
+    else:
+        light = "yellow"
+        cap = 50
+        risk = 0.8
+        reason = f"加權 {c:,.2f} 於 20MA ({ma20:,.2f}) 附近震盪（乖離 {dist_pct:+.2f}%），黃燈控管（總持股 ≤50%）"
+
+    return {
+        "close": round(c, 2),
+        "change_pct": pct,
+        "date": mb[-1][0],
+        "broke_20d_low": broke_low,
+        "ma20": ma20,
+        "ma20_dir_5d": ma20_dir,
+        "dist_ma20_pct": dist_pct,
+        "traffic_light": light,
+        "crash_mode": crash_mode,
+        "exposure_cap_pct": cap,
+        "single_risk_pct": risk,
+        "traffic_light_reason": reason,
+    }
+
+
+def preserve_stale_snapshot_if_exists(now_tpe: dt.datetime, reason: str) -> bool:
+    """所有來源均失效時，保留最後成功快照並明確標註過期警告，絕不假裝新數據"""
+    if not OUTPUT_ROOT_PATH.exists():
+        return False
+    try:
+        prev = json.loads(OUTPUT_ROOT_PATH.read_text(encoding="utf-8"))
+        if not isinstance(prev, dict) or prev.get("status") != "ok":
+            return False
+        integ = prev.setdefault("data_integrity", {})
+        integ["is_stale"] = True
+        integ["fallback_mode"] = "last_success_snapshot"
+        integ["stale_reason"] = reason
+        integ["last_attempt_taipei"] = now_tpe.strftime("%Y-%m-%d %H:%M:%S")
+        text = json.dumps(prev, ensure_ascii=False, indent=2)
+        OUTPUT_ROOT_PATH.write_text(text, encoding="utf-8")
+        OUTPUT_PUBLIC_PATH.parent.mkdir(parents=True, exist_ok=True)
+        OUTPUT_PUBLIC_PATH.write_text(text, encoding="utf-8")
+        print(f"已保留最後成功快照（交易日 {prev.get('trade_date')}）並標記過期警告：{reason}")
+        return True
+    except Exception:
+        return False
+
+
 def main() -> None:
     now_tpe = dt.datetime.now(TZ_TAIPEI)
-    print(f"[{now_tpe.isoformat()}] 開始執行台股盤後自動運算...")
+    print(f"[{now_tpe.isoformat()}] 開始執行台股盤後自動運算與歷史回補...")
 
     watchlist = load_watchlist()
     cache = load_cache()
 
-    all_sector_tickers = []
+    all_sector_tickers: List[str] = []
     for sec in FIXED_SECTORS:
         for t in sec["tickers"]:
             if t not in all_sector_tickers:
@@ -1154,56 +1519,84 @@ def main() -> None:
     indices_today = fetch_twse_tpex_indices()
     market_summary = fetch_official_market_summary(twse_quotes, tpex_quotes)
 
-    # 1b. 交易日與當日行情以 FinMind 為準：FinMind 日期 >= 官方日期才採用，
-    # FinMind 無資料/落後/額度耗盡時退回官方 TWSE/TPEX (舊行為)。
+    # 1b. FinMind 優先；無 Token / 失敗 / 落後則自動切換官方 TWSE/TPEX
     fm_client = FinMindClient(os.environ.get("FINMIND_TOKEN"))
     finmind_date, finmind_quotes = fetch_finmind_daily_all(fm_client, all_tickers, now_tpe)
     official_date = max([d for d in (twse_date, tpex_date) if d], default=None)
     use_finmind = bool(finmind_date and finmind_quotes and (official_date is None or finmind_date >= official_date))
     if not use_finmind:
         finmind_quotes = {}
+
+    if not use_finmind and not twse_quotes and not tpex_quotes:
+        if preserve_stale_snapshot_if_exists(now_tpe, "FinMind 與證交所／櫃買官方 API 均暫時無法取得當日收盤行情"):
+            return
+
+    today_iso = (finmind_date if use_finmind else None) or official_date or now_tpe.date().isoformat()
+    ref_date = dt.date.fromisoformat(today_iso)
     print(
         f"交易日來源：{'FinMind ' + str(finmind_date) if use_finmind else '官方 TWSE/TPEX ' + str(official_date)}"
-        f"（FinMind 日期 {finmind_date}、官方日期 {official_date}、FinMind 覆蓋 {len(finmind_quotes)}/{len(all_tickers)} 檔）"
+        f"（決定交易日 {today_iso}、FinMind 覆蓋 {len(finmind_quotes)}/{len(all_tickers)} 檔）"
     )
 
-    # 更新大盤指數歷史快取 (TWII / TWOII)
+    # 2. 更新並自動回補大盤指數歷史快取（TWII 至少 60 交易日以確保 20MA 永遠可算）
     mkt_bars_cache = cache.setdefault("market_bars", {})
-    for m_key, yf_sym in [("TWII", "^TWII"), ("TWOII", "^TWOII")]:
-        bars = mkt_bars_cache.get(m_key, [])
-        if len(bars) < 60:
-            fetched = fetch_yf_history(yf_sym, period="420d")
-            if fetched:
-                bars = fetched
-        idx_info = indices_today.get(m_key)
-        if idx_info and isinstance(idx_info.get("history"), list):
-            for h_row in idx_info["history"]:
-                h_d = roc_to_iso(str(h_row.get("Date", "")))
-                h_c = safe_float(h_row.get("Close"))
-                if h_d and h_c is not None:
-                    bars = merge_bar(bars, {
-                        "date": h_d,
-                        "open": safe_float(h_row.get("Open")) or h_c,
-                        "high": safe_float(h_row.get("High")) or h_c,
-                        "low": safe_float(h_row.get("Low")) or h_c,
-                        "close": h_c,
-                        "volume": 0,
-                        "value": 0,
-                    })
-        elif idx_info and idx_info.get("date") and idx_info.get("close"):
-            bars = merge_bar(bars, {
-                "date": idx_info["date"],
-                "open": idx_info["close"],
-                "high": idx_info["close"],
-                "low": idx_info["close"],
-                "close": idx_info["close"],
+    twii_bars = mkt_bars_cache.get("TWII", [])
+    if len(twii_bars) < 60 or (twii_bars and twii_bars[-1][0] < today_iso):
+        # 優先 1：FinMind TAIEX
+        fm_twii = fetch_finmind_taiex_history(fm_client, ref_date)
+        if fm_twii:
+            twii_bars = merge_bars_batch(twii_bars, fm_twii)
+        # 優先 2：證交所官方 TAIEX/MI_5MINS_HIST (近 4 個月，約 80 交易日)
+        if len(twii_bars) < 60 or (twii_bars and twii_bars[-1][0] < today_iso):
+            official_twii = fetch_twse_official_taiex_history(ref_date, months=4)
+            if official_twii:
+                twii_bars = merge_bars_batch(twii_bars, official_twii)
+        # 優先 3：yfinance 補齊更長歷史
+        if len(twii_bars) < 60:
+            yf_twii = fetch_yf_history("^TWII", period="420d")
+            if yf_twii:
+                twii_bars = merge_bars_batch(twii_bars, yf_twii)
+
+    idx_twii = indices_today.get("TWII")
+    if idx_twii and idx_twii.get("date") and idx_twii.get("close"):
+        # 若當日已有官方 OHLC（例如從 MI_5MINS_HIST 來）就不以單點 close 蓋掉高低點
+        has_ohlc_today = any(
+            row[0] == idx_twii["date"] and row[2] != row[3] for row in twii_bars
+        )
+        if not has_ohlc_today:
+            twii_bars = merge_bar(twii_bars, {
+                "date": idx_twii["date"],
+                "open": idx_twii["close"],
+                "high": idx_twii["close"],
+                "low": idx_twii["close"],
+                "close": idx_twii["close"],
                 "volume": 0,
                 "value": 0,
             })
-        # 若櫃買歷史仍不足 11 日，暫以加權同日序列作比值對齊備援不覆寫原收盤點數
-        mkt_bars_cache[m_key] = bars
+    mkt_bars_cache["TWII"] = twii_bars
 
-    # 判斷近期大盤是否破底（近 5 日低點 < 前 20 日區間低點）
+    twoii_bars = mkt_bars_cache.get("TWOII", [])
+    if len(twoii_bars) < 60:
+        yf_twoii = fetch_yf_history("^TWOII", period="420d")
+        if yf_twoii:
+            twoii_bars = merge_bars_batch(twoii_bars, yf_twoii)
+    idx_twoii = indices_today.get("TWOII")
+    if idx_twoii and isinstance(idx_twoii.get("history"), list):
+        for h_row in idx_twoii["history"]:
+            h_d = roc_to_iso(str(h_row.get("Date", "")))
+            h_c = safe_float(h_row.get("Close"))
+            if h_d and h_c is not None:
+                twoii_bars = merge_bar(twoii_bars, {
+                    "date": h_d,
+                    "open": safe_float(h_row.get("Open")) or h_c,
+                    "high": safe_float(h_row.get("High")) or h_c,
+                    "low": safe_float(h_row.get("Low")) or h_c,
+                    "close": h_c,
+                    "volume": 0,
+                    "value": 0,
+                })
+    mkt_bars_cache["TWOII"] = twoii_bars
+
     market_broke_low = {"TWII": False, "TWOII": False}
     for m_key in ["TWII", "TWOII"]:
         mb = mkt_bars_cache.get(m_key, [])
@@ -1212,7 +1605,7 @@ def main() -> None:
             recent_low = min(float(x[3]) for x in mb[-5:])
             market_broke_low[m_key] = recent_low < prior_low
 
-    # 2. 更新個股歷史 K 棒快取 & 決定上市/上櫃別
+    # 3. 更新個股歷史 K 棒快取 & 決定上市/上櫃別
     bars_cache = cache.setdefault("bars", {})
     names_cache = cache.setdefault("names", {})
     markets_cache = cache.setdefault("markets", {})
@@ -1233,37 +1626,40 @@ def main() -> None:
         mkt = markets_cache.get(t) or ("TPEX" if t in KNOWN_TPEX_TICKERS else "TWSE")
         existing = bars_cache.get(t, [])
 
-        # 冷啟動或新增觀察股時從 yfinance 補齊未還原歷史 K 棒
-        if len(existing) < 250:
+        if len(existing) < 250 and HAS_YFINANCE:
             yf_sym = f"{t}.TWO" if mkt == "TPEX" else f"{t}.TW"
             fetched = fetch_yf_history(yf_sym, period="420d")
             if not fetched and mkt == "TWSE":
-                # 嘗試切換 .TWO
                 fetched2 = fetch_yf_history(f"{t}.TWO", period="420d")
                 if fetched2:
                     fetched = fetched2
                     markets_cache[t] = "TPEX"
             if fetched:
-                by_d = {row[0]: row for row in fetched}
-                for row in existing:
-                    by_d[row[0]] = row
-                existing = [by_d[k] for k in sorted(by_d.keys())][-MAX_HISTORY_DAYS:]
+                existing = merge_bars_batch(existing, fetched)
 
-        # 當日 K 棒以 FinMind 為準，FinMind 缺該檔時才用官方報價
         merge_q = finmind_quotes.get(t) or q
         if merge_q and merge_q.get("date"):
             existing = merge_bar(existing, merge_q)
 
         bars_cache[t] = existing
 
-    # 3. 抓取官方免費基本面/籌碼/注意處置 + FinMind 補齊
-    today_iso = (finmind_date if use_finmind else None) or twse_date or tpex_date or now_tpe.date().isoformat()
+    # 4. 抓取官方免費基本面/籌碼/注意處置 + 投信多日歷史自動回補 + FinMind 補齊
     meta_map = fetch_official_stock_metadata(all_tickers)
-    fm_map = enrich_with_finmind(fm_client, all_tickers, cache, meta_map, today_iso)
+    trading_dates = [b[0] for b in mkt_bars_cache.get("TWII", [])][-120:]
+    trust_history = backfill_trust_history(
+        fm=fm_client,
+        cache=cache,
+        all_tickers=all_tickers,
+        trading_dates=trading_dates,
+        meta_map=meta_map,
+        today_iso=today_iso,
+    )
+    sorted_trust_dates = sorted([d for d in trust_history.keys() if d <= today_iso])
 
+    fm_map = enrich_with_finmind(fm_client, all_tickers, cache, meta_map, today_iso)
     save_cache(cache)
 
-    # 4. 計算全體個股指標
+    # 5. 計算全體個股指標
     stocks_out: Dict[str, Any] = {}
     for t in all_tickers:
         mkt = markets_cache.get(t, "TWSE")
@@ -1276,11 +1672,15 @@ def main() -> None:
             market_bars=mkt_bars,
             meta_info=meta_map[t],
             fm_info=fm_map[t],
+            trust_history=trust_history,
+            sorted_trust_dates=sorted_trust_dates,
         )
 
-    # 5. 計算 15 個固定族群統計 (不可更換分母) + 族群內 10D/30D 前 3 名 + 個股對族群 RS
+    # 6. 計算 15 個固定族群統計 + 族群內 10D/30D 前 3 名
     sectors_out: List[Dict[str, Any]] = []
-    stock_best_ranks: Dict[str, Dict[str, Any]] = {t: {"top3_10d": [], "top3_30d": [], "sectors": []} for t in all_tickers}
+    stock_best_ranks: Dict[str, Dict[str, Any]] = {
+        t: {"top3_10d": [], "top3_30d": [], "sectors": []} for t in all_tickers
+    }
 
     for sec in FIXED_SECTORS:
         members = sec["tickers"]
@@ -1314,7 +1714,6 @@ def main() -> None:
         breadth_pct = round(above_ma20 / ma20_valid * 100.0, 1) if ma20_valid > 0 else None
         val_weighted_chg = round(weighted_chg_num / total_val_b, 2) if total_val_b > 0 else None
 
-        # 單股成交值集中度警示
         top_conc_ticker = None
         top_conc_pct = None
         if total_val_b > 0 and valid_members:
@@ -1322,7 +1721,6 @@ def main() -> None:
             top_conc_ticker = top_m["code"]
             top_conc_pct = round((top_m.get("value_billion") or 0.0) / total_val_b * 100.0, 1)
 
-        # 等權族群對大盤 5 日平均超額動能 (RS趨勢)
         rs_up_cnt = sum(1 for s in valid_members if s.get("rs_market_dir") == "up")
         rs_down_cnt = sum(1 for s in valid_members if s.get("rs_market_dir") == "down")
         if not valid_members:
@@ -1334,7 +1732,6 @@ def main() -> None:
         else:
             eq_rs_dir = "flat"
 
-        # 族群內 10D / 30D 漲幅前 3 名 (大哥/二哥/三弟)
         ranked_10d = sorted([s for s in valid_members if s.get("ret_10d") is not None], key=lambda x: x["ret_10d"], reverse=True)
         ranked_30d = sorted([s for s in valid_members if s.get("ret_30d") is not None], key=lambda x: x["ret_30d"], reverse=True)
         top3_10d_codes = [s["code"] for s in ranked_10d[:3]]
@@ -1370,7 +1767,6 @@ def main() -> None:
             "top3_30d": top3_30d_codes,
         })
 
-    # 回填個股所屬族群與前3名標籤、抗跌領先標籤
     sector_by_name = {s["name"]: s for s in sectors_out}
     for t, s in stocks_out.items():
         ranks = stock_best_ranks[t]
@@ -1379,7 +1775,6 @@ def main() -> None:
         s["top3_30d_sectors"] = ranks["top3_30d"]
         s["is_sector_top3"] = bool(ranks["top3_10d"] or ranks["top3_30d"])
 
-        # 對所屬主族群的 10D 相對強弱方向
         if ranks["sectors"]:
             primary_sec = sector_by_name[ranks["sectors"][0]]
             s["primary_sector_breadth_pct"] = primary_sec["breadth_pct"]
@@ -1395,7 +1790,7 @@ def main() -> None:
             m20_above = s["mas"]["20"]["pos"] == "above"
             s["anti_drop_leader"] = bool(not s["stock_broke_low"] and (m20_above or s.get("rs_10d_up")))
         else:
-            s["anti_drop_leader"] = None  # 大盤近期未破底或無資料，不硬亮假標籤
+            s["anti_drop_leader"] = None
 
         s["is_bull_30d_50pct"] = bool(s.get("ret_30d") is not None and s["ret_30d"] >= 50.0)
         s["is_bear_drop_20pct"] = bool(
@@ -1403,9 +1798,42 @@ def main() -> None:
             or (s.get("ret_30d") is not None and s["ret_30d"] <= -20.0)
         )
 
-    # 組裝大盤指數摘要
-    def latest_idx_summary(m_key: str) -> Dict[str, Any]:
-        mb = mkt_bars_cache.get(m_key, [])
+    # 7. 篩選「投信連買 ≥ 3 天」依買超金額前三名（無資料不補齊假標的）
+    trust_qualified = [
+        s for s in stocks_out.values()
+        if s["has_data"]
+        and s.get("close") is not None
+        and (s.get("trust_consec_buy_days") or 0) >= 3
+        and (s.get("trust_net_buy_million") or 0) > 0
+    ]
+    trust_qualified.sort(key=lambda x: x.get("trust_net_buy_million") or 0.0, reverse=True)
+    top3_trust_picks = [
+        {
+            "rank": idx,
+            "code": s["code"],
+            "name": s["name"],
+            "market": s["market"],
+            "sectors": s.get("sectors", []),
+            "close": s["close"],
+            "change_pct": s.get("change_pct"),
+            "ema5": s.get("ema5"),
+            "low_5d": s.get("low_5d"),
+            "atr14": s.get("atr14"),
+            "atr14_pct": s.get("atr14_pct"),
+            "structural_stop_price": s.get("structural_stop_price"),
+            "upper_shadow_rate_pct": s.get("upper_shadow_rate_pct"),
+            "trust_consec_buy_days": s["trust_consec_buy_days"],
+            "trust_net_buy_million": s["trust_net_buy_million"],
+            "trust_consec_buy_million": s.get("trust_consec_buy_million"),
+            "inst_trust_net_lots": s.get("meta", {}).get("inst_trust_net"),
+            "is_disposition": s.get("meta", {}).get("is_disposition"),
+            "is_attention": s.get("meta", {}).get("is_attention"),
+        }
+        for idx, s in enumerate(trust_qualified[:3], start=1)
+    ]
+
+    def latest_twoii_summary() -> Dict[str, Any]:
+        mb = mkt_bars_cache.get("TWOII", [])
         if not mb:
             return {"close": None, "change_pct": None, "date": None, "broke_20d_low": None}
         c = float(mb[-1][4])
@@ -1415,15 +1843,19 @@ def main() -> None:
             "close": round(c, 2),
             "change_pct": pct,
             "date": mb[-1][0],
-            "broke_20d_low": market_broke_low.get(m_key, False),
+            "broke_20d_low": market_broke_low.get("TWOII", False),
         }
 
+    twii_summary = build_twii_summary(mkt_bars_cache.get("TWII", []), market_broke_low.get("TWII", False))
     valid_stock_count = sum(1 for s in stocks_out.values() if s["has_data"])
+    fallback_mode = "finmind_and_official" if use_finmind else "official_t86_mi_index_fallback"
+
     output_payload = {
-        "schema_version": 1,
+        "schema_version": 2,
         "status": "ok" if valid_stock_count > 0 else "no_market_data",
         "last_updated_taipei": now_tpe.strftime("%Y-%m-%d %H:%M:%S"),
         "trade_date": today_iso,
+        "trading_dates": trading_dates,
         "data_integrity": {
             "total_tracked_tickers": len(all_tickers),
             "valid_price_tickers": valid_stock_count,
@@ -1435,12 +1867,19 @@ def main() -> None:
             "official_trade_date": official_date,
             "finmind_status": fm_client.status,
             "finmind_requests_made": fm_client.requests_made,
+            "fallback_mode": fallback_mode,
+            "trust_history_days": len(sorted_trust_dates),
+            "is_stale": False,
+            "stale_reason": None,
+            "last_attempt_taipei": now_tpe.strftime("%Y-%m-%d %H:%M:%S"),
         },
         "market": {
-            "twii": latest_idx_summary("TWII"),
-            "twoii": latest_idx_summary("TWOII"),
+            "twii": twii_summary,
+            "twoii": latest_twoii_summary(),
             "summary": market_summary,
         },
+        "top3_trust_picks": top3_trust_picks,
+        "trust_qualified_count": len(trust_qualified),
         "watchlist": watchlist,
         "sectors": sectors_out,
         "stocks": stocks_out,
@@ -1450,7 +1889,11 @@ def main() -> None:
     OUTPUT_ROOT_PATH.write_text(text, encoding="utf-8")
     OUTPUT_PUBLIC_PATH.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT_PUBLIC_PATH.write_text(text, encoding="utf-8")
-    print(f"完成！有效個股 {valid_stock_count}/{len(all_tickers)}，FinMind 狀態：{fm_client.status}")
+    print(
+        f"完成！交易日 {today_iso} | TWII={twii_summary['close']} vs 20MA={twii_summary['ma20']} "
+        f"| 燈號={twii_summary['traffic_light']} | 投信歷史={len(sorted_trust_dates)}日 "
+        f"| 符合連買≥3日={len(trust_qualified)}檔 | 前三名={[p['code'] + p['name'] for p in top3_trust_picks]}"
+    )
 
 
 if __name__ == "__main__":

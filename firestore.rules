@@ -16,6 +16,10 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
 
+    function isAdminEmail() {
+      return isVerifiedUser() && request.auth.token.email == 'hongahome@gmail.com';
+    }
+
     function isOwner(userId) {
       return isVerifiedUser() && request.auth.uid == userId;
     }
@@ -42,6 +46,14 @@ service cloud.firestore {
 
     function isValidTickerCode(val) {
       return val is string && val.size() >= 1 && val.size() <= 12 && val.matches('^[A-Z0-9]+$');
+    }
+
+    function isValidSectorList(arr) {
+      return arr is list &&
+        arr.size() <= 3 &&
+        (arr.size() == 0 || (arr[0] is string && arr[0].size() >= 1 && arr[0].size() <= 40)) &&
+        (arr.size() < 2 || (arr[1] is string && arr[1].size() >= 1 && arr[1].size() <= 40)) &&
+        (arr.size() < 3 || (arr[2] is string && arr[2].size() >= 1 && arr[2].size() <= 40));
     }
 
     function parentUserExists(userId) {
@@ -178,7 +190,60 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidMarketTemperature(data, entryId) {
+      return data.keys().hasAll([
+          'isPublic', 'date', 'twTemp', 'hasUsTemp', 'usTemp',
+          'hasDrawdown60d', 'drawdown60dPct', 'leadingSectors', 'laggingSectors',
+          'note', 'authorUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'isPublic', 'date', 'twTemp', 'hasUsTemp', 'usTemp',
+          'hasDrawdown60d', 'drawdown60dPct', 'leadingSectors', 'laggingSectors',
+          'note', 'authorUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.isPublic is bool && data.isPublic == true &&
+        isValidDateReq(data.date) && data.date == entryId &&
+        data.twTemp is number && data.twTemp >= 0 && data.twTemp <= 100 &&
+        data.hasUsTemp is bool &&
+        data.usTemp is number && data.usTemp >= 0 && data.usTemp <= 100 &&
+        data.hasDrawdown60d is bool &&
+        data.drawdown60dPct is number && data.drawdown60dPct >= -100 && data.drawdown60dPct <= 100 &&
+        isValidSectorList(data.leadingSectors) &&
+        isValidSectorList(data.laggingSectors) &&
+        data.note is string && data.note.size() <= 300 &&
+        isValidId(data.authorUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     // 4. Collection Rules
+
+    // Publicly readable MSBK Market Temperature daily log (writable only by verified authenticated users)
+    match /marketTemperatures/{entryId} {
+      allow get: if isValidDateReq(entryId) && (resource == null || resource.data.isPublic == true);
+      allow list: if resource.data.isPublic == true;
+      allow create: if isVerifiedUser() &&
+        isValidDateReq(entryId) &&
+        isValidMarketTemperature(incoming(), entryId) &&
+        incoming().authorUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidDateReq(entryId) &&
+        isValidMarketTemperature(incoming(), entryId) &&
+        (existing().authorUid == request.auth.uid || isAdminEmail()) &&
+        incoming().authorUid == existing().authorUid &&
+        incoming().date == existing().date &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'twTemp', 'hasUsTemp', 'usTemp', 'hasDrawdown60d', 'drawdown60dPct',
+          'leadingSectors', 'laggingSectors', 'note', 'updatedAt'
+        ]);
+      allow delete: if isVerifiedUser() &&
+        isValidDateReq(entryId) &&
+        (existing().authorUid == request.auth.uid || isAdminEmail());
+    }
 
     // Root private user discipline profile
     match /users/{userId} {

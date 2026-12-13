@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, ShieldAlert, ShieldCheck, ShieldOff } from 'lucide-react';
+import { AlertTriangle, Flame, ShieldAlert, ShieldCheck, ShieldOff, Thermometer } from 'lucide-react';
 import { DisciplineState } from '../../types/warroom';
 import { DataStalenessInfo, TrafficLightEvaluation } from '../../utils/disciplineCalc';
 
@@ -10,6 +10,8 @@ interface MarketTrafficLightBarProps {
   currentExposurePct: number;
   isSignedIn: boolean;
   cloudQuotaFallback: boolean;
+  tempPanelOpen: boolean;
+  onToggleTempPanel: () => void;
   onSignInGoogle: () => void;
   onToggleCrashMode: () => void;
   onToggleHalfExperiment: () => void;
@@ -23,6 +25,8 @@ export const MarketTrafficLightBar: React.FC<MarketTrafficLightBarProps> = ({
   currentExposurePct,
   isSignedIn,
   cloudQuotaFallback,
+  tempPanelOpen,
+  onToggleTempPanel,
   onSignInGoogle,
   onToggleCrashMode,
   onToggleHalfExperiment,
@@ -40,6 +44,18 @@ export const MarketTrafficLightBar: React.FC<MarketTrafficLightBarProps> = ({
     discipline.consecutiveLosses >= 5 &&
     Boolean(discipline.pauseUntilDate) &&
     new Date().toISOString().slice(0, 10) <= (discipline.pauseUntilDate || '');
+
+  const { tempEval } = trafficLight;
+  const tempToneClass =
+    tempEval.zone === 'extreme_cold'
+      ? 'text-sky-700 dark:text-sky-400'
+      : tempEval.zone === 'cold'
+        ? 'text-slate-700 dark:text-slate-300'
+        : tempEval.zone === 'overheated'
+          ? 'text-amber-700 dark:text-amber-400'
+          : tempEval.zone === 'neutral'
+            ? 'text-slate-900 dark:text-slate-100'
+            : 'text-slate-500 dark:text-slate-400';
 
   const lightStyles: Record<
     TrafficLightEvaluation['light'],
@@ -95,11 +111,43 @@ export const MarketTrafficLightBar: React.FC<MarketTrafficLightBarProps> = ({
         </div>
       )}
 
-      {/* 第一層主條：大盤環境燈號 + 20 筆半倉實驗進度 */}
+      {/* MSBK 溫度極冷 (<20) 或偏熱 (>60) 動態風控提醒列 */}
+      {tempEval.zone === 'extreme_cold' && tempEval.entry && (
+        <div className="px-4 py-2.5 rounded-xl border border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/30 flex flex-wrap items-center justify-between gap-2 text-xs text-sky-900 dark:text-sky-200">
+          <div className="flex items-center gap-2 font-medium">
+            <Thermometer className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" />
+            <span>
+              MSBK 極冷保守（台股溫度 {tempEval.entry.twTemp.toFixed(1)} &lt; 20）—{' '}
+              {trafficLight.downgradedByTemp
+                ? `環境燈號已自動降一級，總持股上限壓縮至 ≤ ${trafficLight.exposureCapPct}%。`
+                : '已處紅燈最低防守層級（≤ 30%），嚴控現金、切勿急接刀。'}
+            </span>
+          </div>
+          <span className="font-mono text-[11px] text-sky-700 dark:text-sky-300">
+            溫度日期：{tempEval.entry.date}
+          </span>
+        </div>
+      )}
+
+      {tempEval.zone === 'overheated' && tempEval.entry && (
+        <div className="px-4 py-2.5 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900 dark:text-amber-200">
+          <div className="flex items-center gap-2 font-medium">
+            <Flame className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+            <span>
+              MSBK 市場偏熱（台股溫度 {tempEval.entry.twTemp.toFixed(1)} &gt; 60）— 提醒分批獲利了結、切勿追高放大部位。
+            </span>
+          </div>
+          <span className="font-mono text-[11px] text-amber-700 dark:text-amber-300">
+            溫度日期：{tempEval.entry.date}
+          </span>
+        </div>
+      )}
+
+      {/* 第一層主條：大盤環境燈號 + MSBK 市場溫度 + 20 筆半倉實驗進度 */}
       <div className={`rounded-xl border ${style.bannerBorder} p-5`}>
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-          {/* 左側：燈號判定與個股曝險上限 */}
-          <div className="xl:col-span-7 space-y-3">
+          {/* 左側：燈號判定、MSBK 市場溫度與個股曝險上限 */}
+          <div className="xl:col-span-8 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <span className={`w-3 h-3 rounded-full ${style.dotBg} shrink-0`} aria-hidden="true" />
@@ -116,23 +164,38 @@ export const MarketTrafficLightBar: React.FC<MarketTrafficLightBarProps> = ({
                 </div>
               </div>
 
-              {canViewPrivate && (
+              <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
-                  onClick={onToggleCrashMode}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
-                    discipline.manualCrashMode
-                      ? 'border-red-600 bg-red-600 text-white hover:bg-red-700'
+                  onClick={onToggleTempPanel}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap ${
+                    tempPanelOpen
+                      ? 'border-slate-900 dark:border-slate-100 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900'
                       : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
                   }`}
                 >
-                  {discipline.manualCrashMode ? '崩盤防禦中 (0.5%)' : '手動切換崩盤模式'}
+                  <Thermometer className="w-3.5 h-3.5" />
+                  {tempPanelOpen ? '收合市場溫度' : '市場溫度輸入 / 歷史'}
                 </button>
-              )}
+
+                {canViewPrivate && (
+                  <button
+                    type="button"
+                    onClick={onToggleCrashMode}
+                    className={`px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors whitespace-nowrap ${
+                      discipline.manualCrashMode
+                        ? 'border-red-600 bg-red-600 text-white hover:bg-red-700'
+                        : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    {discipline.manualCrashMode ? '崩盤防禦中 (0.5%)' : '手動切換崩盤模式'}
+                  </button>
+                )}
+              </div>
             </div>
 
             {/* 關鍵數字列（Tabular Numerals，無多餘卡片嵌套） */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-3 border-t border-slate-100 dark:border-slate-800">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 pt-3 border-t border-slate-100 dark:border-slate-800">
               <div>
                 <div className="text-[11px] text-slate-500 dark:text-slate-400">加權指數 / 20MA 月線</div>
                 <div className="mt-1 text-sm font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
@@ -147,6 +210,34 @@ export const MarketTrafficLightBar: React.FC<MarketTrafficLightBarProps> = ({
                     : '--'}
                   {trafficLight.tradeDate ? ` · ${trafficLight.tradeDate}` : ''}
                 </div>
+              </div>
+
+              <div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400">MSBK 市場溫度</div>
+                {tempEval.hasRecord && tempEval.entry ? (
+                  <>
+                    <div className={`mt-1 text-base font-mono tabular-nums font-bold ${tempToneClass}`}>
+                      {tempEval.entry.twTemp.toFixed(1)}
+                      <span className="ml-1.5 font-sans text-xs font-semibold">
+                        {tempEval.shortLabel}
+                      </span>
+                    </div>
+                    <div className="text-[11px] font-mono tabular-nums text-slate-500">
+                      {tempEval.entry.date}
+                      {tempEval.entry.usTemp !== null ? ` · 美 ${tempEval.entry.usTemp}` : ''}
+                      {tempEval.entry.drawdown60dPct !== null
+                        ? ` · 回撤 ${tempEval.entry.drawdown60dPct}%`
+                        : ''}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="mt-1 text-sm font-semibold text-slate-500 dark:text-slate-400">
+                      尚無溫度紀錄
+                    </div>
+                    <div className="text-[11px] text-slate-400">盤後由人工輸入</div>
+                  </>
+                )}
               </div>
 
               <div>
@@ -201,7 +292,7 @@ export const MarketTrafficLightBar: React.FC<MarketTrafficLightBarProps> = ({
           </div>
 
           {/* 右側：20 筆半倉實驗進度 & 連虧風控鎖（私密區，未登入不外露） */}
-          <div className="xl:col-span-5 xl:border-l xl:border-slate-200 xl:dark:border-slate-800 xl:pl-5 space-y-3">
+          <div className="xl:col-span-4 xl:border-l xl:border-slate-200 xl:dark:border-slate-800 xl:pl-5 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 {style.icon}

@@ -1,7 +1,13 @@
 import { BUILTIN_BOSS_QUOTES } from '../constants/warroomRules';
-import { DisciplineState, GitHubSyncConfig, UserWarRoomState } from '../types/warroom';
+import {
+  DisciplineState,
+  GitHubSyncConfig,
+  MarketTemperatureEntry,
+  UserWarRoomState,
+} from '../types/warroom';
 
 const LOCAL_STORAGE_KEY = 'tw_warroom_private_state_v1';
+const LOCAL_TEMPS_KEY = 'tw_warroom_market_temps_v1';
 
 export function getDefaultDisciplineState(initialCapital = 0): DisciplineState {
   return {
@@ -68,6 +74,28 @@ export function loadLocalState(): UserWarRoomState {
 export function saveLocalState(state: UserWarRoomState): void {
   try {
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function loadLocalTemperatures(): MarketTemperatureEntry[] {
+  try {
+    const raw = localStorage.getItem(LOCAL_TEMPS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return (parsed as MarketTemperatureEntry[])
+      .filter((item) => item && typeof item.date === 'string' && typeof item.twTemp === 'number')
+      .sort((a, b) => b.date.localeCompare(a.date));
+  } catch {
+    return [];
+  }
+}
+
+export function saveLocalTemperatures(entries: MarketTemperatureEntry[]): void {
+  try {
+    localStorage.setItem(LOCAL_TEMPS_KEY, JSON.stringify(entries.slice(0, 90)));
   } catch {
     // ignore storage quota errors
   }

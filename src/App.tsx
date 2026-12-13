@@ -23,6 +23,7 @@ import {
   FullExitPayload,
   HoldingsBlueprintSection,
 } from './components/discipline/HoldingsBlueprintSection';
+import { MarketTemperaturePanel } from './components/discipline/MarketTemperaturePanel';
 import { MarketTrafficLightBar } from './components/discipline/MarketTrafficLightBar';
 import { Top3TrustWatchPool } from './components/discipline/Top3TrustWatchPool';
 import { BUILTIN_BOSS_QUOTES } from './constants/warroomRules';
@@ -34,6 +35,7 @@ import {
   GitHubSyncConfig,
   HoldingPosition,
   MarketDataPayload,
+  MarketTemperatureEntry,
   TradeJournalEntry,
   UserWarRoomState,
 } from './types/warroom';
@@ -41,6 +43,7 @@ import {
   calculateDisciplineSizing,
   evaluateDataStaleness,
   evaluateTrafficLight,
+  getTodayTaipeiIso,
 } from './utils/disciplineCalc';
 import {
   CloudWriteResult,
@@ -50,14 +53,22 @@ import {
   createCloudReclaimWatch,
   deleteCloudBlueprintCard,
   deleteCloudReclaimWatch,
+  deleteMarketTemperatureEntry,
   loadAllUserCloudData,
+  loadMarketTemperatures,
+  saveMarketTemperatureEntry,
   seedInitialCloudData,
   updateCloudBlueprintLevels,
   updateCloudBlueprintStage,
   updateCloudPreferences,
   updateCloudRiskSettings,
 } from './utils/firestoreDisciplineSync';
-import { loadLocalState, saveLocalState } from './utils/storageAndSync';
+import {
+  loadLocalState,
+  loadLocalTemperatures,
+  saveLocalState,
+  saveLocalTemperatures,
+} from './utils/storageAndSync';
 
 type ActiveModule = 'discipline' | 'sectors' | 'research' | 'trading' | 'momentum' | 'journal';
 
@@ -84,6 +95,14 @@ export default function App() {
   const [authError, setAuthError] = useState<string>('');
   const [cloudSyncStatus, setCloudSyncStatus] = useState<string>('');
   const [cloudQuotaFallback, setCloudQuotaFallback] = useState<boolean>(false);
+
+  // MSBK 市場溫度計（公開可讀、登入可寫入 Firebase；超限退回本機）
+  const [marketTemps, setMarketTemps] = useState<MarketTemperatureEntry[]>(() =>
+    loadLocalTemperatures(),
+  );
+  const [tempPanelOpen, setTempPanelOpen] = useState<boolean>(false);
+  const [tempSaving, setTempSaving] = useState<boolean>(false);
+  const [tempStatusMsg, setTempStatusMsg] = useState<string>('');
 
   const userStateRef = useRef<UserWarRoomState>(userState);
   const levelTimersRef = useRef<Record<string, number>>({});
@@ -131,6 +150,20 @@ export default function App() {
           `無法讀取公開 data.json：${err instanceof Error ? err.message : String(err)}`,
         );
       });
+  }, []);
+
+  // 1b. 讀取公開 MSBK 市場溫度紀錄（未登入也可於公開區看見最新溫度與日期）
+  useEffect(() => {
+    void loadMarketTemperatures().then((res) => {
+      if (res.quotaExceeded) {
+        setCloudQuotaFallback(true);
+        return;
+      }
+      if (!res.offline && !res.errorMessage) {
+        setMarketTemps(res.entries);
+        saveLocalTemperatures(res.entries);
+      }
+    });
   }, []);
 
   const applyCloudWriteResult = useCallback((res: CloudWriteResult, successLabel = '雲端已同步') => {
@@ -342,10 +375,53 @@ export default function App() {
     syncRiskIfSignedIn(nextDiscipline);
   };
 
-  // 自動環境燈號與數據時效檢查
+  const latestTemp = marketTemps[0] ?? null;
+
+  const handleSaveMarketTemp = async (entry: MarketTemperatureEntry): Promise<boolean> => {
+    setTempSaving(true);
+    setTempStatusMsg('');
+    const nextList = [entry, ...marketTemps.filter((item) => item.date !== entry.date)].sort(
+      (a, b) => b.date.localeCompare(a.date),
+    );
+    setMarketTemps(nextList);
+    saveLocalTemperatures(nextList);
+
+    if (fbUser && !cloudQuotaFallback) {
+      const res = await saveMarketTemperatureEntry(fbUser.uid, entry);
+      applyCloudWriteResult(res, `已同步 ${entry.date} 市場溫度`);
+      if (res.ok) {
+        setTempStatusMsg(`已儲存 ${entry.date} 市場溫度並同步至 Firebase。`);
+      } else if (res.quotaExceeded) {
+        setTempStatusMsg(`Firestore 額度超限，已改存本機瀏覽器（${entry.date}）。`);
+      } else if (res.offline) {
+        setTempStatusMsg(`目前離線，已暫存於本機（${entry.date}）。`);
+      } else {
+        setTempStatusMsg(res.errorMessage || '雲端寫入失敗，已暫存於本機。');
+      }
+    } else {
+      setTempStatusMsg(`已儲存 ${entry.date} 市場溫度至本機紀錄。`);
+    }
+    setTempSaving(false);
+    return true;
+  };
+
+  const handleDeleteMarketTemp = async (date: string): Promise<void> => {
+    const nextList = marketTemps.filter((item) => item.date !== date);
+    setMarketTemps(nextList);
+    saveLocalTemperatures(nextList);
+    if (fbUser && !cloudQuotaFallback) {
+      const res = await deleteMarketTemperatureEntry(date);
+      applyCloudWriteResult(res, `已刪除 ${date} 溫度紀錄`);
+      setTempStatusMsg(res.ok ? `已從雲端刪除 ${date} 紀錄。` : res.errorMessage || '雲端刪除失敗。');
+    } else {
+      setTempStatusMsg(`已從本機移除 ${date} 紀錄。`);
+    }
+  };
+
+  // 自動環境燈號（結合加權 vs 20MA + MSBK <20 降一級規則）與數據時效檢查
   const trafficLight = useMemo(
-    () => evaluateTrafficLight(marketData, userState.discipline.manualCrashMode),
-    [marketData, userState.discipline.manualCrashMode],
+    () => evaluateTrafficLight(marketData, userState.discipline.manualCrashMode, latestTemp),
+    [marketData, userState.discipline.manualCrashMode, latestTemp],
   );
   const staleness = useMemo(() => evaluateDataStaleness(marketData), [marketData]);
 
@@ -730,7 +806,7 @@ export default function App() {
         {/* 主分頁：四層式「老大框架停損紀律」個股一站式戰情室 */}
         {activeTab === 'discipline' && (
           <div className="space-y-6">
-            {/* 第一層：頂部大盤環境燈號條 + 20 筆半倉實驗進度 */}
+            {/* 第一層：頂部大盤環境燈號條 + MSBK 市場溫度 + 20 筆半倉實驗進度 */}
             <MarketTrafficLightBar
               trafficLight={trafficLight}
               staleness={staleness}
@@ -738,11 +814,30 @@ export default function App() {
               currentExposurePct={currentExposurePct}
               isSignedIn={Boolean(fbUser)}
               cloudQuotaFallback={cloudQuotaFallback}
+              tempPanelOpen={tempPanelOpen}
+              onToggleTempPanel={() => setTempPanelOpen((v) => !v)}
               onSignInGoogle={() => void handleSignInGoogle()}
               onToggleCrashMode={handleToggleCrashMode}
               onToggleHalfExperiment={handleToggleHalfExperiment}
               onResetLossStreak={handleResetLossStreak}
             />
+
+            {tempPanelOpen && (
+              <MarketTemperaturePanel
+                entries={marketTemps}
+                defaultDate={marketData?.trade_date || getTodayTaipeiIso()}
+                isSignedIn={Boolean(fbUser)}
+                currentUid={fbUser?.uid ?? null}
+                currentEmail={fbUser?.email ?? null}
+                cloudQuotaFallback={cloudQuotaFallback}
+                saving={tempSaving}
+                statusMessage={tempStatusMsg}
+                onSignInGoogle={() => void handleSignInGoogle()}
+                onSaveEntry={handleSaveMarketTemp}
+                onDeleteEntry={handleDeleteMarketTemp}
+                onClose={() => setTempPanelOpen(false)}
+              />
+            )}
 
             {/* 第二層：我的持股大綱卡（登入置頂，最多 3 檔） */}
             <HoldingsBlueprintSection
@@ -765,11 +860,12 @@ export default function App() {
               onReclaimAddCard={handleReclaimAddCard}
             />
 
-            {/* 第三層：籌碼前三名觀察池（投信連買≥3天依買超金額前三名） */}
+            {/* 第三層：籌碼前三名觀察池（投信連買≥3天依買超金額前三名 + MSBK 族群強弱提示） */}
             <Top3TrustWatchPool
               data={marketData}
               discipline={userState.discipline}
               trafficLight={trafficLight}
+              latestTemp={latestTemp}
               currentExposureNtd={currentExposureNtd}
               isSignedIn={Boolean(fbUser)}
               cloudQuotaFallback={cloudQuotaFallback}

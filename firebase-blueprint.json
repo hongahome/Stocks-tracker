@@ -353,6 +353,87 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "MarketTemperatureEntry": {
+      "title": "MarketTemperatureEntry",
+      "description": "Publicly readable daily MSBK market temperature log entered by signed-in verified users after market close.",
+      "type": "object",
+      "properties": {
+        "isPublic": {
+          "type": "boolean",
+          "description": "Explicit public visibility flag required by query enforcer rules (always true)."
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Trade date (YYYY-MM-DD), matching the document ID."
+        },
+        "twTemp": {
+          "type": "number",
+          "description": "Taiwan market MSBK temperature score (0 to 100)."
+        },
+        "hasUsTemp": {
+          "type": "boolean",
+          "description": "Whether US market temperature was recorded for this date."
+        },
+        "usTemp": {
+          "type": "number",
+          "description": "US market MSBK temperature score (0 to 100; 0 when hasUsTemp is false)."
+        },
+        "hasDrawdown60d": {
+          "type": "boolean",
+          "description": "Whether 60-day high drawdown percentage was recorded for this date."
+        },
+        "drawdown60dPct": {
+          "type": "number",
+          "description": "Drawdown percentage from 60-day high (-100 to 100; 0 when hasDrawdown60d is false)."
+        },
+        "leadingSectors": {
+          "type": "array",
+          "description": "Top 3 leading sectors (max 3 strings, 1-40 chars each)."
+        },
+        "laggingSectors": {
+          "type": "array",
+          "description": "Top 3 lagging sectors (max 3 strings, 1-40 chars each)."
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Optional post-market observation note."
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the verified user who created the entry."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "isPublic",
+        "date",
+        "twTemp",
+        "hasUsTemp",
+        "usTemp",
+        "hasDrawdown60d",
+        "drawdown60dPct",
+        "leadingSectors",
+        "laggingSectors",
+        "note",
+        "authorUid",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -375,6 +456,10 @@
     "/users/{userId}/customQuotes/{quoteId}": {
       "schema": { "$ref": "#/entities/CustomBossQuoteDoc" },
       "description": "Owner-private custom Boss anti-foolishness quotes."
+    },
+    "/marketTemperatures/{entryId}": {
+      "schema": { "$ref": "#/entities/MarketTemperatureEntry" },
+      "description": "Publicly readable daily MSBK market temperature records; writable only by verified authenticated users."
     }
   }
 }
