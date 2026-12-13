@@ -12,8 +12,10 @@ import {
 } from '../../types/warroom';
 import {
   EntrySplitMode,
+  ObvFilterEvaluation,
   TrafficLightEvaluation,
   computeInlineEntryPlan,
+  evaluateObvFilter,
   getTrailMaValue,
   matchStockTemperatureSector,
   selectWatchPoolByLight,
@@ -109,25 +111,58 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
     }
   };
 
-  // 依目前有效燈號（含 MSBK <20 降級）動態篩選觀察池（紅燈禁 C/D 僅開 B 1–2 檔）
+  // 觀察池快速過濾（層級：全部/僅正式/僅備選；OBV：全部/排除持續空頭/僅翻多與多頭）
+  const [tierFilter, setTierFilter] = useState<'all' | 'primary' | 'backup'>('all');
+  const [obvFilter, setObvFilter] = useState<'all' | 'exclude_bear' | 'bull_only'>('all');
+
+  // 依目前有效燈號（含 MSBK <20 降級）動態篩選觀察池（擴大至前 10 名，紅燈仍禁 C/D 僅開 B）
   const poolSelection = useMemo(
     () => selectWatchPoolByLight(data, trafficLight.light),
     [data, trafficLight.light],
   );
 
   const prioritizedPicks = useMemo(() => {
-    const priorityOrder = { leading: 0, neutral: 1, lagging: 2 } as const;
+    const sectorOrder = { leading: 0, neutral: 1, lagging: 2 } as const;
     return poolSelection.picks
-      .map((pick) => ({
-        pick,
-        sectorMatch: matchStockTemperatureSector(pick.sectors, latestTemp),
-      }))
-      .sort(
-        (a, b) =>
-          priorityOrder[a.sectorMatch.status] - priorityOrder[b.sectorMatch.status] ||
-          a.pick.rank - b.pick.rank,
-      );
-  }, [poolSelection.picks, latestTemp]);
+      .map((pick) => {
+        const stockRecord = data?.stocks?.[pick.code];
+        return {
+          pick,
+          sectorMatch: matchStockTemperatureSector(pick.sectors, latestTemp),
+          obvEval: evaluateObvFilter(pick, stockRecord),
+        };
+      })
+      .sort((a, b) => {
+        const tierA = a.pick.is_backup ? 1 : 0;
+        const tierB = b.pick.is_backup ? 1 : 0;
+        return (
+          tierA - tierB ||
+          a.obvEval.priorityOrder - b.obvEval.priorityOrder ||
+          sectorOrder[a.sectorMatch.status] - sectorOrder[b.sectorMatch.status] ||
+          a.pick.rank - b.pick.rank
+        );
+      });
+  }, [poolSelection.picks, data, latestTemp]);
+
+  const obvStats = useMemo(() => {
+    let bullCount = 0;
+    let bearCount = 0;
+    for (const item of prioritizedPicks) {
+      if (item.obvEval.isBullBonus) bullCount += 1;
+      if (item.obvEval.isBearPersist) bearCount += 1;
+    }
+    return { bullCount, bearCount };
+  }, [prioritizedPicks]);
+
+  const filteredPicks = useMemo(() => {
+    return prioritizedPicks.filter(({ pick, obvEval }) => {
+      if (tierFilter === 'primary' && pick.is_backup) return false;
+      if (tierFilter === 'backup' && !pick.is_backup) return false;
+      if (obvFilter === 'exclude_bear' && obvEval.isBearPersist) return false;
+      if (obvFilter === 'bull_only' && !obvEval.isBullBonus) return false;
+      return true;
+    });
+  }, [prioritizedPicks, tierFilter, obvFilter]);
 
   const activeCodes = new Set(
     discipline.blueprintCards.filter((c) => c.stage !== 'exited').map((c) => c.code),
@@ -260,7 +295,9 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
 
   const renderWatchPoolCard = (
     pick: Top3TrustPick,
+    displayRank: number,
     sectorMatch: { status: 'leading' | 'lagging' | 'neutral'; matchedSector: string | null },
+    obvEval: ObvFilterEvaluation,
   ) => {
     const mode: ScreeningMode = pick.mode || (poolSelection.isRedDefenseOnly ? 'B' : 'C');
     const modeMeta = MODE_LABEL_TONE[mode];
@@ -286,26 +323,30 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
     });
 
     const alreadyAdded = activeCodes.has(pick.code);
+    const isBackup = Boolean(pick.is_backup || pick.tier === 'backup');
     const isLagging = sectorMatch.status === 'lagging';
     const isLeading = sectorMatch.status === 'leading';
+    const isDemoted = isLagging || obvEval.isBearPersist;
 
     return (
       <article
         key={pick.code}
         className={`rounded-xl border p-5 flex flex-col justify-between gap-4 ${
-          isLagging
-            ? 'border-amber-300/80 dark:border-amber-800/70 bg-amber-50/30 dark:bg-amber-950/10'
-            : isLeading
+          isBackup
+            ? 'border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/70'
+            : obvEval.isBullBonus || isLeading
               ? 'border-emerald-300/80 dark:border-emerald-800/70 bg-white dark:bg-slate-900'
-              : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'
+              : isDemoted
+                ? 'border-amber-300/70 dark:border-amber-800/60 bg-amber-50/20 dark:bg-amber-950/10'
+                : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'
         }`}
       >
         <div className="space-y-3.5">
-          {/* 卡片頭：排名 + 模式標籤 + 代號股名 + 昨收 */}
+          {/* 卡片頭：排名 + 模式標籤 + 備選/OBV標籤 + 代號股名 + 昨收 */}
           <div className="flex items-start justify-between gap-3">
             <div>
-              <div className="flex flex-wrap items-baseline gap-2">
-                <span className="text-xs font-mono font-bold text-slate-500">#{pick.rank}</span>
+              <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                <span className="text-xs font-mono font-bold text-slate-500">#{displayRank}</span>
                 <span className="text-base font-mono font-bold text-slate-900 dark:text-slate-100">
                   {pick.code}
                 </span>
@@ -315,9 +356,25 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
                 <span className={`text-[11px] font-semibold ${modeMeta.toneClass}`}>
                   {modeMeta.label}
                 </span>
+                {isBackup && (
+                  <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-slate-800">
+                    備選 · 連買2日
+                  </span>
+                )}
               </div>
-              <div className="text-xs text-slate-500 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <div className="text-xs text-slate-500 mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                 <span>{pick.sectors.length > 0 ? pick.sectors.join(' · ') : pick.market}</span>
+                <span
+                  className={`font-semibold ${
+                    obvEval.tone === 'positive'
+                      ? 'text-emerald-700 dark:text-emerald-400'
+                      : obvEval.tone === 'negative'
+                        ? 'text-amber-700 dark:text-amber-400'
+                        : 'text-slate-500 dark:text-slate-400'
+                  }`}
+                >
+                  {obvEval.label}
+                </span>
                 {isLeading && (
                   <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
                     領先族群
@@ -521,10 +578,14 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-display font-bold text-slate-900 dark:text-slate-100">
-            籌碼觀察池與內嵌進場試算
+            籌碼觀察池前 10 名與內嵌進場試算
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            {regimeRule.screeningSummary} · 法人歷史 {data?.data_integrity?.insti_history_days ?? data?.data_integrity?.trust_history_days ?? 0} 日（C 雙共振 {poolSelection.modeCounts.C} 檔 / D 三法人 {poolSelection.modeCounts.D} 檔 / B 純外資 {poolSelection.modeCounts.B} 檔）
+            {regimeRule.screeningSummary} · 法人歷史{' '}
+            {data?.data_integrity?.insti_history_days ?? data?.data_integrity?.trust_history_days ?? 0}{' '}
+            日（C 雙共振 {poolSelection.modeCounts.C_primary}正/{poolSelection.modeCounts.C_backup}備 · D 三法人{' '}
+            {poolSelection.modeCounts.D_primary}正/{poolSelection.modeCounts.D_backup}備 · B 純外資{' '}
+            {poolSelection.modeCounts.B_primary}正/{poolSelection.modeCounts.B_backup}備）
           </p>
         </div>
 
@@ -549,7 +610,7 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
           <div className="flex items-center gap-2 font-medium">
             <ShieldAlert className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" />
             <span>
-              紅燈月線下已自動禁用 C（雙共振）與 D（三法人遞補），僅開放 B（純外資不含自營連買 ≥ 3 日）最多 1–2 檔；曝險 ≤ 20%、單筆風險 0.5%（實驗減半 0.25%）。
+              燈號模式不變：紅燈月線下禁用 C/D，僅開放 B 純外資（正式 ≥3 日、2 日標備選）觀察池前 10 名；實際持股仍鎖定最多 1–2 檔、曝險 ≤ 20%、單筆風險 0.5%（實驗減半 0.25%）。
             </span>
           </div>
           <span className="font-mono text-[11px] text-red-700 dark:text-red-300">
@@ -852,13 +913,92 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
         </div>
       )}
 
-      {/* 觀察池主卡片清單 */}
+      {/* 觀察池快速過濾列（層級 + OBV 濾網） */}
+      {prioritizedPicks.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-slate-500 mr-1">候選層級</span>
+            <button
+              type="button"
+              onClick={() => setTierFilter('all')}
+              className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
+                tierFilter === 'all'
+                  ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900'
+                  : 'border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400'
+              }`}
+            >
+              全部 ({prioritizedPicks.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setTierFilter('primary')}
+              className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
+                tierFilter === 'primary'
+                  ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900'
+                  : 'border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400'
+              }`}
+            >
+              僅正式 ≥3日 ({poolSelection.primaryCount})
+            </button>
+            <button
+              type="button"
+              onClick={() => setTierFilter('backup')}
+              className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
+                tierFilter === 'backup'
+                  ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900'
+                  : 'border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400'
+              }`}
+            >
+              僅備選 2日 ({poolSelection.backupCount})
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-slate-500 mr-1">OBV 過濾</span>
+            <button
+              type="button"
+              onClick={() => setObvFilter('all')}
+              className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
+                obvFilter === 'all'
+                  ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900'
+                  : 'border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400'
+              }`}
+            >
+              全部
+            </button>
+            <button
+              type="button"
+              onClick={() => setObvFilter('exclude_bear')}
+              className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
+                obvFilter === 'exclude_bear'
+                  ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900'
+                  : 'border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400'
+              }`}
+            >
+              排除持續空頭 ({prioritizedPicks.length - obvStats.bearCount})
+            </button>
+            <button
+              type="button"
+              onClick={() => setObvFilter('bull_only')}
+              className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
+                obvFilter === 'bull_only'
+                  ? 'bg-emerald-700 text-white'
+                  : 'border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400'
+              }`}
+            >
+              僅 OBV 翻多/多頭 ({obvStats.bullCount})
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* 觀察池主卡片清單（前 10 名） */}
       {prioritizedPicks.length === 0 ? (
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 text-xs text-slate-600 dark:text-slate-400 space-y-1">
           <div className="font-semibold text-slate-800 dark:text-slate-200">
             {poolSelection.isRedDefenseOnly
-              ? '今日追蹤池尚無符合「B 純外資（不含自營）連買 ≥ 3 日」的標的'
-              : '今日追蹤池尚無符合「C 雙共振 / D 三法人連買 ≥ 3 日」的標的'}
+              ? '今日追蹤池尚無符合「B 純外資（不含自營）連買 ≥ 2 日」的標的'
+              : '今日追蹤池尚無符合「C 雙共振 / D 三法人連買 ≥ 2 日」的標的'}
           </div>
           <p>
             依零幻想鐵律絕不補齊假標的。目前法人歷史天數為{' '}
@@ -866,14 +1006,24 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
             日，保留現金等待盤後更新，或展開上方「自訂任意股價快速試算」。
           </p>
         </div>
+      ) : filteredPicks.length === 0 ? (
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 text-xs text-slate-600 dark:text-slate-400 flex flex-wrap items-center justify-between gap-3">
+          <span>目前篩選條件下無符合標的（觀察池共 {prioritizedPicks.length} 檔）。</span>
+          <button
+            type="button"
+            onClick={() => {
+              setTierFilter('all');
+              setObvFilter('all');
+            }}
+            className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-medium"
+          >
+            重設為顯示全部 {prioritizedPicks.length} 檔
+          </button>
+        </div>
       ) : (
-        <div
-          className={`grid grid-cols-1 gap-4 ${
-            poolSelection.pickLimit <= 2 ? 'lg:grid-cols-2' : 'lg:grid-cols-3'
-          }`}
-        >
-          {prioritizedPicks.map(({ pick, sectorMatch }) =>
-            renderWatchPoolCard(pick, sectorMatch),
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {filteredPicks.map(({ pick, sectorMatch, obvEval }, idx) =>
+            renderWatchPoolCard(pick, idx + 1, sectorMatch, obvEval),
           )}
         </div>
       )}

@@ -80,9 +80,15 @@ export type TrafficLightState = 'green' | 'yellow' | 'red' | 'unknown';
 
 export type ScreeningMode = 'C' | 'D' | 'B';
 
+export type PickTier = 'primary' | 'backup';
+
+export type ObvFilterTag = 'bull_turn' | 'bull_above' | 'neutral_recover' | 'bear_persist';
+
 export interface Top3TrustPick {
   rank: number;
   mode?: ScreeningMode;
+  tier?: PickTier;
+  is_backup?: boolean;
   code: string;
   name: string;
   market: 'TWSE' | 'TPEX';
@@ -97,6 +103,9 @@ export interface Top3TrustPick {
   atr14_pct: number | null;
   structural_stop_price: number | null;
   upper_shadow_rate_pct: number | null;
+  obv_status?: '剛上穿' | '持續在上方' | '在下方' | null;
+  obv_dir_5d?: 'up' | 'flat' | 'down' | null;
+  obv_filter_tag?: ObvFilterTag | null;
   trust_consec_buy_days: number;
   trust_net_buy_million: number;
   trust_consec_buy_million: number | null;
@@ -179,6 +188,8 @@ export interface StockRecord {
   obv?: number | null;
   obv20?: number | null;
   obv_status?: '剛上穿' | '持續在上方' | '在下方' | null;
+  obv_dir_5d?: 'up' | 'flat' | 'down' | null;
+  obv_filter_tag?: ObvFilterTag | null;
   rs_market_dir?: 'up' | 'flat' | 'down' | null;
   rs_10d_up?: boolean | null;
   excess_3d?: number | null;
@@ -308,7 +319,17 @@ export interface MarketDataPayload {
   mode_d_picks?: Top3TrustPick[];
   mode_b_picks?: Top3TrustPick[];
   active_watch_picks?: Top3TrustPick[];
-  mode_counts?: { C: number; D: number; B: number };
+  mode_counts?: {
+    C: number;
+    D: number;
+    B: number;
+    C_primary?: number;
+    C_backup?: number;
+    D_primary?: number;
+    D_backup?: number;
+    B_primary?: number;
+    B_backup?: number;
+  };
   top3_trust_picks?: Top3TrustPick[];
   trust_qualified_count?: number;
   watchlist: string[];

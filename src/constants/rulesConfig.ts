@@ -35,6 +35,8 @@ export interface DisciplineRulesConfig {
     experimentHalfRiskMultiplier: number;
     experimentTargetTrades: number;
     consecBuyMinDays: number;
+    consecBuyBackupMinDays: number;
+    watchPoolDisplayLimit: number;
     stopBufferOptionsPct: number[];
     defaultStopBufferPct: number;
     trancheRatios: [number, number, number];
@@ -109,6 +111,8 @@ export const RULES_CONFIG: DisciplineRulesConfig = {
     experimentHalfRiskMultiplier: rulesConfigJson.discipline.experiment_half_risk_multiplier,
     experimentTargetTrades: rulesConfigJson.discipline.experiment_target_trades,
     consecBuyMinDays: rulesConfigJson.discipline.consec_buy_min_days,
+    consecBuyBackupMinDays: rulesConfigJson.discipline.consec_buy_backup_min_days,
+    watchPoolDisplayLimit: rulesConfigJson.discipline.watch_pool_display_limit,
     stopBufferOptionsPct: rulesConfigJson.discipline.stop_buffer_options_pct,
     defaultStopBufferPct: rulesConfigJson.discipline.default_stop_buffer_pct,
     trancheRatios: rulesConfigJson.discipline.tranche_ratios as [number, number, number],

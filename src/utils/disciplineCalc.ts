@@ -8,6 +8,8 @@ import {
   FrozenEnvSnapshot,
   MarketDataPayload,
   MarketTemperatureEntry,
+  ObvFilterTag,
+  PickTier,
   ScreeningMode,
   StockRecord,
   StoppedReclaimWatch,
@@ -126,13 +128,37 @@ export interface ReclaimEvaluation {
   distToReclaimPct: number | null;
 }
 
+export interface ObvFilterEvaluation {
+  tag: ObvFilterTag | null;
+  label: string;
+  shortLabel: string;
+  priorityOrder: number;
+  tone: 'positive' | 'neutral' | 'negative';
+  isBearPersist: boolean;
+  isBullBonus: boolean;
+}
+
+export interface WatchPoolModeCounts {
+  C: number;
+  D: number;
+  B: number;
+  C_primary: number;
+  C_backup: number;
+  D_primary: number;
+  D_backup: number;
+  B_primary: number;
+  B_backup: number;
+}
+
 export interface WatchPoolSelection {
   picks: Top3TrustPick[];
   allowedModes: ScreeningMode[];
   disabledModes: ScreeningMode[];
   pickLimit: number;
   isRedDefenseOnly: boolean;
-  modeCounts: { C: number; D: number; B: number };
+  modeCounts: WatchPoolModeCounts;
+  primaryCount: number;
+  backupCount: number;
   usedFallbackD: boolean;
 }
 
@@ -410,10 +436,81 @@ export function evaluateTrafficLight(
   };
 }
 
+export function evaluateObvFilter(
+  pick: Pick<Top3TrustPick, 'obv_status' | 'obv_dir_5d' | 'obv_filter_tag'>,
+  stock?: StockRecord,
+): ObvFilterEvaluation {
+  const rawTag: ObvFilterTag | null =
+    pick.obv_filter_tag ??
+    stock?.obv_filter_tag ??
+    (() => {
+      const status = pick.obv_status ?? stock?.obv_status ?? null;
+      const dir5d = pick.obv_dir_5d ?? stock?.obv_dir_5d ?? null;
+      if (status === '剛上穿') return 'bull_turn';
+      if (status === '持續在上方') return 'bull_above';
+      if (status === '在下方') return dir5d === 'up' ? 'neutral_recover' : 'bear_persist';
+      return null;
+    })();
+
+  if (rawTag === 'bull_turn') {
+    return {
+      tag: 'bull_turn',
+      label: 'OBV 翻多加分',
+      shortLabel: 'OBV翻多+分',
+      priorityOrder: 0,
+      tone: 'positive',
+      isBearPersist: false,
+      isBullBonus: true,
+    };
+  }
+  if (rawTag === 'bull_above') {
+    return {
+      tag: 'bull_above',
+      label: 'OBV 多頭加分',
+      shortLabel: 'OBV多頭+分',
+      priorityOrder: 1,
+      tone: 'positive',
+      isBearPersist: false,
+      isBullBonus: true,
+    };
+  }
+  if (rawTag === 'neutral_recover') {
+    return {
+      tag: 'neutral_recover',
+      label: 'OBV 低檔回升',
+      shortLabel: 'OBV止穩',
+      priorityOrder: 2,
+      tone: 'neutral',
+      isBearPersist: false,
+      isBullBonus: false,
+    };
+  }
+  if (rawTag === 'bear_persist') {
+    return {
+      tag: 'bear_persist',
+      label: 'OBV 持續空頭・降優先',
+      shortLabel: 'OBV空頭降序',
+      priorityOrder: 4,
+      tone: 'negative',
+      isBearPersist: true,
+      isBullBonus: false,
+    };
+  }
+  return {
+    tag: null,
+    label: 'OBV 無資料',
+    shortLabel: 'OBV無資料',
+    priorityOrder: 3,
+    tone: 'neutral',
+    isBearPersist: false,
+    isBullBonus: false,
+  };
+}
+
 /**
- * 依目前有效燈號（含 MSBK <20 降級後）動態選出合規觀察池：
- * - 紅燈 / 未知：禁用 C & D，僅開放 B（純外資不含自營連買 ≥ 3 日）1–2 檔
- * - 黃燈 / 綠燈：主選 C（雙共振：投信＋外資不含自營連買 ≥ 3 日），不足由 D（三法人遞補）補至 3 檔
+ * 依目前有效燈號（含 MSBK <20 降級後）動態選出合規觀察池（擴大至前 10 名，含 ≥2 日備選池 + OBV 優先排序）：
+ * - 紅燈 / 未知：燈號模式不變（禁用 C & D），僅開放 B（純外資不含自營：正式 ≥3 日 + 備選 2 日）前 10 名（實際持股上限仍鎖定 1–2 檔）
+ * - 黃燈 / 綠燈：燈號模式不變（主選 C 雙共振 + D 三法人遞補），正式（≥3日）優先於備選（2日），顯示前 10 名（實際持股上限仍鎖定 3 檔）
  */
 export function selectWatchPoolByLight(
   data: MarketDataPayload | null,
@@ -421,13 +518,21 @@ export function selectWatchPoolByLight(
 ): WatchPoolSelection {
   const rule = getRegimeRule(light);
   const minDays = RULES_CONFIG.discipline.consecBuyMinDays;
+  const backupMinDays = RULES_CONFIG.discipline.consecBuyBackupMinDays;
   const isRedDefenseOnly = rule.allowedModes.length === 1 && rule.allowedModes[0] === 'B';
 
   const stockValues = data?.stocks ? Object.values(data.stocks) : [];
 
-  const toPick = (s: StockRecord, rank: number, mode: ScreeningMode): Top3TrustPick => ({
+  const toPick = (
+    s: StockRecord,
+    rank: number,
+    mode: ScreeningMode,
+    tier: PickTier,
+  ): Top3TrustPick => ({
     rank,
     mode,
+    tier,
+    is_backup: tier === 'backup',
     code: s.code,
     name: s.name,
     market: s.market,
@@ -442,6 +547,9 @@ export function selectWatchPoolByLight(
     atr14_pct: s.atr14_pct ?? null,
     structural_stop_price: s.structural_stop_price ?? null,
     upper_shadow_rate_pct: s.upper_shadow_rate_pct ?? null,
+    obv_status: s.obv_status ?? null,
+    obv_dir_5d: s.obv_dir_5d ?? null,
+    obv_filter_tag: s.obv_filter_tag ?? null,
     trust_consec_buy_days: s.trust_consec_buy_days ?? 0,
     trust_net_buy_million: s.trust_net_buy_million ?? 0,
     trust_consec_buy_million: s.trust_consec_buy_million ?? null,
@@ -461,63 +569,111 @@ export function selectWatchPoolByLight(
     is_attention: s.meta?.is_attention ?? null,
   });
 
-  const modeC: Top3TrustPick[] =
-    data?.mode_c_picks && data.mode_c_picks.length > 0
-      ? data.mode_c_picks.map((p) => ({ ...p, mode: 'C' }))
-      : stockValues
-          .filter(
-            (s) =>
-              s.has_data &&
-              s.close !== null &&
-              (s.dual_consec_buy_days ?? 0) >= minDays &&
-              (s.dual_net_buy_million ?? 0) > 0,
-          )
-          .sort((a, b) => (b.dual_net_buy_million ?? 0) - (a.dual_net_buy_million ?? 0))
-          .slice(0, 6)
-          .map((s, idx) => toPick(s, idx + 1, 'C'));
+  const obvRankStock = (s: StockRecord) =>
+    evaluateObvFilter(
+      { obv_status: s.obv_status, obv_dir_5d: s.obv_dir_5d, obv_filter_tag: s.obv_filter_tag },
+      s,
+    ).priorityOrder;
 
-  const modeD: Top3TrustPick[] =
-    data?.mode_d_picks && data.mode_d_picks.length > 0
-      ? data.mode_d_picks.map((p) => ({ ...p, mode: 'D' }))
-      : stockValues
-          .filter(
-            (s) =>
-              s.has_data &&
-              s.close !== null &&
-              (s.inst_total_consec_buy_days ?? 0) >= minDays &&
-              (s.inst_total_net_buy_million ?? 0) > 0,
-          )
-          .sort((a, b) => (b.inst_total_net_buy_million ?? 0) - (a.inst_total_net_buy_million ?? 0))
-          .slice(0, 6)
-          .map((s, idx) => toPick(s, idx + 1, 'D'));
+  const buildFromStocks = (
+    mode: ScreeningMode,
+    getDays: (s: StockRecord) => number,
+    getAmt: (s: StockRecord) => number,
+  ): { primary: Top3TrustPick[]; backup: Top3TrustPick[] } => {
+    const primaryRaw = stockValues
+      .filter((s) => s.has_data && s.close !== null && getDays(s) >= minDays && getAmt(s) > 0)
+      .sort((a, b) => obvRankStock(a) - obvRankStock(b) || getAmt(b) - getAmt(a));
+    const backupRaw = stockValues
+      .filter(
+        (s) =>
+          s.has_data &&
+          s.close !== null &&
+          getDays(s) >= backupMinDays &&
+          getDays(s) < minDays &&
+          getAmt(s) > 0,
+      )
+      .sort((a, b) => obvRankStock(a) - obvRankStock(b) || getAmt(b) - getAmt(a));
+    return {
+      primary: primaryRaw.map((s, idx) => toPick(s, idx + 1, mode, 'primary')),
+      backup: backupRaw.map((s, idx) => toPick(s, primaryRaw.length + idx + 1, mode, 'backup')),
+    };
+  };
 
-  const modeB: Top3TrustPick[] =
-    data?.mode_b_picks && data.mode_b_picks.length > 0
-      ? data.mode_b_picks.map((p) => ({ ...p, mode: 'B' }))
-      : stockValues
-          .filter(
-            (s) =>
-              s.has_data &&
-              s.close !== null &&
-              (s.foreign_consec_buy_days ?? 0) >= minDays &&
-              (s.foreign_net_buy_million ?? 0) > 0,
-          )
-          .sort((a, b) => (b.foreign_net_buy_million ?? 0) - (a.foreign_net_buy_million ?? 0))
-          .slice(0, 6)
-          .map((s, idx) => toPick(s, idx + 1, 'B'));
+  const hasBackendTierCounts = data?.mode_counts?.B_primary !== undefined;
 
-  const modeCounts = data?.mode_counts ?? {
-    C: modeC.length,
-    D: modeD.length,
-    B: modeB.length,
+  const splitPrebuilt = (
+    arr: Top3TrustPick[] | undefined,
+    mode: ScreeningMode,
+  ): { primary: Top3TrustPick[]; backup: Top3TrustPick[] } => {
+    const items = (arr || []).map((p) => {
+      const st = data?.stocks?.[p.code];
+      const tier: PickTier = p.tier ?? (p.is_backup ? 'backup' : 'primary');
+      return {
+        ...p,
+        mode,
+        tier,
+        is_backup: tier === 'backup',
+        obv_status: p.obv_status ?? st?.obv_status ?? null,
+        obv_dir_5d: p.obv_dir_5d ?? st?.obv_dir_5d ?? null,
+        obv_filter_tag: p.obv_filter_tag ?? st?.obv_filter_tag ?? null,
+      };
+    });
+    return {
+      primary: items.filter((p) => !p.is_backup),
+      backup: items.filter((p) => p.is_backup),
+    };
+  };
+
+  const cPool = hasBackendTierCounts
+    ? splitPrebuilt(data?.mode_c_picks, 'C')
+    : buildFromStocks(
+        'C',
+        (s) => s.dual_consec_buy_days ?? 0,
+        (s) => s.dual_net_buy_million ?? 0,
+      );
+
+  const dPool = hasBackendTierCounts
+    ? splitPrebuilt(data?.mode_d_picks, 'D')
+    : buildFromStocks(
+        'D',
+        (s) => s.inst_total_consec_buy_days ?? 0,
+        (s) => s.inst_total_net_buy_million ?? 0,
+      );
+
+  const bPool = hasBackendTierCounts
+    ? splitPrebuilt(data?.mode_b_picks, 'B')
+    : buildFromStocks(
+        'B',
+        (s) => s.foreign_consec_buy_days ?? 0,
+        (s) => s.foreign_net_buy_million ?? 0,
+      );
+
+  const modeCounts: WatchPoolModeCounts = {
+    C_primary: data?.mode_counts?.C_primary ?? cPool.primary.length,
+    C_backup: data?.mode_counts?.C_backup ?? cPool.backup.length,
+    D_primary: data?.mode_counts?.D_primary ?? dPool.primary.length,
+    D_backup: data?.mode_counts?.D_backup ?? dPool.backup.length,
+    B_primary: data?.mode_counts?.B_primary ?? bPool.primary.length,
+    B_backup: data?.mode_counts?.B_backup ?? bPool.backup.length,
+    C:
+      (data?.mode_counts?.C_primary ?? cPool.primary.length) +
+      (data?.mode_counts?.C_backup ?? cPool.backup.length),
+    D:
+      (data?.mode_counts?.D_primary ?? dPool.primary.length) +
+      (data?.mode_counts?.D_backup ?? dPool.backup.length),
+    B:
+      (data?.mode_counts?.B_primary ?? bPool.primary.length) +
+      (data?.mode_counts?.B_backup ?? bPool.backup.length),
   };
 
   if (isRedDefenseOnly) {
-    const pickedB = modeB.slice(0, rule.pickLimit).map((p, idx) => ({
-      ...p,
-      rank: idx + 1,
-      mode: 'B' as ScreeningMode,
-    }));
+    const pickedB = [...bPool.primary, ...bPool.backup]
+      .slice(0, rule.pickLimit)
+      .map((p, idx) => ({
+        ...p,
+        rank: idx + 1,
+        mode: 'B' as ScreeningMode,
+      }));
     return {
       picks: pickedB,
       allowedModes: rule.allowedModes,
@@ -525,26 +681,32 @@ export function selectWatchPoolByLight(
       pickLimit: rule.pickLimit,
       isRedDefenseOnly: true,
       modeCounts,
+      primaryCount: pickedB.filter((p) => !p.is_backup).length,
+      backupCount: pickedB.filter((p) => p.is_backup).length,
       usedFallbackD: false,
     };
   }
 
   const chosen: Top3TrustPick[] = [];
   const used = new Set<string>();
-  for (const p of modeC) {
-    if (chosen.length >= rule.pickLimit) break;
-    chosen.push({ ...p, rank: chosen.length + 1, mode: 'C' });
-    used.add(p.code);
-  }
   let usedFallbackD = false;
-  for (const p of modeD) {
-    if (chosen.length >= rule.pickLimit) break;
-    if (!used.has(p.code)) {
-      chosen.push({ ...p, rank: chosen.length + 1, mode: 'D' });
-      used.add(p.code);
-      usedFallbackD = true;
+
+  const pushUnique = (list: Top3TrustPick[], mode: ScreeningMode, isFallbackD = false) => {
+    for (const p of list) {
+      if (chosen.length >= rule.pickLimit) break;
+      if (!used.has(p.code)) {
+        chosen.push({ ...p, rank: chosen.length + 1, mode });
+        used.add(p.code);
+        if (isFallbackD) usedFallbackD = true;
+      }
     }
-  }
+  };
+
+  // 正式池（≥3日）永遠優先於備選池（2日）：C 正式 -> D 正式 -> C 備選 -> D 備選
+  pushUnique(cPool.primary, 'C', false);
+  pushUnique(dPool.primary, 'D', true);
+  pushUnique(cPool.backup, 'C', false);
+  pushUnique(dPool.backup, 'D', true);
 
   return {
     picks: chosen,
@@ -553,6 +715,8 @@ export function selectWatchPoolByLight(
     pickLimit: rule.pickLimit,
     isRedDefenseOnly: false,
     modeCounts,
+    primaryCount: chosen.filter((p) => !p.is_backup).length,
+    backupCount: chosen.filter((p) => p.is_backup).length,
     usedFallbackD,
   };
 }

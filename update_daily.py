@@ -68,7 +68,7 @@ DEFAULT_RULES_CONFIG: Dict[str, Any] = {
             "trail_ma_key": "ma10",
             "breakeven_trigger_pct": 6.0,
             "max_holdings": 3,
-            "pick_limit": 3,
+            "pick_limit": 10,
             "allowed_modes": ["C", "D"],
             "disabled_modes": [],
         },
@@ -83,7 +83,7 @@ DEFAULT_RULES_CONFIG: Dict[str, Any] = {
             "trail_ma_key": "ema5",
             "breakeven_trigger_pct": 6.0,
             "max_holdings": 3,
-            "pick_limit": 3,
+            "pick_limit": 10,
             "allowed_modes": ["C", "D"],
             "disabled_modes": [],
         },
@@ -98,7 +98,7 @@ DEFAULT_RULES_CONFIG: Dict[str, Any] = {
             "trail_ma_key": "ema3",
             "breakeven_trigger_pct": 6.0,
             "max_holdings": 2,
-            "pick_limit": 2,
+            "pick_limit": 10,
             "allowed_modes": ["B"],
             "disabled_modes": ["C", "D"],
         },
@@ -113,13 +113,15 @@ DEFAULT_RULES_CONFIG: Dict[str, Any] = {
             "trail_ma_key": "ema3",
             "breakeven_trigger_pct": 6.0,
             "max_holdings": 2,
-            "pick_limit": 2,
+            "pick_limit": 10,
             "allowed_modes": ["B"],
             "disabled_modes": ["C", "D"],
         },
     },
     "discipline": {
         "consec_buy_min_days": 3,
+        "consec_buy_backup_min_days": 2,
+        "watch_pool_display_limit": 10,
     },
 }
 
@@ -1500,8 +1502,10 @@ def compute_stock_indicators(
     stage_60, res_60 = determine_stage_and_resistance(close, mas, 60, atr14_pct)
     stage_47, res_47 = determine_stage_and_resistance(close, mas, 47, atr14_pct)
 
-    # OBV & OBV20
+    # OBV & OBV20 + OBV 過濾標籤（翻多加分 / 多頭加分 / 低檔回升 / 持續空頭降優先）
     obv_status: Optional[str] = None
+    obv_dir_5d: Optional[str] = None
+    obv_filter_tag: Optional[str] = None
     obv_val: Optional[float] = None
     obv20_val: Optional[float] = None
     if n >= 25:
@@ -1517,12 +1521,22 @@ def compute_stock_indicators(
         obv20_val = mean_list(obv_series[-20:])
         prev_obv = obv_series[-2]
         prev_obv20 = mean_list(obv_series[-21:-1])
+        if len(obv_series) >= 6:
+            if obv_series[-1] > obv_series[-6]:
+                obv_dir_5d = "up"
+            elif obv_series[-1] < obv_series[-6]:
+                obv_dir_5d = "down"
+            else:
+                obv_dir_5d = "flat"
         if obv_val > obv20_val and prev_obv <= prev_obv20:
             obv_status = "剛上穿"
+            obv_filter_tag = "bull_turn"
         elif obv_val > obv20_val:
             obv_status = "持續在上方"
+            obv_filter_tag = "bull_above"
         else:
             obv_status = "在下方"
+            obv_filter_tag = "neutral_recover" if obv_dir_5d == "up" else "bear_persist"
 
     ret_3d = round((close / closes[-4] - 1.0) * 100.0, 2) if n >= 4 and closes[-4] > 0 else None
     ret_10d = round((close / closes[-11] - 1.0) * 100.0, 2) if n >= 11 and closes[-11] > 0 else None
@@ -1626,6 +1640,8 @@ def compute_stock_indicators(
         "obv": round(obv_val, 0) if obv_val is not None else None,
         "obv20": round(obv20_val, 0) if obv20_val is not None else None,
         "obv_status": obv_status,
+        "obv_dir_5d": obv_dir_5d,
+        "obv_filter_tag": obv_filter_tag,
         "rs_market_dir": rs_market_dir,
         "rs_10d_up": rs_10d_up,
         "excess_3d": excess_3d,
@@ -2088,12 +2104,29 @@ def main() -> None:
         )
 
     # 7. 依統一 rules_config 篩選三組法人籌碼池（C 雙共振 / D 三法人遞補 / B 純外資不含自營）
+    #    正式池：連買 ≥ 3 日；備選池：連買 = 2 日（標註 backup）；同層依 OBV 優先（翻多加分 > 多頭 > 低檔回升 > 持續空頭降優先）再依買超金額排序
     min_days = int(rules_cfg.get("discipline", {}).get("consec_buy_min_days", 3))
+    backup_min_days = int(rules_cfg.get("discipline", {}).get("consec_buy_backup_min_days", 2))
+    pool_export_cap = 20
 
-    def build_pick_record(s: Dict[str, Any], rank: int, mode: str) -> Dict[str, Any]:
+    def obv_priority_rank(s: Dict[str, Any]) -> int:
+        tag = s.get("obv_filter_tag")
+        if tag == "bull_turn":
+            return 0
+        if tag == "bull_above":
+            return 1
+        if tag == "neutral_recover":
+            return 2
+        if tag is None:
+            return 3
+        return 4  # bear_persist（OBV 持續空頭降優先）
+
+    def build_pick_record(s: Dict[str, Any], rank: int, mode: str, tier: str = "primary") -> Dict[str, Any]:
         return {
             "rank": rank,
             "mode": mode,
+            "tier": tier,
+            "is_backup": tier == "backup",
             "code": s["code"],
             "name": s["name"],
             "market": s["market"],
@@ -2108,6 +2141,9 @@ def main() -> None:
             "atr14_pct": s.get("atr14_pct"),
             "structural_stop_price": s.get("structural_stop_price"),
             "upper_shadow_rate_pct": s.get("upper_shadow_rate_pct"),
+            "obv_status": s.get("obv_status"),
+            "obv_dir_5d": s.get("obv_dir_5d"),
+            "obv_filter_tag": s.get("obv_filter_tag"),
             "trust_consec_buy_days": s.get("trust_consec_buy_days") or 0,
             "trust_net_buy_million": s.get("trust_net_buy_million") or 0.0,
             "trust_consec_buy_million": s.get("trust_consec_buy_million"),
@@ -2127,38 +2163,46 @@ def main() -> None:
             "is_attention": s.get("meta", {}).get("is_attention"),
         }
 
-    # Mode C: 雙共振（投信 + 外資不含自營同步連買 ≥ 3 日）
-    mode_c_raw = [
-        s for s in stocks_out.values()
-        if s["has_data"]
-        and s.get("close") is not None
-        and (s.get("dual_consec_buy_days") or 0) >= min_days
-        and (s.get("dual_net_buy_million") or 0) > 0
-    ]
-    mode_c_raw.sort(key=lambda x: x.get("dual_net_buy_million") or 0.0, reverse=True)
-    mode_c_picks = [build_pick_record(s, idx, "C") for idx, s in enumerate(mode_c_raw[:6], start=1)]
+    def screen_mode_pool(days_key: str, amt_key: str, mode: str) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], List[Dict[str, Any]]]:
+        primary_raw = [
+            s for s in stocks_out.values()
+            if s["has_data"]
+            and s.get("close") is not None
+            and (s.get(days_key) or 0) >= min_days
+            and (s.get(amt_key) or 0) > 0
+        ]
+        backup_raw = [
+            s for s in stocks_out.values()
+            if s["has_data"]
+            and s.get("close") is not None
+            and backup_min_days <= (s.get(days_key) or 0) < min_days
+            and (s.get(amt_key) or 0) > 0
+        ]
+        primary_raw.sort(key=lambda x: (obv_priority_rank(x), -(x.get(amt_key) or 0.0)))
+        backup_raw.sort(key=lambda x: (obv_priority_rank(x), -(x.get(amt_key) or 0.0)))
+        combined: List[Dict[str, Any]] = []
+        for s in primary_raw:
+            if len(combined) >= pool_export_cap:
+                break
+            combined.append(build_pick_record(s, len(combined) + 1, mode, "primary"))
+        for s in backup_raw:
+            if len(combined) >= pool_export_cap:
+                break
+            combined.append(build_pick_record(s, len(combined) + 1, mode, "backup"))
+        return primary_raw, backup_raw, combined
 
-    # Mode D: 三法人合計連買 ≥ 3 日（供 C 不足時遞補）
-    mode_d_raw = [
-        s for s in stocks_out.values()
-        if s["has_data"]
-        and s.get("close") is not None
-        and (s.get("inst_total_consec_buy_days") or 0) >= min_days
-        and (s.get("inst_total_net_buy_million") or 0) > 0
-    ]
-    mode_d_raw.sort(key=lambda x: x.get("inst_total_net_buy_million") or 0.0, reverse=True)
-    mode_d_picks = [build_pick_record(s, idx, "D") for idx, s in enumerate(mode_d_raw[:6], start=1)]
-
-    # Mode B: 純外資（不含自營）連買 ≥ 3 日（紅燈月線下專屬）
-    mode_b_raw = [
-        s for s in stocks_out.values()
-        if s["has_data"]
-        and s.get("close") is not None
-        and (s.get("foreign_consec_buy_days") or 0) >= min_days
-        and (s.get("foreign_net_buy_million") or 0) > 0
-    ]
-    mode_b_raw.sort(key=lambda x: x.get("foreign_net_buy_million") or 0.0, reverse=True)
-    mode_b_picks = [build_pick_record(s, idx, "B") for idx, s in enumerate(mode_b_raw[:6], start=1)]
+    # Mode C: 雙共振（投信 + 外資不含自營同步連買 ≥ 3 日；2 日標備選）
+    mode_c_primary, mode_c_backup, mode_c_picks = screen_mode_pool(
+        "dual_consec_buy_days", "dual_net_buy_million", "C"
+    )
+    # Mode D: 三法人合計連買 ≥ 3 日（2 日標備選；供 C 不足時遞補）
+    mode_d_primary, mode_d_backup, mode_d_picks = screen_mode_pool(
+        "inst_total_consec_buy_days", "inst_total_net_buy_million", "D"
+    )
+    # Mode B: 純外資（不含自營）連買 ≥ 3 日（2 日標備選；紅燈月線下專屬）
+    mode_b_primary, mode_b_backup, mode_b_picks = screen_mode_pool(
+        "foreign_consec_buy_days", "foreign_net_buy_million", "B"
+    )
 
     # 舊投信連買數量統計保留相容
     trust_qualified = [
@@ -2242,7 +2286,7 @@ def main() -> None:
     curr_rule = rules_cfg.get("regimes", DEFAULT_RULES_CONFIG["regimes"]).get(
         curr_light, DEFAULT_RULES_CONFIG["regimes"]["unknown"]
     )
-    pick_limit = int(curr_rule.get("pick_limit", 2 if curr_light in ("red", "unknown") else 3))
+    pick_limit = int(curr_rule.get("pick_limit", 10))
 
     active_watch_picks: List[Dict[str, Any]] = []
     if curr_light in ("red", "unknown"):
@@ -2251,12 +2295,14 @@ def main() -> None:
         ]
     else:
         used_codes = set()
-        for p in mode_c_picks:
-            if len(active_watch_picks) >= pick_limit:
-                break
-            active_watch_picks.append({**p, "rank": len(active_watch_picks) + 1})
-            used_codes.add(p["code"])
-        for p in mode_d_picks:
+        # 正式池（≥3日）優先：C 正式 -> D 正式 -> C 備選 -> D 備選
+        ordered_candidates = (
+            [p for p in mode_c_picks if not p.get("is_backup")]
+            + [p for p in mode_d_picks if not p.get("is_backup")]
+            + [p for p in mode_c_picks if p.get("is_backup")]
+            + [p for p in mode_d_picks if p.get("is_backup")]
+        )
+        for p in ordered_candidates:
             if len(active_watch_picks) >= pick_limit:
                 break
             if p["code"] not in used_codes:
@@ -2268,7 +2314,7 @@ def main() -> None:
     fallback_mode = "finmind_and_official" if use_finmind else "official_t86_mi_index_fallback"
 
     output_payload = {
-        "schema_version": 4,
+        "schema_version": 5,
         "status": "ok" if valid_stock_count > 0 else "no_market_data",
         "last_updated_taipei": now_tpe.strftime("%Y-%m-%d %H:%M:%S"),
         "trade_date": today_iso,
@@ -2306,9 +2352,15 @@ def main() -> None:
         "mode_b_picks": mode_b_picks,
         "active_watch_picks": active_watch_picks,
         "mode_counts": {
-            "C": len(mode_c_raw),
-            "D": len(mode_d_raw),
-            "B": len(mode_b_raw),
+            "C": len(mode_c_primary) + len(mode_c_backup),
+            "D": len(mode_d_primary) + len(mode_d_backup),
+            "B": len(mode_b_primary) + len(mode_b_backup),
+            "C_primary": len(mode_c_primary),
+            "C_backup": len(mode_c_backup),
+            "D_primary": len(mode_d_primary),
+            "D_backup": len(mode_d_backup),
+            "B_primary": len(mode_b_primary),
+            "B_backup": len(mode_b_backup),
         },
         "top3_trust_picks": top3_trust_picks,
         "trust_qualified_count": len(trust_qualified),
@@ -2326,8 +2378,10 @@ def main() -> None:
         f"| 燈號={twii_summary['traffic_light']} | 櫃買相對強弱5D={twoii_summary['vs_twii_5d_pct']}% "
         f"| 0050={etf0050_summary['close']} ({len(etf0050_summary['history'])}日) "
         f"| 法人歷史={len(sorted_insti_dates)}日 "
-        f"| C雙共振={len(mode_c_raw)}檔 / D三法人={len(mode_d_raw)}檔 / B純外資={len(mode_b_raw)}檔 "
-        f"| 當日啟用觀察池={[p['mode'] + ':' + p['code'] + p['name'] for p in active_watch_picks]}"
+        f"| C雙共振={len(mode_c_primary)}正式+{len(mode_c_backup)}備選 / "
+        f"D三法人={len(mode_d_primary)}正式+{len(mode_d_backup)}備選 / "
+        f"B純外資={len(mode_b_primary)}正式+{len(mode_b_backup)}備選 "
+        f"| 觀察池({len(active_watch_picks)}檔)={[p['mode'] + ('備' if p.get('is_backup') else '') + ':' + p['code'] + p['name'] for p in active_watch_picks]}"
     )
 
 
