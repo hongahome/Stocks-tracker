@@ -103,6 +103,9 @@ export interface Top3TrustPick {
   atr14_pct: number | null;
   structural_stop_price: number | null;
   upper_shadow_rate_pct: number | null;
+  today_upper_shadow_pct?: number | null;
+  upper_shadow_no_chase?: boolean;
+  in_liquidity_top100?: boolean;
   obv_status?: '剛上穿' | '持續在上方' | '在下方' | null;
   obv_dir_5d?: 'up' | 'flat' | 'down' | null;
   obv_filter_tag?: ObvFilterTag | null;
@@ -165,6 +168,9 @@ export interface StockRecord {
   atr14_pct?: number | null;
   structural_stop_price?: number | null;
   upper_shadow_rate_pct?: number | null;
+  today_upper_shadow_pct?: number | null;
+  upper_shadow_no_chase?: boolean;
+  in_liquidity_top100?: boolean;
   trust_consec_buy_days?: number | null;
   trust_net_buy_million?: number | null;
   trust_consec_buy_million?: number | null;
@@ -263,6 +269,8 @@ export interface MarketDataPayload {
   trading_dates?: string[];
   data_integrity: {
     total_tracked_tickers: number;
+    fixed_sector_tickers?: number;
+    liquidity_top100_tickers?: number;
     valid_price_tickers: number;
     missing_price_tickers: string[];
     twse_source: string;
@@ -329,6 +337,9 @@ export interface MarketDataPayload {
     D_backup?: number;
     B_primary?: number;
     B_backup?: number;
+    C_obv_excluded?: number;
+    D_obv_excluded?: number;
+    B_obv_excluded?: number;
   };
   top3_trust_picks?: Top3TrustPick[];
   trust_qualified_count?: number;

@@ -111,11 +111,11 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
     }
   };
 
-  // 觀察池快速過濾（層級：全部/僅正式/僅備選；OBV：全部/排除持續空頭/僅翻多與多頭）
+  // 觀察池快速過濾（OBV 持續空頭已硬性剔除；僅留層級與 OBV 加分細篩）
   const [tierFilter, setTierFilter] = useState<'all' | 'primary' | 'backup'>('all');
-  const [obvFilter, setObvFilter] = useState<'all' | 'exclude_bear' | 'bull_only'>('all');
+  const [obvFilter, setObvFilter] = useState<'all' | 'bull_only'>('all');
 
-  // 依目前有效燈號（含 MSBK <20 降級）動態篩選觀察池（擴大至前 10 名，紅燈仍禁 C/D 僅開 B）
+  // 依目前有效燈號（含 MSBK <20 降級）動態篩選觀察池（紅燈僅 B 最多 3 檔、黃/綠燈最多 10 檔；皆已硬剔除 OBV 持續空頭）
   const poolSelection = useMemo(
     () => selectWatchPoolByLight(data, trafficLight.light),
     [data, trafficLight.light],
@@ -146,19 +146,16 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
 
   const obvStats = useMemo(() => {
     let bullCount = 0;
-    let bearCount = 0;
     for (const item of prioritizedPicks) {
       if (item.obvEval.isBullBonus) bullCount += 1;
-      if (item.obvEval.isBearPersist) bearCount += 1;
     }
-    return { bullCount, bearCount };
+    return { bullCount };
   }, [prioritizedPicks]);
 
   const filteredPicks = useMemo(() => {
     return prioritizedPicks.filter(({ pick, obvEval }) => {
       if (tierFilter === 'primary' && pick.is_backup) return false;
       if (tierFilter === 'backup' && !pick.is_backup) return false;
-      if (obvFilter === 'exclude_bear' && obvEval.isBearPersist) return false;
       if (obvFilter === 'bull_only' && !obvEval.isBullBonus) return false;
       return true;
     });
@@ -326,23 +323,29 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
     const isBackup = Boolean(pick.is_backup || pick.tier === 'backup');
     const isLagging = sectorMatch.status === 'lagging';
     const isLeading = sectorMatch.status === 'leading';
-    const isDemoted = isLagging || obvEval.isBearPersist;
+    const isUpperShadowNoChase = Boolean(
+      pick.upper_shadow_no_chase ??
+        ((pick.upper_shadow_rate_pct ?? 0) >= RULES_CONFIG.discipline.upperShadowNoChasePct ||
+          (pick.today_upper_shadow_pct ?? 0) >= RULES_CONFIG.discipline.todayUpperShadowNoChasePct),
+    );
 
     return (
       <article
         key={pick.code}
         className={`rounded-xl border p-5 flex flex-col justify-between gap-4 ${
-          isBackup
-            ? 'border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/70'
-            : obvEval.isBullBonus || isLeading
-              ? 'border-emerald-300/80 dark:border-emerald-800/70 bg-white dark:bg-slate-900'
-              : isDemoted
-                ? 'border-amber-300/70 dark:border-amber-800/60 bg-amber-50/20 dark:bg-amber-950/10'
-                : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'
+          isUpperShadowNoChase
+            ? 'border-red-300 dark:border-red-800/80 bg-red-50/20 dark:bg-red-950/15'
+            : isBackup
+              ? 'border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/70'
+              : obvEval.isBullBonus || isLeading
+                ? 'border-emerald-300/80 dark:border-emerald-800/70 bg-white dark:bg-slate-900'
+                : isLagging
+                  ? 'border-amber-300/70 dark:border-amber-800/60 bg-amber-50/20 dark:bg-amber-950/10'
+                  : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900'
         }`}
       >
         <div className="space-y-3.5">
-          {/* 卡片頭：排名 + 模式標籤 + 備選/OBV標籤 + 代號股名 + 昨收 */}
+          {/* 卡片頭：排名 + 模式標籤 + 備選/上影線禁追 + 代號股名 + 昨收 */}
           <div className="flex items-start justify-between gap-3">
             <div>
               <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
@@ -361,16 +364,25 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
                     備選 · 連買2日
                   </span>
                 )}
+                {isUpperShadowNoChase && (
+                  <span className="text-[11px] font-bold text-red-700 dark:text-red-300 px-1.5 py-0.5 rounded bg-red-100 dark:bg-red-950/70 border border-red-300 dark:border-red-800">
+                    上影線禁追
+                  </span>
+                )}
               </div>
               <div className="text-xs text-slate-500 mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                <span>{pick.sectors.length > 0 ? pick.sectors.join(' · ') : pick.market}</span>
+                <span>
+                  {pick.sectors.length > 0
+                    ? pick.sectors.join(' · ')
+                    : pick.in_liquidity_top100
+                      ? `${pick.market} · 流動性前100`
+                      : pick.market}
+                </span>
                 <span
                   className={`font-semibold ${
                     obvEval.tone === 'positive'
                       ? 'text-emerald-700 dark:text-emerald-400'
-                      : obvEval.tone === 'negative'
-                        ? 'text-amber-700 dark:text-amber-400'
-                        : 'text-slate-500 dark:text-slate-400'
+                      : 'text-slate-600 dark:text-slate-300'
                   }`}
                 >
                   {obvEval.label}
@@ -424,12 +436,14 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
               <div className="text-[11px] text-slate-500">上影線率</div>
               <div
                 className={`mt-0.5 font-mono tabular-nums font-semibold ${
-                  (pick.upper_shadow_rate_pct ?? 0) >= 35
-                    ? 'text-amber-700 dark:text-amber-400'
+                  isUpperShadowNoChase
+                    ? 'text-red-600 dark:text-red-400 font-bold'
                     : 'text-slate-900 dark:text-slate-100'
                 }`}
               >
-                {pick.upper_shadow_rate_pct !== null ? `${pick.upper_shadow_rate_pct.toFixed(1)}%` : '無資料'}
+                {pick.upper_shadow_rate_pct !== null
+                  ? `${pick.upper_shadow_rate_pct.toFixed(1)}%${isUpperShadowNoChase ? ' 禁追' : ''}`
+                  : '無資料'}
               </div>
             </div>
             <div>
@@ -552,7 +566,9 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
                 ? 'bg-slate-100 dark:bg-slate-800 text-slate-400 cursor-not-allowed'
                 : activeCount >= maxHoldings || isPaused || pick.is_disposition
                   ? 'bg-slate-100 dark:bg-slate-800 text-slate-500 cursor-not-allowed'
-                  : 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 hover:opacity-90'
+                  : isUpperShadowNoChase
+                    ? 'bg-red-600 hover:bg-red-700 text-white'
+                    : 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 hover:opacity-90'
           }`}
         >
           <Plus className="w-3.5 h-3.5" />
@@ -566,7 +582,9 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
                   ? '連虧 5 筆停手中'
                   : activeCount >= maxHoldings
                     ? `大綱卡已滿 ${maxHoldings} 檔`
-                    : '點一下加入大綱卡'}
+                    : isUpperShadowNoChase
+                      ? '上影線禁追（拉回再加入）'
+                      : '點一下加入大綱卡'}
         </button>
       </article>
     );
@@ -578,14 +596,19 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-display font-bold text-slate-900 dark:text-slate-100">
-            籌碼觀察池前 10 名與內嵌進場試算
+            {poolSelection.isRedDefenseOnly
+              ? '紅燈 B 純外資觀察池（最多 3 檔）與內嵌進場試算'
+              : '籌碼觀察池前 10 名與內嵌進場試算'}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            {regimeRule.screeningSummary} · 法人歷史{' '}
-            {data?.data_integrity?.insti_history_days ?? data?.data_integrity?.trust_history_days ?? 0}{' '}
-            日（C 雙共振 {poolSelection.modeCounts.C_primary}正/{poolSelection.modeCounts.C_backup}備 · D 三法人{' '}
-            {poolSelection.modeCounts.D_primary}正/{poolSelection.modeCounts.D_backup}備 · B 純外資{' '}
-            {poolSelection.modeCounts.B_primary}正/{poolSelection.modeCounts.B_backup}備）
+            追蹤池 {data?.data_integrity?.total_tracked_tickers ?? 0} 檔
+            {data?.data_integrity?.fixed_sector_tickers !== undefined
+              ? `（固定族群 ${data.data_integrity.fixed_sector_tickers} + 流動性前${data.data_integrity.liquidity_top100_tickers ?? 100}去重）`
+              : ''}{' '}
+            · 已硬剔除 OBV 持續空頭 · 過濾後：C {poolSelection.modeCounts.C_primary}正/
+            {poolSelection.modeCounts.C_backup}備 · D {poolSelection.modeCounts.D_primary}正/
+            {poolSelection.modeCounts.D_backup}備 · B {poolSelection.modeCounts.B_primary}正/
+            {poolSelection.modeCounts.B_backup}備
           </p>
         </div>
 
@@ -610,11 +633,11 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
           <div className="flex items-center gap-2 font-medium">
             <ShieldAlert className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" />
             <span>
-              燈號模式不變：紅燈月線下禁用 C/D，僅開放 B 純外資（正式 ≥3 日、2 日標備選）觀察池前 10 名；實際持股仍鎖定最多 1–2 檔、曝險 ≤ 20%、單筆風險 0.5%（實驗減半 0.25%）。
+              紅燈月線下禁用 C/D，僅開放 B 純外資（先過 OBV 濾網、OBV 持續空頭直接剔除）觀察池最多顯示 3 檔；實際持股鎖定最多 2 檔、曝險 ≤ 20%、單筆風險 0.5%（實驗減半 0.25%）。
             </span>
           </div>
           <span className="font-mono text-[11px] text-red-700 dark:text-red-300">
-            1.2R 賣半 · 守 3EMA
+            顯示 3 · 持股 2 · 1.2R 守 3EMA
           </span>
         </div>
       )}
@@ -913,7 +936,7 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
         </div>
       )}
 
-      {/* 觀察池快速過濾列（層級 + OBV 濾網） */}
+      {/* 觀察池快速過濾列（OBV 持續空頭已硬性剔除；僅留層級與 OBV 加分細篩） */}
       {prioritizedPicks.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -954,7 +977,9 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-slate-500 mr-1">OBV 過濾</span>
+            <span className="text-slate-500 mr-1">
+              OBV 硬濾網（已剔除持續空頭 {poolSelection.obvExcludedActiveCount} 檔）
+            </span>
             <button
               type="button"
               onClick={() => setObvFilter('all')}
@@ -964,18 +989,7 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
                   : 'border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400'
               }`}
             >
-              全部
-            </button>
-            <button
-              type="button"
-              onClick={() => setObvFilter('exclude_bear')}
-              className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
-                obvFilter === 'exclude_bear'
-                  ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900'
-                  : 'border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400'
-              }`}
-            >
-              排除持續空頭 ({prioritizedPicks.length - obvStats.bearCount})
+              全部通過 ({prioritizedPicks.length})
             </button>
             <button
               type="button"
@@ -992,23 +1006,22 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
         </div>
       )}
 
-      {/* 觀察池主卡片清單（前 10 名） */}
+      {/* 觀察池主卡片清單（無符合標的直接顯示「沒有符合標的，今天不適合操作」，絕不硬湊） */}
       {prioritizedPicks.length === 0 ? (
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 text-xs text-slate-600 dark:text-slate-400 space-y-1">
-          <div className="font-semibold text-slate-800 dark:text-slate-200">
-            {poolSelection.isRedDefenseOnly
-              ? '今日追蹤池尚無符合「B 純外資（不含自營）連買 ≥ 2 日」的標的'
-              : '今日追蹤池尚無符合「C 雙共振 / D 三法人連買 ≥ 2 日」的標的'}
+        <div className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-8 text-center space-y-2">
+          <div className="text-base font-display font-bold text-slate-900 dark:text-slate-100">
+            沒有符合標的，今天不適合操作
           </div>
-          <p>
-            依零幻想鐵律絕不補齊假標的。目前法人歷史天數為{' '}
-            {data?.data_integrity?.insti_history_days ?? data?.data_integrity?.trust_history_days ?? 0}{' '}
-            日，保留現金等待盤後更新，或展開上方「自訂任意股價快速試算」。
+          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xl mx-auto">
+            {poolSelection.isRedDefenseOnly
+              ? `紅燈僅開放 B 純外資且須通過 OBV 過濾（OBV 持續空頭直接剔除 ${poolSelection.obvExcludedActiveCount} 檔）。`
+              : `目前 C 雙共振／D 三法人通過 OBV 過濾為 0 檔（OBV 持續空頭直接剔除 ${poolSelection.obvExcludedActiveCount} 檔）。`}
+            依紀律絕不硬湊假標的，保留現金等待盤面轉強。
           </p>
         </div>
       ) : filteredPicks.length === 0 ? (
         <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 text-xs text-slate-600 dark:text-slate-400 flex flex-wrap items-center justify-between gap-3">
-          <span>目前篩選條件下無符合標的（觀察池共 {prioritizedPicks.length} 檔）。</span>
+          <span>目前細篩條件下無符合標的（通過 OBV 濾網共 {prioritizedPicks.length} 檔）。</span>
           <button
             type="button"
             onClick={() => {

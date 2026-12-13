@@ -148,6 +148,9 @@ export interface WatchPoolModeCounts {
   D_backup: number;
   B_primary: number;
   B_backup: number;
+  C_obv_excluded: number;
+  D_obv_excluded: number;
+  B_obv_excluded: number;
 }
 
 export interface WatchPoolSelection {
@@ -159,6 +162,7 @@ export interface WatchPoolSelection {
   modeCounts: WatchPoolModeCounts;
   primaryCount: number;
   backupCount: number;
+  obvExcludedActiveCount: number;
   usedFallbackD: boolean;
 }
 
@@ -528,46 +532,63 @@ export function selectWatchPoolByLight(
     rank: number,
     mode: ScreeningMode,
     tier: PickTier,
-  ): Top3TrustPick => ({
-    rank,
-    mode,
-    tier,
-    is_backup: tier === 'backup',
-    code: s.code,
-    name: s.name,
-    market: s.market,
-    sectors: s.sectors || [],
-    close: s.close!,
-    change_pct: s.change_pct ?? null,
-    ema3: s.ema3 ?? null,
-    ema5: s.ema5 ?? null,
-    ma10: s.ma10 ?? s.mas?.['10']?.value ?? null,
-    low_5d: s.low_5d ?? null,
-    atr14: s.atr14 ?? null,
-    atr14_pct: s.atr14_pct ?? null,
-    structural_stop_price: s.structural_stop_price ?? null,
-    upper_shadow_rate_pct: s.upper_shadow_rate_pct ?? null,
-    obv_status: s.obv_status ?? null,
-    obv_dir_5d: s.obv_dir_5d ?? null,
-    obv_filter_tag: s.obv_filter_tag ?? null,
-    trust_consec_buy_days: s.trust_consec_buy_days ?? 0,
-    trust_net_buy_million: s.trust_net_buy_million ?? 0,
-    trust_consec_buy_million: s.trust_consec_buy_million ?? null,
-    foreign_consec_buy_days: s.foreign_consec_buy_days ?? 0,
-    foreign_net_buy_million: s.foreign_net_buy_million ?? 0,
-    foreign_consec_buy_million: s.foreign_consec_buy_million ?? null,
-    dual_consec_buy_days: s.dual_consec_buy_days ?? 0,
-    dual_net_buy_million: s.dual_net_buy_million ?? 0,
-    dual_consec_buy_million: s.dual_consec_buy_million ?? null,
-    inst_total_consec_buy_days: s.inst_total_consec_buy_days ?? 0,
-    inst_total_net_buy_million: s.inst_total_net_buy_million ?? 0,
-    inst_total_consec_buy_million: s.inst_total_consec_buy_million ?? null,
-    inst_foreign_net_lots: s.meta?.inst_foreign_net ?? null,
-    inst_trust_net_lots: s.meta?.inst_trust_net ?? null,
-    inst_total_net_lots: s.meta?.inst_total_net ?? null,
-    is_disposition: s.meta?.is_disposition ?? null,
-    is_attention: s.meta?.is_attention ?? null,
-  });
+  ): Top3TrustPick => {
+    const noChase =
+      s.upper_shadow_no_chase ??
+      ((s.upper_shadow_rate_pct ?? 0) >= RULES_CONFIG.discipline.upperShadowNoChasePct ||
+        (s.today_upper_shadow_pct ?? 0) >= RULES_CONFIG.discipline.todayUpperShadowNoChasePct);
+    return {
+      rank,
+      mode,
+      tier,
+      is_backup: tier === 'backup',
+      code: s.code,
+      name: s.name,
+      market: s.market,
+      sectors: s.sectors || [],
+      in_liquidity_top100: s.in_liquidity_top100 ?? false,
+      close: s.close!,
+      change_pct: s.change_pct ?? null,
+      ema3: s.ema3 ?? null,
+      ema5: s.ema5 ?? null,
+      ma10: s.ma10 ?? s.mas?.['10']?.value ?? null,
+      low_5d: s.low_5d ?? null,
+      atr14: s.atr14 ?? null,
+      atr14_pct: s.atr14_pct ?? null,
+      structural_stop_price: s.structural_stop_price ?? null,
+      upper_shadow_rate_pct: s.upper_shadow_rate_pct ?? null,
+      today_upper_shadow_pct: s.today_upper_shadow_pct ?? null,
+      upper_shadow_no_chase: noChase,
+      obv_status: s.obv_status ?? null,
+      obv_dir_5d: s.obv_dir_5d ?? null,
+      obv_filter_tag: s.obv_filter_tag ?? null,
+      trust_consec_buy_days: s.trust_consec_buy_days ?? 0,
+      trust_net_buy_million: s.trust_net_buy_million ?? 0,
+      trust_consec_buy_million: s.trust_consec_buy_million ?? null,
+      foreign_consec_buy_days: s.foreign_consec_buy_days ?? 0,
+      foreign_net_buy_million: s.foreign_net_buy_million ?? 0,
+      foreign_consec_buy_million: s.foreign_consec_buy_million ?? null,
+      dual_consec_buy_days: s.dual_consec_buy_days ?? 0,
+      dual_net_buy_million: s.dual_net_buy_million ?? 0,
+      dual_consec_buy_million: s.dual_consec_buy_million ?? null,
+      inst_total_consec_buy_days: s.inst_total_consec_buy_days ?? 0,
+      inst_total_net_buy_million: s.inst_total_net_buy_million ?? 0,
+      inst_total_consec_buy_million: s.inst_total_consec_buy_million ?? null,
+      inst_foreign_net_lots: s.meta?.inst_foreign_net ?? null,
+      inst_trust_net_lots: s.meta?.inst_trust_net ?? null,
+      inst_total_net_lots: s.meta?.inst_total_net ?? null,
+      is_disposition: s.meta?.is_disposition ?? null,
+      is_attention: s.meta?.is_attention ?? null,
+    };
+  };
+
+  const passesObvHardFilter = (
+    pick: Pick<Top3TrustPick, 'obv_status' | 'obv_dir_5d' | 'obv_filter_tag'>,
+    stock?: StockRecord,
+  ): boolean => {
+    const ev = evaluateObvFilter(pick, stock);
+    return ev.tag !== null && !ev.isBearPersist;
+  };
 
   const obvRankStock = (s: StockRecord) =>
     evaluateObvFilter(
@@ -579,69 +600,89 @@ export function selectWatchPoolByLight(
     mode: ScreeningMode,
     getDays: (s: StockRecord) => number,
     getAmt: (s: StockRecord) => number,
-  ): { primary: Top3TrustPick[]; backup: Top3TrustPick[] } => {
-    const primaryRaw = stockValues
-      .filter((s) => s.has_data && s.close !== null && getDays(s) >= minDays && getAmt(s) > 0)
+  ): { primary: Top3TrustPick[]; backup: Top3TrustPick[]; obvExcluded: number } => {
+    const primaryChip = stockValues.filter(
+      (s) => s.has_data && s.close !== null && getDays(s) >= minDays && getAmt(s) > 0,
+    );
+    const backupChip = stockValues.filter(
+      (s) =>
+        s.has_data &&
+        s.close !== null &&
+        getDays(s) >= backupMinDays &&
+        getDays(s) < minDays &&
+        getAmt(s) > 0,
+    );
+    const primaryRaw = primaryChip
+      .filter((s) => passesObvHardFilter(s, s))
       .sort((a, b) => obvRankStock(a) - obvRankStock(b) || getAmt(b) - getAmt(a));
-    const backupRaw = stockValues
-      .filter(
-        (s) =>
-          s.has_data &&
-          s.close !== null &&
-          getDays(s) >= backupMinDays &&
-          getDays(s) < minDays &&
-          getAmt(s) > 0,
-      )
+    const backupRaw = backupChip
+      .filter((s) => passesObvHardFilter(s, s))
       .sort((a, b) => obvRankStock(a) - obvRankStock(b) || getAmt(b) - getAmt(a));
+    const obvExcluded =
+      primaryChip.length - primaryRaw.length + (backupChip.length - backupRaw.length);
     return {
       primary: primaryRaw.map((s, idx) => toPick(s, idx + 1, mode, 'primary')),
       backup: backupRaw.map((s, idx) => toPick(s, primaryRaw.length + idx + 1, mode, 'backup')),
+      obvExcluded,
     };
   };
 
-  const hasBackendTierCounts = data?.mode_counts?.B_primary !== undefined;
+  const hasBackendObvFiltered = data?.mode_counts?.B_obv_excluded !== undefined;
 
   const splitPrebuilt = (
     arr: Top3TrustPick[] | undefined,
     mode: ScreeningMode,
-  ): { primary: Top3TrustPick[]; backup: Top3TrustPick[] } => {
-    const items = (arr || []).map((p) => {
-      const st = data?.stocks?.[p.code];
-      const tier: PickTier = p.tier ?? (p.is_backup ? 'backup' : 'primary');
-      return {
-        ...p,
-        mode,
-        tier,
-        is_backup: tier === 'backup',
-        obv_status: p.obv_status ?? st?.obv_status ?? null,
-        obv_dir_5d: p.obv_dir_5d ?? st?.obv_dir_5d ?? null,
-        obv_filter_tag: p.obv_filter_tag ?? st?.obv_filter_tag ?? null,
-      };
-    });
+    obvExcludedCount: number,
+  ): { primary: Top3TrustPick[]; backup: Top3TrustPick[]; obvExcluded: number } => {
+    const items = (arr || [])
+      .map((p) => {
+        const st = data?.stocks?.[p.code];
+        const tier: PickTier = p.tier ?? (p.is_backup ? 'backup' : 'primary');
+        const noChase =
+          p.upper_shadow_no_chase ??
+          st?.upper_shadow_no_chase ??
+          ((p.upper_shadow_rate_pct ?? 0) >= RULES_CONFIG.discipline.upperShadowNoChasePct ||
+            (p.today_upper_shadow_pct ?? st?.today_upper_shadow_pct ?? 0) >=
+              RULES_CONFIG.discipline.todayUpperShadowNoChasePct);
+        return {
+          ...p,
+          mode,
+          tier,
+          is_backup: tier === 'backup',
+          in_liquidity_top100: p.in_liquidity_top100 ?? st?.in_liquidity_top100 ?? false,
+          today_upper_shadow_pct: p.today_upper_shadow_pct ?? st?.today_upper_shadow_pct ?? null,
+          upper_shadow_no_chase: noChase,
+          obv_status: p.obv_status ?? st?.obv_status ?? null,
+          obv_dir_5d: p.obv_dir_5d ?? st?.obv_dir_5d ?? null,
+          obv_filter_tag: p.obv_filter_tag ?? st?.obv_filter_tag ?? null,
+        };
+      })
+      .filter((p) => passesObvHardFilter(p, data?.stocks?.[p.code]));
     return {
       primary: items.filter((p) => !p.is_backup),
       backup: items.filter((p) => p.is_backup),
+      obvExcluded: obvExcludedCount,
     };
   };
 
-  const cPool = hasBackendTierCounts
-    ? splitPrebuilt(data?.mode_c_picks, 'C')
+  const cPool = hasBackendObvFiltered
+    ? splitPrebuilt(data?.mode_c_picks, 'C', data?.mode_counts?.C_obv_excluded ?? 0)
     : buildFromStocks(
         'C',
         (s) => s.dual_consec_buy_days ?? 0,
         (s) => s.dual_net_buy_million ?? 0,
       );
 
-  const dPool = hasBackendTierCounts
-    ? splitPrebuilt(data?.mode_d_picks, 'D')
+  const dPool = hasBackendObvFiltered
+    ? splitPrebuilt(data?.mode_d_picks, 'D', data?.mode_counts?.D_obv_excluded ?? 0)
     : buildFromStocks(
         'D',
         (s) => s.inst_total_consec_buy_days ?? 0,
         (s) => s.inst_total_net_buy_million ?? 0,
       );
 
-  const bPool = hasBackendTierCounts
-    ? splitPrebuilt(data?.mode_b_picks, 'B')
+  const bPool = hasBackendObvFiltered
+    ? splitPrebuilt(data?.mode_b_picks, 'B', data?.mode_counts?.B_obv_excluded ?? 0)
     : buildFromStocks(
         'B',
         (s) => s.foreign_consec_buy_days ?? 0,
@@ -649,22 +690,22 @@ export function selectWatchPoolByLight(
       );
 
   const modeCounts: WatchPoolModeCounts = {
-    C_primary: data?.mode_counts?.C_primary ?? cPool.primary.length,
-    C_backup: data?.mode_counts?.C_backup ?? cPool.backup.length,
-    D_primary: data?.mode_counts?.D_primary ?? dPool.primary.length,
-    D_backup: data?.mode_counts?.D_backup ?? dPool.backup.length,
-    B_primary: data?.mode_counts?.B_primary ?? bPool.primary.length,
-    B_backup: data?.mode_counts?.B_backup ?? bPool.backup.length,
-    C:
-      (data?.mode_counts?.C_primary ?? cPool.primary.length) +
-      (data?.mode_counts?.C_backup ?? cPool.backup.length),
-    D:
-      (data?.mode_counts?.D_primary ?? dPool.primary.length) +
-      (data?.mode_counts?.D_backup ?? dPool.backup.length),
-    B:
-      (data?.mode_counts?.B_primary ?? bPool.primary.length) +
-      (data?.mode_counts?.B_backup ?? bPool.backup.length),
+    C_primary: hasBackendObvFiltered ? (data?.mode_counts?.C_primary ?? cPool.primary.length) : cPool.primary.length,
+    C_backup: hasBackendObvFiltered ? (data?.mode_counts?.C_backup ?? cPool.backup.length) : cPool.backup.length,
+    D_primary: hasBackendObvFiltered ? (data?.mode_counts?.D_primary ?? dPool.primary.length) : dPool.primary.length,
+    D_backup: hasBackendObvFiltered ? (data?.mode_counts?.D_backup ?? dPool.backup.length) : dPool.backup.length,
+    B_primary: hasBackendObvFiltered ? (data?.mode_counts?.B_primary ?? bPool.primary.length) : bPool.primary.length,
+    B_backup: hasBackendObvFiltered ? (data?.mode_counts?.B_backup ?? bPool.backup.length) : bPool.backup.length,
+    C_obv_excluded: cPool.obvExcluded,
+    D_obv_excluded: dPool.obvExcluded,
+    B_obv_excluded: bPool.obvExcluded,
+    C: 0,
+    D: 0,
+    B: 0,
   };
+  modeCounts.C = modeCounts.C_primary + modeCounts.C_backup;
+  modeCounts.D = modeCounts.D_primary + modeCounts.D_backup;
+  modeCounts.B = modeCounts.B_primary + modeCounts.B_backup;
 
   if (isRedDefenseOnly) {
     const pickedB = [...bPool.primary, ...bPool.backup]
@@ -683,6 +724,7 @@ export function selectWatchPoolByLight(
       modeCounts,
       primaryCount: pickedB.filter((p) => !p.is_backup).length,
       backupCount: pickedB.filter((p) => p.is_backup).length,
+      obvExcludedActiveCount: modeCounts.B_obv_excluded,
       usedFallbackD: false,
     };
   }
@@ -702,7 +744,7 @@ export function selectWatchPoolByLight(
     }
   };
 
-  // 正式池（≥3日）永遠優先於備選池（2日）：C 正式 -> D 正式 -> C 備選 -> D 備選
+  // 正式池（≥3日）永遠優先於備選池（2日）：C 正式 -> D 正式 -> C 備選 -> D 備選（皆已過 OBV 硬過濾）
   pushUnique(cPool.primary, 'C', false);
   pushUnique(dPool.primary, 'D', true);
   pushUnique(cPool.backup, 'C', false);
@@ -717,6 +759,7 @@ export function selectWatchPoolByLight(
     modeCounts,
     primaryCount: chosen.filter((p) => !p.is_backup).length,
     backupCount: chosen.filter((p) => p.is_backup).length,
+    obvExcludedActiveCount: modeCounts.C_obv_excluded + modeCounts.D_obv_excluded,
     usedFallbackD,
   };
 }

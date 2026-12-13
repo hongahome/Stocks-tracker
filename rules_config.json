@@ -47,10 +47,10 @@
       "trail_ma_key": "ema3",
       "breakeven_trigger_pct": 6.0,
       "max_holdings": 2,
-      "pick_limit": 10,
+      "pick_limit": 3,
       "allowed_modes": ["B"],
       "disabled_modes": ["C", "D"],
-      "screening_summary": "紅燈月線下禁用 C/D，僅開放 B 純外資（正式≥3日、備選≥2日）；觀察池前 10 名（實際最多持 1–2 檔）"
+      "screening_summary": "紅燈月線下禁用 C/D，僅開放 B 純外資（正式≥3日、備選≥2日）；觀察池顯示最多 3 檔（實際最多持 2 檔）"
     },
     "unknown": {
       "label": "資料不足・視同紅燈",
@@ -64,10 +64,10 @@
       "trail_ma_key": "ema3",
       "breakeven_trigger_pct": 6.0,
       "max_holdings": 2,
-      "pick_limit": 10,
+      "pick_limit": 3,
       "allowed_modes": ["B"],
       "disabled_modes": ["C", "D"],
-      "screening_summary": "資料不足保守比照紅燈：禁用 C/D，僅開放 B 純外資觀察池前 10 名（實際最多持 1–2 檔）"
+      "screening_summary": "資料不足保守比照紅燈：禁用 C/D，僅開放 B 純外資觀察池最多 3 檔（實際最多持 2 檔）"
     }
   },
   "screening_modes": {
@@ -93,6 +93,9 @@
     "consec_buy_min_days": 3,
     "consec_buy_backup_min_days": 2,
     "watch_pool_display_limit": 10,
+    "liquidity_top_n": 100,
+    "upper_shadow_no_chase_pct": 35.0,
+    "today_upper_shadow_no_chase_pct": 45.0,
     "stop_buffer_options_pct": [1.5, 1.75, 2.0],
     "default_stop_buffer_pct": 1.5,
     "tranche_ratios": [0.2, 0.3, 0.5],

@@ -37,6 +37,9 @@ export interface DisciplineRulesConfig {
     consecBuyMinDays: number;
     consecBuyBackupMinDays: number;
     watchPoolDisplayLimit: number;
+    liquidityTopN: number;
+    upperShadowNoChasePct: number;
+    todayUpperShadowNoChasePct: number;
     stopBufferOptionsPct: number[];
     defaultStopBufferPct: number;
     trancheRatios: [number, number, number];
@@ -113,6 +116,9 @@ export const RULES_CONFIG: DisciplineRulesConfig = {
     consecBuyMinDays: rulesConfigJson.discipline.consec_buy_min_days,
     consecBuyBackupMinDays: rulesConfigJson.discipline.consec_buy_backup_min_days,
     watchPoolDisplayLimit: rulesConfigJson.discipline.watch_pool_display_limit,
+    liquidityTopN: rulesConfigJson.discipline.liquidity_top_n,
+    upperShadowNoChasePct: rulesConfigJson.discipline.upper_shadow_no_chase_pct,
+    todayUpperShadowNoChasePct: rulesConfigJson.discipline.today_upper_shadow_no_chase_pct,
     stopBufferOptionsPct: rulesConfigJson.discipline.stop_buffer_options_pct,
     defaultStopBufferPct: rulesConfigJson.discipline.default_stop_buffer_pct,
     trancheRatios: rulesConfigJson.discipline.tranche_ratios as [number, number, number],

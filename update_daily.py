@@ -14,6 +14,7 @@ import datetime as dt
 import json
 import math
 import os
+import re
 import ssl
 import time
 import urllib.parse
@@ -98,7 +99,7 @@ DEFAULT_RULES_CONFIG: Dict[str, Any] = {
             "trail_ma_key": "ema3",
             "breakeven_trigger_pct": 6.0,
             "max_holdings": 2,
-            "pick_limit": 10,
+            "pick_limit": 3,
             "allowed_modes": ["B"],
             "disabled_modes": ["C", "D"],
         },
@@ -113,7 +114,7 @@ DEFAULT_RULES_CONFIG: Dict[str, Any] = {
             "trail_ma_key": "ema3",
             "breakeven_trigger_pct": 6.0,
             "max_holdings": 2,
-            "pick_limit": 10,
+            "pick_limit": 3,
             "allowed_modes": ["B"],
             "disabled_modes": ["C", "D"],
         },
@@ -122,6 +123,9 @@ DEFAULT_RULES_CONFIG: Dict[str, Any] = {
         "consec_buy_min_days": 3,
         "consec_buy_backup_min_days": 2,
         "watch_pool_display_limit": 10,
+        "liquidity_top_n": 100,
+        "upper_shadow_no_chase_pct": 35.0,
+        "today_upper_shadow_no_chase_pct": 45.0,
     },
 }
 
@@ -484,8 +488,77 @@ def fetch_twse_official_stock_history(
                         int(round(vol)),
                         round(val, 0),
                     ]
-        time.sleep(0.25)
+        time.sleep(0.15)
     return [by_date[k] for k in sorted(by_date.keys())][-MAX_HISTORY_DAYS:]
+
+
+def fetch_tpex_official_stock_history(
+    stock_no: str, ref_date: dt.date, months: int = 2
+) -> List[List[Any]]:
+    """從櫃買中心官方 tradingStock 回補上櫃個股近 N 個月日收盤 OHLCV"""
+    by_date: Dict[str, List[Any]] = {}
+    y, m = ref_date.year, ref_date.month
+    for i in range(months):
+        mm = m - i
+        yy = y
+        while mm <= 0:
+            mm += 12
+            yy -= 1
+        ym_str = f"{yy:04d}/{mm:02d}/01"
+        payload = get_json(
+            "https://www.tpex.org.tw/www/zh-tw/afterTrading/tradingStock",
+            params={"date": ym_str, "code": stock_no, "response": "json"},
+        )
+        if isinstance(payload, dict) and payload.get("stat") == "ok":
+            tables = payload.get("tables", [])
+            rows = tables[0].get("data", []) if tables and isinstance(tables[0], dict) else []
+            for r in rows:
+                if len(r) < 7:
+                    continue
+                d_iso = roc_to_iso(str(r[0]))
+                vol_lots = safe_float(r[1]) or 0.0
+                val_k = safe_float(r[2]) or 0.0
+                o = safe_float(r[3])
+                h = safe_float(r[4])
+                l = safe_float(r[5])
+                c = safe_float(r[6])
+                if d_iso and c is not None and c > 0:
+                    by_date[d_iso] = [
+                        d_iso,
+                        round(o if o is not None else c, 2),
+                        round(h if h is not None else c, 2),
+                        round(l if l is not None else c, 2),
+                        round(c, 2),
+                        int(round(vol_lots * 1000.0)),
+                        round(val_k * 1000.0, 0),
+                    ]
+        time.sleep(0.15)
+    return [by_date[k] for k in sorted(by_date.keys())][-MAX_HISTORY_DAYS:]
+
+
+def select_liquidity_top_n(
+    twse_quotes: Dict[str, Dict[str, Any]],
+    tpex_quotes: Dict[str, Dict[str, Any]],
+    top_n: int = 100,
+) -> List[str]:
+    """從上市櫃全市場日行情依成交金額由高到低篩出前 N 檔 4 碼普通股（排除 ETF/權證/TDR）"""
+    ranked: List[Tuple[float, str]] = []
+    seen: set[str] = set()
+    for quotes in (twse_quotes, tpex_quotes):
+        for code, q in quotes.items():
+            if code in seen:
+                continue
+            if not re.fullmatch(r"[1-9]\d{3}", code):
+                continue
+            if code.startswith("91"):
+                continue
+            val = safe_float(q.get("value")) or 0.0
+            close = safe_float(q.get("close")) or 0.0
+            if val > 0 and close > 0:
+                seen.add(code)
+                ranked.append((val, code))
+    ranked.sort(key=lambda x: x[0], reverse=True)
+    return [code for _, code in ranked[:top_n]]
 
 
 
@@ -1033,10 +1106,11 @@ def backfill_insti_history(
     backfilled_count = 0
     for d_iso in candidate_dates:
         existing_day = insti_hist.get(d_iso, {})
-        # 已有足夠三大法人明細且非最新一天時跳過，省 API 額度
-        if len(existing_day) >= max(20, len(all_tickers) // 3) and d_iso != today_iso:
+        covered = sum(1 for t in target_set if t in existing_day)
+        # 已有足夠 target_set 覆蓋率且非最新一天時跳過；擴大股票池時會自動觸發補抓
+        if covered >= max(20, int(len(target_set) * 0.78)) and d_iso != today_iso:
             continue
-        if d_iso == today_iso and len(existing_day) >= max(40, len(all_tickers) // 2):
+        if d_iso == today_iso and covered >= max(40, int(len(target_set) * 0.85)):
             continue
 
         day_insti: Dict[str, List[float]] = {}
@@ -1471,7 +1545,7 @@ def compute_stock_indicators(
     if low_5d is not None and atr14 is not None and atr14 > 0:
         structural_stop_price = round(max(0.01, low_5d - 0.5 * atr14), 2)
 
-    # 近 5 日平均上影線率 (%)
+    # 近 5 日平均上影線率 (%) 與當日上影線率 (%)，作為標紅禁追判定
     shadow_ratios: List[float] = []
     for i in range(max(0, n - 5), n):
         rng = highs[i] - lows[i]
@@ -1479,6 +1553,16 @@ def compute_stock_indicators(
             upper_shadow = max(0.0, highs[i] - max(opens[i], closes[i]))
             shadow_ratios.append(upper_shadow / rng * 100.0)
     upper_shadow_rate_pct = round(mean_list(shadow_ratios), 1) if shadow_ratios else None
+    today_rng = highs[-1] - lows[-1]
+    today_upper_shadow_pct: Optional[float] = (
+        round(max(0.0, highs[-1] - max(opens[-1], closes[-1])) / today_rng * 100.0, 1)
+        if today_rng > 0
+        else 0.0
+    )
+    upper_shadow_no_chase = bool(
+        (upper_shadow_rate_pct is not None and upper_shadow_rate_pct >= 35.0)
+        or (today_upper_shadow_pct is not None and today_upper_shadow_pct >= 45.0)
+    )
 
     ma20_bias_pct = mas[20]["dist_pct"]
     adaptive_bias_threshold: Optional[float] = None
@@ -1617,6 +1701,8 @@ def compute_stock_indicators(
         "atr14_pct": atr14_pct,
         "structural_stop_price": structural_stop_price,
         "upper_shadow_rate_pct": upper_shadow_rate_pct,
+        "today_upper_shadow_pct": today_upper_shadow_pct,
+        "upper_shadow_no_chase": upper_shadow_no_chase,
         "trust_consec_buy_days": insti_streaks["trust_consec_buy_days"],
         "trust_net_buy_million": insti_streaks["trust_net_buy_million"],
         "trust_consec_buy_million": insti_streaks["trust_consec_buy_million"],
@@ -1787,22 +1873,39 @@ def main() -> None:
     watchlist = load_watchlist()
     cache = load_cache()
 
+    rules_cfg = load_rules_config()
+    liquidity_top_n = int(rules_cfg.get("discipline", {}).get("liquidity_top_n", 100))
+
     all_sector_tickers: List[str] = []
     for sec in FIXED_SECTORS:
         for t in sec["tickers"]:
             if t not in all_sector_tickers:
                 all_sector_tickers.append(t)
 
-    all_tickers = list(all_sector_tickers)
-    for w in watchlist:
-        if w not in all_tickers:
-            all_tickers.append(w)
-
-    # 1. 官方盤後全市場行情 & 大盤指數
+    # 1. 官方盤後全市場行情 & 大盤指數（先抓全市場再挑流動性前 100 檔普通股）
     twse_date, twse_quotes = fetch_twse_daily_all()
     tpex_date, tpex_quotes = fetch_tpex_daily_all()
     indices_today = fetch_twse_tpex_indices()
     market_summary = fetch_official_market_summary(twse_quotes, tpex_quotes)
+
+    liquidity_top100 = select_liquidity_top_n(twse_quotes, tpex_quotes, top_n=liquidity_top_n)
+    if liquidity_top100:
+        cache["liquidity_top100"] = liquidity_top100
+    else:
+        liquidity_top100 = [str(c) for c in cache.get("liquidity_top100", []) if re.fullmatch(r"[1-9]\d{3}", str(c))]
+    liquidity_set = set(liquidity_top100)
+
+    # 合併去重：固定族群池（103檔，廣度分母不變）+ 市場流動性前 100 檔 + 個人自選
+    all_tickers = list(all_sector_tickers)
+    seen_tickers = set(all_tickers)
+    for t in liquidity_top100:
+        if t not in seen_tickers:
+            all_tickers.append(t)
+            seen_tickers.add(t)
+    for w in watchlist:
+        if w not in seen_tickers:
+            all_tickers.append(w)
+            seen_tickers.add(w)
 
     # 1b. FinMind 優先；無 Token / 失敗 / 落後則自動切換官方 TWSE/TPEX
     fm_client = FinMindClient(os.environ.get("FINMIND_TOKEN"))
@@ -1820,7 +1923,7 @@ def main() -> None:
     ref_date = dt.date.fromisoformat(today_iso)
     print(
         f"交易日來源：{'FinMind ' + str(finmind_date) if use_finmind else '官方 TWSE/TPEX ' + str(official_date)}"
-        f"（決定交易日 {today_iso}、FinMind 覆蓋 {len(finmind_quotes)}/{len(all_tickers)} 檔）"
+        f"（決定交易日 {today_iso}、追蹤池 {len(all_tickers)} 檔 = 固定族群 {len(all_sector_tickers)} + 流動性前{len(liquidity_top100)}去重、FinMind 覆蓋 {len(finmind_quotes)}/{len(all_tickers)} 檔）"
     )
 
     # 2. 更新並自動回補大盤指數歷史快取（TWII 至少 60 交易日以確保 20MA 永遠可算）
@@ -1914,6 +2017,7 @@ def main() -> None:
     names_cache = cache.setdefault("names", {})
     markets_cache = cache.setdefault("markets", {})
 
+    official_hist_backfilled = 0
     for t in all_tickers:
         q = None
         if t in twse_quotes:
@@ -1940,6 +2044,15 @@ def main() -> None:
                     markets_cache[t] = "TPEX"
             if fetched:
                 existing = merge_bars_batch(existing, fetched)
+        elif len(existing) < 25:
+            # 無 yfinance 環境時以官方 STOCK_DAY / TPEx tradingStock 回補近 2 個月（約 40 交易日）供 20MA/ATR14/OBV20MA
+            if mkt == "TPEX":
+                fetched_off = fetch_tpex_official_stock_history(t, ref_date, months=2)
+            else:
+                fetched_off = fetch_twse_official_stock_history(t, ref_date, months=2)
+            if fetched_off:
+                existing = merge_bars_batch(existing, fetched_off)
+                official_hist_backfilled += 1
 
         merge_q = finmind_quotes.get(t) or q
         if merge_q and merge_q.get("date"):
@@ -1947,8 +2060,10 @@ def main() -> None:
 
         bars_cache[t] = existing
 
-    # 4. 抓取官方免費基本面/籌碼/注意處置 + 三大法人多日歷史自動回補 + FinMind 補齊
-    rules_cfg = load_rules_config()
+    if official_hist_backfilled > 0:
+        print(f"官方歷史 K 棒回補完成：新增補齊 {official_hist_backfilled} 檔近 2 個月日線（供 20MA/OBV20MA）")
+
+    # 4. 抓取官方免費基本面/籌碼/注意處置 + 三大法人多日歷史自動回補 + FinMind 補齊（限固定族群與自選省額度）
     meta_map = fetch_official_stock_metadata(all_tickers)
     trading_dates = [b[0] for b in mkt_bars_cache.get("TWII", [])][-120:]
     insti_history, _trust_history = backfill_insti_history(
@@ -1961,7 +2076,19 @@ def main() -> None:
     )
     sorted_insti_dates = sorted([d for d in insti_history.keys() if d <= today_iso])
 
-    fm_map = enrich_with_finmind(fm_client, all_tickers, cache, meta_map, today_iso)
+    finmind_core_tickers = list(all_sector_tickers) + [w for w in watchlist if w not in all_sector_tickers]
+    fm_map = enrich_with_finmind(fm_client, finmind_core_tickers, cache, meta_map, today_iso)
+    for t in all_tickers:
+        if t not in fm_map:
+            fm_map[t] = {
+                "broker_diff_1d": None,
+                "broker_diff_5d": None,
+                "chip_concentration_5d": None,
+                "gross_margin_pct": None,
+                "operating_margin_pct": None,
+                "fin_quarter": None,
+                "finmind_note": "流動性擴充池（免耗 FinMind 額度）",
+            }
     save_cache(cache)
 
     # 5. 計算全體個股指標
@@ -1969,7 +2096,7 @@ def main() -> None:
     for t in all_tickers:
         mkt = markets_cache.get(t, "TWSE")
         mkt_bars = mkt_bars_cache.get("TWOII" if mkt == "TPEX" else "TWII", [])
-        stocks_out[t] = compute_stock_indicators(
+        st = compute_stock_indicators(
             code=t,
             name=names_cache.get(t, t),
             market=mkt,
@@ -1980,6 +2107,8 @@ def main() -> None:
             insti_history=insti_history,
             sorted_insti_dates=sorted_insti_dates,
         )
+        st["in_liquidity_top100"] = t in liquidity_set
+        stocks_out[t] = st
 
     # 6. 計算 15 個固定族群統計 + 族群內 10D/30D 前 3 名
     sectors_out: List[Dict[str, Any]] = []
@@ -2104,10 +2233,15 @@ def main() -> None:
         )
 
     # 7. 依統一 rules_config 篩選三組法人籌碼池（C 雙共振 / D 三法人遞補 / B 純外資不含自營）
-    #    正式池：連買 ≥ 3 日；備選池：連買 = 2 日（標註 backup）；同層依 OBV 優先（翻多加分 > 多頭 > 低檔回升 > 持續空頭降優先）再依買超金額排序
+    #    正式池：連買 ≥ 3 日；備選池：連買 = 2 日（標註 backup）
+    #    【OBV 硬過濾】：籌碼跳出後必須先過 OBV 過濾（OBV 持續空頭 bear_persist 或無 OBV 資料直接剔除不顯示，不硬湊）
     min_days = int(rules_cfg.get("discipline", {}).get("consec_buy_min_days", 3))
     backup_min_days = int(rules_cfg.get("discipline", {}).get("consec_buy_backup_min_days", 2))
     pool_export_cap = 20
+
+    def passes_obv_hard_filter(s: Dict[str, Any]) -> bool:
+        tag = s.get("obv_filter_tag")
+        return tag in ("bull_turn", "bull_above", "neutral_recover")
 
     def obv_priority_rank(s: Dict[str, Any]) -> int:
         tag = s.get("obv_filter_tag")
@@ -2117,9 +2251,7 @@ def main() -> None:
             return 1
         if tag == "neutral_recover":
             return 2
-        if tag is None:
-            return 3
-        return 4  # bear_persist（OBV 持續空頭降優先）
+        return 4
 
     def build_pick_record(s: Dict[str, Any], rank: int, mode: str, tier: str = "primary") -> Dict[str, Any]:
         return {
@@ -2131,6 +2263,7 @@ def main() -> None:
             "name": s["name"],
             "market": s["market"],
             "sectors": s.get("sectors", []),
+            "in_liquidity_top100": bool(s.get("in_liquidity_top100")),
             "close": s["close"],
             "change_pct": s.get("change_pct"),
             "ema3": s.get("ema3"),
@@ -2141,6 +2274,8 @@ def main() -> None:
             "atr14_pct": s.get("atr14_pct"),
             "structural_stop_price": s.get("structural_stop_price"),
             "upper_shadow_rate_pct": s.get("upper_shadow_rate_pct"),
+            "today_upper_shadow_pct": s.get("today_upper_shadow_pct"),
+            "upper_shadow_no_chase": bool(s.get("upper_shadow_no_chase")),
             "obv_status": s.get("obv_status"),
             "obv_dir_5d": s.get("obv_dir_5d"),
             "obv_filter_tag": s.get("obv_filter_tag"),
@@ -2163,21 +2298,25 @@ def main() -> None:
             "is_attention": s.get("meta", {}).get("is_attention"),
         }
 
-    def screen_mode_pool(days_key: str, amt_key: str, mode: str) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], List[Dict[str, Any]]]:
-        primary_raw = [
+    def screen_mode_pool(days_key: str, amt_key: str, mode: str) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], List[Dict[str, Any]], int]:
+        primary_chip = [
             s for s in stocks_out.values()
             if s["has_data"]
             and s.get("close") is not None
             and (s.get(days_key) or 0) >= min_days
             and (s.get(amt_key) or 0) > 0
         ]
-        backup_raw = [
+        backup_chip = [
             s for s in stocks_out.values()
             if s["has_data"]
             and s.get("close") is not None
             and backup_min_days <= (s.get(days_key) or 0) < min_days
             and (s.get(amt_key) or 0) > 0
         ]
+        primary_raw = [s for s in primary_chip if passes_obv_hard_filter(s)]
+        backup_raw = [s for s in backup_chip if passes_obv_hard_filter(s)]
+        obv_excluded = (len(primary_chip) - len(primary_raw)) + (len(backup_chip) - len(backup_raw))
+
         primary_raw.sort(key=lambda x: (obv_priority_rank(x), -(x.get(amt_key) or 0.0)))
         backup_raw.sort(key=lambda x: (obv_priority_rank(x), -(x.get(amt_key) or 0.0)))
         combined: List[Dict[str, Any]] = []
@@ -2189,18 +2328,18 @@ def main() -> None:
             if len(combined) >= pool_export_cap:
                 break
             combined.append(build_pick_record(s, len(combined) + 1, mode, "backup"))
-        return primary_raw, backup_raw, combined
+        return primary_raw, backup_raw, combined, obv_excluded
 
-    # Mode C: 雙共振（投信 + 外資不含自營同步連買 ≥ 3 日；2 日標備選）
-    mode_c_primary, mode_c_backup, mode_c_picks = screen_mode_pool(
+    # Mode C: 雙共振（投信 + 外資不含自營同步連買 ≥ 3 日；2 日標備選；OBV 持續空頭直接剔除）
+    mode_c_primary, mode_c_backup, mode_c_picks, mode_c_obv_excl = screen_mode_pool(
         "dual_consec_buy_days", "dual_net_buy_million", "C"
     )
-    # Mode D: 三法人合計連買 ≥ 3 日（2 日標備選；供 C 不足時遞補）
-    mode_d_primary, mode_d_backup, mode_d_picks = screen_mode_pool(
+    # Mode D: 三法人合計連買 ≥ 3 日（2 日標備選；OBV 持續空頭直接剔除；供 C 不足時遞補）
+    mode_d_primary, mode_d_backup, mode_d_picks, mode_d_obv_excl = screen_mode_pool(
         "inst_total_consec_buy_days", "inst_total_net_buy_million", "D"
     )
-    # Mode B: 純外資（不含自營）連買 ≥ 3 日（2 日標備選；紅燈月線下專屬）
-    mode_b_primary, mode_b_backup, mode_b_picks = screen_mode_pool(
+    # Mode B: 純外資（不含自營）連買 ≥ 3 日（2 日標備選；OBV 持續空頭直接剔除；紅燈月線下專屬最多顯示 3 檔）
+    mode_b_primary, mode_b_backup, mode_b_picks, mode_b_obv_excl = screen_mode_pool(
         "foreign_consec_buy_days", "foreign_net_buy_million", "B"
     )
 
@@ -2286,7 +2425,7 @@ def main() -> None:
     curr_rule = rules_cfg.get("regimes", DEFAULT_RULES_CONFIG["regimes"]).get(
         curr_light, DEFAULT_RULES_CONFIG["regimes"]["unknown"]
     )
-    pick_limit = int(curr_rule.get("pick_limit", 10))
+    pick_limit = int(curr_rule.get("pick_limit", 3 if curr_light in ("red", "unknown") else 10))
 
     active_watch_picks: List[Dict[str, Any]] = []
     if curr_light in ("red", "unknown"):
@@ -2295,7 +2434,7 @@ def main() -> None:
         ]
     else:
         used_codes = set()
-        # 正式池（≥3日）優先：C 正式 -> D 正式 -> C 備選 -> D 備選
+        # 正式池（≥3日）優先：C 正式 -> D 正式 -> C 備選 -> D 備選（皆已過 OBV 硬過濾）
         ordered_candidates = (
             [p for p in mode_c_picks if not p.get("is_backup")]
             + [p for p in mode_d_picks if not p.get("is_backup")]
@@ -2314,13 +2453,15 @@ def main() -> None:
     fallback_mode = "finmind_and_official" if use_finmind else "official_t86_mi_index_fallback"
 
     output_payload = {
-        "schema_version": 5,
+        "schema_version": 6,
         "status": "ok" if valid_stock_count > 0 else "no_market_data",
         "last_updated_taipei": now_tpe.strftime("%Y-%m-%d %H:%M:%S"),
         "trade_date": today_iso,
         "trading_dates": trading_dates,
         "data_integrity": {
             "total_tracked_tickers": len(all_tickers),
+            "fixed_sector_tickers": len(all_sector_tickers),
+            "liquidity_top100_tickers": len(liquidity_top100),
             "valid_price_tickers": valid_stock_count,
             "missing_price_tickers": [t for t, s in stocks_out.items() if not s["has_data"]],
             "twse_source": "ok" if twse_quotes else "unavailable",
@@ -2361,6 +2502,9 @@ def main() -> None:
             "D_backup": len(mode_d_backup),
             "B_primary": len(mode_b_primary),
             "B_backup": len(mode_b_backup),
+            "C_obv_excluded": mode_c_obv_excl,
+            "D_obv_excluded": mode_d_obv_excl,
+            "B_obv_excluded": mode_b_obv_excl,
         },
         "top3_trust_picks": top3_trust_picks,
         "trust_qualified_count": len(trust_qualified),
@@ -2374,13 +2518,11 @@ def main() -> None:
     OUTPUT_PUBLIC_PATH.parent.mkdir(parents=True, exist_ok=True)
     OUTPUT_PUBLIC_PATH.write_text(text, encoding="utf-8")
     print(
-        f"完成！交易日 {today_iso} | TWII={twii_summary['close']} vs 20MA={twii_summary['ma20']} "
-        f"| 燈號={twii_summary['traffic_light']} | 櫃買相對強弱5D={twoii_summary['vs_twii_5d_pct']}% "
-        f"| 0050={etf0050_summary['close']} ({len(etf0050_summary['history'])}日) "
-        f"| 法人歷史={len(sorted_insti_dates)}日 "
-        f"| C雙共振={len(mode_c_primary)}正式+{len(mode_c_backup)}備選 / "
-        f"D三法人={len(mode_d_primary)}正式+{len(mode_d_backup)}備選 / "
-        f"B純外資={len(mode_b_primary)}正式+{len(mode_b_backup)}備選 "
+        f"完成！交易日 {today_iso} | 追蹤池={len(all_tickers)}檔(固定{len(all_sector_tickers)}+流動性前{len(liquidity_top100)}去重) "
+        f"| TWII={twii_summary['close']} vs 20MA={twii_summary['ma20']} | 燈號={twii_summary['traffic_light']} "
+        f"| C雙共振={len(mode_c_primary)}正+{len(mode_c_backup)}備(OBV剔除{mode_c_obv_excl}) / "
+        f"D三法人={len(mode_d_primary)}正+{len(mode_d_backup)}備(OBV剔除{mode_d_obv_excl}) / "
+        f"B純外資={len(mode_b_primary)}正+{len(mode_b_backup)}備(OBV剔除{mode_b_obv_excl}) "
         f"| 觀察池({len(active_watch_picks)}檔)={[p['mode'] + ('備' if p.get('is_backup') else '') + ':' + p['code'] + p['name'] for p in active_watch_picks]}"
     )
 
