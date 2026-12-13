@@ -23,7 +23,10 @@ import {
   FullExitPayload,
   HoldingsBlueprintSection,
 } from './components/discipline/HoldingsBlueprintSection';
-import { MarketTemperaturePanel } from './components/discipline/MarketTemperaturePanel';
+import {
+  MarketTemperaturePanel,
+  TemperatureFeedback,
+} from './components/discipline/MarketTemperaturePanel';
 import { MarketTrafficLightBar } from './components/discipline/MarketTrafficLightBar';
 import { Top3TrustWatchPool } from './components/discipline/Top3TrustWatchPool';
 import { BUILTIN_BOSS_QUOTES } from './constants/warroomRules';
@@ -102,7 +105,7 @@ export default function App() {
   );
   const [tempPanelOpen, setTempPanelOpen] = useState<boolean>(false);
   const [tempSaving, setTempSaving] = useState<boolean>(false);
-  const [tempStatusMsg, setTempStatusMsg] = useState<string>('');
+  const [tempFeedback, setTempFeedback] = useState<TemperatureFeedback | null>(null);
 
   const userStateRef = useRef<UserWarRoomState>(userState);
   const levelTimersRef = useRef<Record<string, number>>({});
@@ -157,9 +160,20 @@ export default function App() {
     void loadMarketTemperatures().then((res) => {
       if (res.quotaExceeded) {
         setCloudQuotaFallback(true);
+        setTempFeedback({
+          type: 'warning',
+          text: 'Firestore 每日額度已達上限，市場溫度改讀本機瀏覽器快取。',
+        });
         return;
       }
-      if (!res.offline && !res.errorMessage) {
+      if (res.errorMessage) {
+        setTempFeedback({
+          type: 'error',
+          text: `讀取雲端市場溫度失敗：${res.errorMessage}`,
+        });
+        return;
+      }
+      if (!res.offline) {
         setMarketTemps(res.entries);
         saveLocalTemperatures(res.entries);
       }
@@ -379,42 +393,97 @@ export default function App() {
 
   const handleSaveMarketTemp = async (entry: MarketTemperatureEntry): Promise<boolean> => {
     setTempSaving(true);
-    setTempStatusMsg('');
+    setTempFeedback(null);
     const nextList = [entry, ...marketTemps.filter((item) => item.date !== entry.date)].sort(
       (a, b) => b.date.localeCompare(a.date),
     );
-    setMarketTemps(nextList);
-    saveLocalTemperatures(nextList);
 
-    if (fbUser && !cloudQuotaFallback) {
-      const res = await saveMarketTemperatureEntry(fbUser.uid, entry);
-      applyCloudWriteResult(res, `已同步 ${entry.date} 市場溫度`);
-      if (res.ok) {
-        setTempStatusMsg(`已儲存 ${entry.date} 市場溫度並同步至 Firebase。`);
-      } else if (res.quotaExceeded) {
-        setTempStatusMsg(`Firestore 額度超限，已改存本機瀏覽器（${entry.date}）。`);
-      } else if (res.offline) {
-        setTempStatusMsg(`目前離線，已暫存於本機（${entry.date}）。`);
-      } else {
-        setTempStatusMsg(res.errorMessage || '雲端寫入失敗，已暫存於本機。');
+    try {
+      if (fbUser && !cloudQuotaFallback) {
+        const res = await saveMarketTemperatureEntry(fbUser.uid, entry);
+        applyCloudWriteResult(res, `已同步 ${entry.date} 市場溫度`);
+        if (res.ok) {
+          setMarketTemps(nextList);
+          saveLocalTemperatures(nextList);
+          setTempFeedback({
+            type: 'success',
+            text: `已儲存 ${entry.date} 市場溫度（台股 ${entry.twTemp}）並同步至 Firebase。`,
+          });
+          return true;
+        }
+        if (res.quotaExceeded || res.offline) {
+          setMarketTemps(nextList);
+          saveLocalTemperatures(nextList);
+          setTempFeedback({
+            type: 'warning',
+            text:
+              res.errorMessage ||
+              `雲端暫時無法寫入，已改存本機瀏覽器（${entry.date}）。`,
+          });
+          return true;
+        }
+        setTempFeedback({
+          type: 'error',
+          text: res.errorMessage || '寫入 Firebase 失敗（未知錯誤），請重試。',
+        });
+        return false;
       }
-    } else {
-      setTempStatusMsg(`已儲存 ${entry.date} 市場溫度至本機紀錄。`);
+
+      setMarketTemps(nextList);
+      saveLocalTemperatures(nextList);
+      setTempFeedback({
+        type: 'warning',
+        text: `已儲存 ${entry.date} 市場溫度至本機瀏覽器（目前為本機模式）。`,
+      });
+      return true;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setTempFeedback({
+        type: 'error',
+        text: `儲存市場溫度時發生異常：${msg}`,
+      });
+      return false;
+    } finally {
+      setTempSaving(false);
     }
-    setTempSaving(false);
-    return true;
   };
 
   const handleDeleteMarketTemp = async (date: string): Promise<void> => {
+    setTempFeedback(null);
     const nextList = marketTemps.filter((item) => item.date !== date);
-    setMarketTemps(nextList);
-    saveLocalTemperatures(nextList);
-    if (fbUser && !cloudQuotaFallback) {
-      const res = await deleteMarketTemperatureEntry(date);
-      applyCloudWriteResult(res, `已刪除 ${date} 溫度紀錄`);
-      setTempStatusMsg(res.ok ? `已從雲端刪除 ${date} 紀錄。` : res.errorMessage || '雲端刪除失敗。');
-    } else {
-      setTempStatusMsg(`已從本機移除 ${date} 紀錄。`);
+    try {
+      if (fbUser && !cloudQuotaFallback) {
+        const res = await deleteMarketTemperatureEntry(date);
+        applyCloudWriteResult(res, `已刪除 ${date} 溫度紀錄`);
+        if (!res.ok && !res.quotaExceeded && !res.offline) {
+          setTempFeedback({
+            type: 'error',
+            text: res.errorMessage || `刪除 ${date} 紀錄失敗。`,
+          });
+          return;
+        }
+        setMarketTemps(nextList);
+        saveLocalTemperatures(nextList);
+        setTempFeedback({
+          type: res.ok ? 'success' : 'warning',
+          text: res.ok
+            ? `已從 Firebase 刪除 ${date} 市場溫度紀錄。`
+            : res.errorMessage || `已從本機移除 ${date} 紀錄。`,
+        });
+        return;
+      }
+      setMarketTemps(nextList);
+      saveLocalTemperatures(nextList);
+      setTempFeedback({
+        type: 'success',
+        text: `已從本機移除 ${date} 紀錄。`,
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setTempFeedback({
+        type: 'error',
+        text: `刪除 ${date} 紀錄失敗：${msg}`,
+      });
     }
   };
 
@@ -831,7 +900,7 @@ export default function App() {
                 currentEmail={fbUser?.email ?? null}
                 cloudQuotaFallback={cloudQuotaFallback}
                 saving={tempSaving}
-                statusMessage={tempStatusMsg}
+                feedback={tempFeedback}
                 onSignInGoogle={() => void handleSignInGoogle()}
                 onSaveEntry={handleSaveMarketTemp}
                 onDeleteEntry={handleDeleteMarketTemp}

@@ -13,6 +13,7 @@ import {
 } from 'firebase/firestore';
 import {
   OperationType,
+  auth,
   db,
   handleFirestoreError,
   isOfflineError,
@@ -94,6 +95,36 @@ function sanitizeWatchlist(list: string[]): string[] {
     .slice(0, 50);
 }
 
+function formatFirestoreErrorZh(err: unknown, op: OperationType): string {
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err
+      ? String((err as { code?: unknown }).code).toLowerCase()
+      : '';
+  const msg = err instanceof Error ? err.message : String(err);
+  const msgLower = msg.toLowerCase();
+
+  if (code.includes('permission-denied') || msgLower.includes('insufficient permissions')) {
+    if (!auth.currentUser) {
+      return '尚未登入或登入階段已過期，請重新點擊 Google 登入後再儲存。';
+    }
+    if (auth.currentUser.emailVerified === false) {
+      return '目前帳號 Email 尚未通過驗證，Firestore 安全規則拒絕寫入。';
+    }
+    return `Firestore 權限拒絕（${op} / permission-denied）：請確認此紀錄為本人建立或管理員帳號，且各欄位符合格式限制。`;
+  }
+  if (code.includes('invalid-argument') || msgLower.includes('invalid-argument')) {
+    return '資料格式不符 Firestore 規定，請檢查數值範圍與字數後重試。';
+  }
+  if (code.includes('failed-precondition') || msgLower.includes('failed-precondition')) {
+    return 'Firestore 操作前置條件未就緒（failed-precondition），請稍後再試。';
+  }
+  if (code.includes('unauthenticated')) {
+    return '登入憑證無效或已過期，請重新登入 Google 後再試。';
+  }
+  const detail = code || msg.slice(0, 100);
+  return `Firestore 操作失敗（${detail}），請稍後再試。`;
+}
+
 function mapCloudError(
   err: unknown,
   op: OperationType,
@@ -110,16 +141,17 @@ function mapCloudError(
     return {
       ok: false,
       offline: true,
-      errorMessage: '目前網路離線，暫存於本機瀏覽器。',
+      errorMessage: '目前網路離線或無法連線至 Firestore，暫存於本機瀏覽器。',
     };
   }
+  const friendlyMessage = formatFirestoreErrorZh(err, op);
   // Log structured diagnostic info per firebase-integration-rpc contract without crashing user flow
   try {
     handleFirestoreError(err, op, path);
-  } catch (wrapped) {
+  } catch {
     return {
       ok: false,
-      errorMessage: wrapped instanceof Error ? wrapped.message : String(wrapped),
+      errorMessage: friendlyMessage,
     };
   }
 }
@@ -720,14 +752,15 @@ export async function loadMarketTemperatures(): Promise<LoadedTemperaturesResult
     if (isOfflineError(err)) {
       return { entries: [], quotaExceeded: false, offline: true };
     }
+    const friendly = formatFirestoreErrorZh(err, OperationType.LIST);
     try {
       handleFirestoreError(err, OperationType.LIST, path);
-    } catch (wrapped) {
+    } catch {
       return {
         entries: [],
         quotaExceeded: false,
         offline: false,
-        errorMessage: wrapped instanceof Error ? wrapped.message : String(wrapped),
+        errorMessage: friendly,
       };
     }
   }
@@ -744,9 +777,9 @@ export async function saveMarketTemperatureEntry(
   const hasDrawdown60d = entry.drawdown60dPct !== null && Number.isFinite(entry.drawdown60dPct);
 
   const mutableFields = {
-    twTemp: Number(clampNum(entry.twTemp, 0, 100, 0).toFixed(1)),
+    twTemp: Number(clampNum(entry.twTemp, 0, 100, 0).toFixed(2)),
     hasUsTemp,
-    usTemp: hasUsTemp ? Number(clampNum(entry.usTemp!, 0, 100, 0).toFixed(1)) : 0,
+    usTemp: hasUsTemp ? Number(clampNum(entry.usTemp!, 0, 100, 0).toFixed(2)) : 0,
     hasDrawdown60d,
     drawdown60dPct: hasDrawdown60d
       ? Number(clampNum(entry.drawdown60dPct!, -100, 100, 0).toFixed(2))
@@ -757,9 +790,16 @@ export async function saveMarketTemperatureEntry(
     updatedAt: serverTimestamp(),
   };
 
+  let existsInCloud = false;
   try {
     const existingSnap = await getDoc(ref);
-    if (existingSnap.exists()) {
+    existsInCloud = existingSnap.exists();
+  } catch (err) {
+    return mapCloudError(err, OperationType.GET, path);
+  }
+
+  try {
+    if (existsInCloud) {
       await updateDoc(ref, mutableFields);
     } else {
       await setDoc(ref, {
@@ -772,7 +812,7 @@ export async function saveMarketTemperatureEntry(
     }
     return { ok: true };
   } catch (err) {
-    return mapCloudError(err, OperationType.WRITE, path);
+    return mapCloudError(err, existsInCloud ? OperationType.UPDATE : OperationType.CREATE, path);
   }
 }
 

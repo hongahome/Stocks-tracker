@@ -1,8 +1,13 @@
 import React, { useMemo, useState } from 'react';
-import { Pencil, Plus, Thermometer, Trash2, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Pencil, Plus, Thermometer, Trash2, X } from 'lucide-react';
 import { FIXED_SECTORS_META } from '../../constants/warroomRules';
 import { MarketTemperatureEntry } from '../../types/warroom';
 import { evaluateMarketTemperature, getTodayTaipeiIso } from '../../utils/disciplineCalc';
+
+export interface TemperatureFeedback {
+  type: 'success' | 'error' | 'warning';
+  text: string;
+}
 
 interface MarketTemperaturePanelProps {
   entries: MarketTemperatureEntry[];
@@ -12,7 +17,7 @@ interface MarketTemperaturePanelProps {
   currentEmail: string | null;
   cloudQuotaFallback: boolean;
   saving: boolean;
-  statusMessage: string;
+  feedback: TemperatureFeedback | null;
   onSignInGoogle: () => void;
   onSaveEntry: (entry: MarketTemperatureEntry) => Promise<boolean>;
   onDeleteEntry: (date: string) => Promise<void>;
@@ -22,6 +27,22 @@ interface MarketTemperaturePanelProps {
 const SECTOR_PRESETS = FIXED_SECTORS_META.map((s) => s.name);
 const ADMIN_EMAIL = 'hongahome@gmail.com';
 
+function splitCustomSectors(raw: string): string[] {
+  return raw
+    .split(/[/、,，\n]+/)
+    .map((s) => s.trim().slice(0, 40))
+    .filter((s) => s.length > 0);
+}
+
+function mergeUpTo3(existing: string[], incoming: string[]): string[] {
+  const out = [...existing];
+  for (const item of incoming) {
+    if (out.length >= 3) break;
+    if (!out.includes(item)) out.push(item);
+  }
+  return out.slice(0, 3);
+}
+
 export const MarketTemperaturePanel: React.FC<MarketTemperaturePanelProps> = ({
   entries,
   defaultDate,
@@ -30,7 +51,7 @@ export const MarketTemperaturePanel: React.FC<MarketTemperaturePanelProps> = ({
   currentEmail,
   cloudQuotaFallback,
   saving,
-  statusMessage,
+  feedback,
   onSignInGoogle,
   onSaveEntry,
   onDeleteEntry,
@@ -94,19 +115,18 @@ export const MarketTemperaturePanel: React.FC<MarketTemperaturePanelProps> = ({
 
   const handleAddCustomSector = (target: 'leading' | 'lagging') => {
     const raw = target === 'leading' ? customLeading : customLagging;
-    const clean = raw.trim().slice(0, 40);
-    if (!clean) return;
+    const parts = splitCustomSectors(raw);
+    if (parts.length === 0) return;
+
     if (target === 'leading') {
-      if (!leadingSectors.includes(clean) && leadingSectors.length < 3) {
-        setLeadingSectors((prev) => [...prev, clean]);
-        setLaggingSectors((prev) => prev.filter((s) => s !== clean));
-      }
+      const nextLead = mergeUpTo3(leadingSectors, parts);
+      setLeadingSectors(nextLead);
+      setLaggingSectors((prev) => prev.filter((s) => !nextLead.includes(s)));
       setCustomLeading('');
     } else {
-      if (!laggingSectors.includes(clean) && laggingSectors.length < 3) {
-        setLaggingSectors((prev) => [...prev, clean]);
-        setLeadingSectors((prev) => prev.filter((s) => s !== clean));
-      }
+      const nextLag = mergeUpTo3(laggingSectors, parts);
+      setLaggingSectors(nextLag);
+      setLeadingSectors((prev) => prev.filter((s) => !nextLag.includes(s)));
       setCustomLagging('');
     }
   };
@@ -118,6 +138,8 @@ export const MarketTemperaturePanel: React.FC<MarketTemperaturePanelProps> = ({
     setDrawdownStr(item.drawdown60dPct !== null ? String(item.drawdown60dPct) : '');
     setLeadingSectors(item.leadingSectors.slice(0, 3));
     setLaggingSectors(item.laggingSectors.slice(0, 3));
+    setCustomLeading('');
+    setCustomLagging('');
     setNote(item.note || '');
     setFormError('');
   };
@@ -139,45 +161,54 @@ export const MarketTemperaturePanel: React.FC<MarketTemperaturePanelProps> = ({
     e.preventDefault();
     setFormError('');
 
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-      setFormError('請選擇正確的日期（YYYY-MM-DD）。');
+    const cleanDate = date.trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(cleanDate)) {
+      setFormError('請選擇正確的日期（格式 YYYY-MM-DD）。');
       return;
     }
 
-    const twNum = Number(twTempStr);
+    const twNum = Number(twTempStr.trim());
     if (twTempStr.trim() === '' || !Number.isFinite(twNum) || twNum < 0 || twNum > 100) {
-      setFormError('台股溫度須為 0 到 100 之間的數字。');
+      setFormError('台股溫度為必填，且須為 0 到 100 之間的數字。');
       return;
     }
 
     let usNum: number | null = null;
     if (usTempStr.trim() !== '') {
-      const parsed = Number(usTempStr);
+      const parsed = Number(usTempStr.trim());
       if (!Number.isFinite(parsed) || parsed < 0 || parsed > 100) {
         setFormError('美股溫度若填寫，須為 0 到 100 之間的數字（無資料請留空）。');
         return;
       }
-      usNum = Number(parsed.toFixed(1));
+      usNum = Number(parsed.toFixed(2));
     }
 
     let ddNum: number | null = null;
     if (drawdownStr.trim() !== '') {
-      const parsed = Number(drawdownStr);
+      const cleanedDd = drawdownStr.trim().replace(/%$/, '');
+      const parsed = Number(cleanedDd);
       if (!Number.isFinite(parsed) || parsed < -100 || parsed > 100) {
-        setFormError('60日高點回撤% 須介於 -100 到 100（無資料請留空）。');
+        setFormError('60日高點回撤% 須介於 -100 到 100 之間（例如 -26.11，無資料請留空）。');
         return;
       }
       ddNum = Number(parsed.toFixed(2));
     }
 
+    // 若使用者在自訂族群欄位打字後忘了點「加入」，送出時自動納入（支援 /、頓號、逗號分隔）
+    const finalLeading = mergeUpTo3(leadingSectors, splitCustomSectors(customLeading));
+    const finalLagging = mergeUpTo3(
+      laggingSectors.filter((s) => !finalLeading.includes(s)),
+      splitCustomSectors(customLagging).filter((s) => !finalLeading.includes(s)),
+    );
+
     const ok = await onSaveEntry({
-      id: date,
-      date,
-      twTemp: Number(twNum.toFixed(1)),
+      id: cleanDate,
+      date: cleanDate,
+      twTemp: Number(twNum.toFixed(2)),
       usTemp: usNum,
       drawdown60dPct: ddNum,
-      leadingSectors: leadingSectors.slice(0, 3),
-      laggingSectors: laggingSectors.slice(0, 3),
+      leadingSectors: finalLeading,
+      laggingSectors: finalLagging,
       note: note.trim().slice(0, 300),
       authorUid: currentUid ?? undefined,
     });
@@ -228,15 +259,14 @@ export const MarketTemperaturePanel: React.FC<MarketTemperaturePanelProps> = ({
         </button>
       </div>
 
-      {/* 輸入表單區（登入後可填寫並寫入 Firebase） */}
+      {/* 輸入表單區（登入後可填寫並寫入 Firebase；關閉瀏覽器原生驗證，統一顯示中文驗證與錯誤訊息） */}
       {canWrite ? (
-        <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+        <form noValidate onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div>
               <label className="block text-[11px] font-medium text-slate-500 mb-1">日期 *</label>
               <input
                 type="date"
-                required
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
                 className="w-full px-3 py-2 text-xs font-mono rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
@@ -254,13 +284,12 @@ export const MarketTemperaturePanel: React.FC<MarketTemperaturePanelProps> = ({
               </label>
               <input
                 type="number"
-                required
                 min={0}
                 max={100}
-                step="0.1"
+                step="any"
                 value={twTempStr}
                 onChange={(e) => setTwTempStr(e.target.value)}
-                placeholder="例如 32.5"
+                placeholder="例如 12 或 32.5"
                 className="w-full px-3 py-2 text-xs font-mono tabular-nums rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
               />
             </div>
@@ -273,7 +302,7 @@ export const MarketTemperaturePanel: React.FC<MarketTemperaturePanelProps> = ({
                 type="number"
                 min={0}
                 max={100}
-                step="0.1"
+                step="any"
                 value={usTempStr}
                 onChange={(e) => setUsTempStr(e.target.value)}
                 placeholder="無數據留空"
@@ -283,16 +312,16 @@ export const MarketTemperaturePanel: React.FC<MarketTemperaturePanelProps> = ({
 
             <div>
               <label className="block text-[11px] font-medium text-slate-500 mb-1">
-                60日高點回撤 %（選填）
+                60日高點回撤 %（選填，支援小數點兩位）
               </label>
               <input
                 type="number"
                 min={-100}
                 max={100}
-                step="0.1"
+                step="any"
                 value={drawdownStr}
                 onChange={(e) => setDrawdownStr(e.target.value)}
-                placeholder="例如 -7.2"
+                placeholder="例如 -26.11"
                 className="w-full px-3 py-2 text-xs font-mono tabular-nums rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100"
               />
             </div>
@@ -362,7 +391,7 @@ export const MarketTemperaturePanel: React.FC<MarketTemperaturePanelProps> = ({
               <div className="flex gap-1.5">
                 <input
                   type="text"
-                  maxLength={40}
+                  maxLength={120}
                   value={customLeading}
                   onChange={(e) => setCustomLeading(e.target.value)}
                   onKeyDown={(e) => {
@@ -371,7 +400,7 @@ export const MarketTemperaturePanel: React.FC<MarketTemperaturePanelProps> = ({
                       handleAddCustomSector('leading');
                     }
                   }}
-                  placeholder="或輸入其他領先族群名稱..."
+                  placeholder="輸入其他族群（可用 / 或逗號一次填 3 個）..."
                   disabled={leadingSectors.length >= 3}
                   className="flex-1 px-2.5 py-1.5 text-xs rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 disabled:opacity-50"
                 />
@@ -449,7 +478,7 @@ export const MarketTemperaturePanel: React.FC<MarketTemperaturePanelProps> = ({
               <div className="flex gap-1.5">
                 <input
                   type="text"
-                  maxLength={40}
+                  maxLength={120}
                   value={customLagging}
                   onChange={(e) => setCustomLagging(e.target.value)}
                   onKeyDown={(e) => {
@@ -458,7 +487,7 @@ export const MarketTemperaturePanel: React.FC<MarketTemperaturePanelProps> = ({
                       handleAddCustomSector('lagging');
                     }
                   }}
-                  placeholder="或輸入其他落後族群名稱..."
+                  placeholder="輸入其他族群（可用 / 或逗號一次填 3 個）..."
                   disabled={laggingSectors.length >= 3}
                   className="flex-1 px-2.5 py-1.5 text-xs rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 disabled:opacity-50"
                 />
@@ -514,24 +543,58 @@ export const MarketTemperaturePanel: React.FC<MarketTemperaturePanelProps> = ({
           </div>
 
           {formError && (
-            <div className="text-xs font-medium text-red-600 dark:text-red-400">{formError}</div>
+            <div
+              role="alert"
+              className="flex items-center gap-2 px-3.5 py-2.5 rounded-lg border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/30 text-xs font-medium text-red-700 dark:text-red-300"
+            >
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{formError}</span>
+            </div>
           )}
-          {statusMessage && (
-            <div className="text-xs text-slate-600 dark:text-slate-400">{statusMessage}</div>
+
+          {feedback && (
+            <div
+              role={feedback.type === 'error' ? 'alert' : 'status'}
+              className={`flex items-center gap-2 px-3.5 py-2.5 rounded-lg border text-xs font-medium ${
+                feedback.type === 'success'
+                  ? 'border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300'
+                  : feedback.type === 'warning'
+                    ? 'border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-200'
+                    : 'border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300'
+              }`}
+            >
+              {feedback.type === 'success' ? (
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+              ) : (
+                <AlertCircle className="w-4 h-4 shrink-0" />
+              )}
+              <span>{feedback.text}</span>
+            </div>
           )}
         </form>
       ) : (
-        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs">
-          <span className="text-slate-600 dark:text-slate-300">
-            未登入僅提供公開歷史溫度檢視；登入 Google 帳號後即可輸入每日 MSBK 市場溫度並同步至 Firebase。
-          </span>
-          <button
-            type="button"
-            onClick={onSignInGoogle}
-            className="px-3 py-1.5 font-semibold rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 hover:opacity-90 whitespace-nowrap"
-          >
-            Google 登入填寫
-          </button>
+        <div className="space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs">
+            <span className="text-slate-600 dark:text-slate-300">
+              未登入僅提供公開歷史溫度檢視；登入 Google 帳號後即可輸入每日 MSBK 市場溫度並同步至 Firebase。
+            </span>
+            <button
+              type="button"
+              onClick={onSignInGoogle}
+              className="px-3 py-1.5 font-semibold rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 hover:opacity-90 whitespace-nowrap"
+            >
+              Google 登入填寫
+            </button>
+          </div>
+          {feedback && feedback.type === 'error' && (
+            <div
+              role="alert"
+              className="flex items-center gap-2 px-3.5 py-2.5 rounded-lg border border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/30 text-xs font-medium text-red-700 dark:text-red-300"
+            >
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              <span>{feedback.text}</span>
+            </div>
+          )}
         </div>
       )}
 
