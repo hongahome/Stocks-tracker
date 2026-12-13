@@ -78,15 +78,20 @@ export interface SectorRankTag {
 
 export type TrafficLightState = 'green' | 'yellow' | 'red' | 'unknown';
 
+export type ScreeningMode = 'C' | 'D' | 'B';
+
 export interface Top3TrustPick {
   rank: number;
+  mode?: ScreeningMode;
   code: string;
   name: string;
   market: 'TWSE' | 'TPEX';
   sectors: string[];
   close: number;
   change_pct: number | null;
+  ema3?: number | null;
   ema5: number | null;
+  ma10?: number | null;
   low_5d: number | null;
   atr14: number | null;
   atr14_pct: number | null;
@@ -95,7 +100,18 @@ export interface Top3TrustPick {
   trust_consec_buy_days: number;
   trust_net_buy_million: number;
   trust_consec_buy_million: number | null;
+  foreign_consec_buy_days?: number;
+  foreign_net_buy_million?: number;
+  foreign_consec_buy_million?: number | null;
+  dual_consec_buy_days?: number;
+  dual_net_buy_million?: number;
+  dual_consec_buy_million?: number | null;
+  inst_total_consec_buy_days?: number;
+  inst_total_net_buy_million?: number;
+  inst_total_consec_buy_million?: number | null;
+  inst_foreign_net_lots?: number | null;
   inst_trust_net_lots: number | null;
+  inst_total_net_lots?: number | null;
   is_disposition: boolean | null;
   is_attention: boolean | null;
 }
@@ -131,7 +147,9 @@ export interface StockRecord {
   value_billion?: number | null;
   vol_ma5_lots?: number | null;
   mas?: Record<string, SmaMetric>;
+  ema3?: number | null;
   ema5?: number | null;
+  ma10?: number | null;
   low_5d?: number | null;
   short_entangle_pct?: number | null;
   atr14?: number | null;
@@ -142,6 +160,15 @@ export interface StockRecord {
   trust_net_buy_million?: number | null;
   trust_consec_buy_million?: number | null;
   trust_history_days?: number | null;
+  foreign_consec_buy_days?: number | null;
+  foreign_net_buy_million?: number | null;
+  foreign_consec_buy_million?: number | null;
+  dual_consec_buy_days?: number | null;
+  dual_net_buy_million?: number | null;
+  dual_consec_buy_million?: number | null;
+  inst_total_consec_buy_days?: number | null;
+  inst_total_net_buy_million?: number | null;
+  inst_total_consec_buy_million?: number | null;
   ma20_bias_pct?: number | null;
   bias_60d_p85?: number | null;
   adaptive_bias_threshold?: number | null;
@@ -233,6 +260,7 @@ export interface MarketDataPayload {
     finmind_requests_made: number;
     fallback_mode?: string;
     trust_history_days?: number;
+    insti_history_days?: number;
     is_stale?: boolean;
     stale_reason?: string | null;
     last_attempt_taipei?: string | null;
@@ -258,6 +286,11 @@ export interface MarketDataPayload {
       vix: number | null;
     };
   };
+  mode_c_picks?: Top3TrustPick[];
+  mode_d_picks?: Top3TrustPick[];
+  mode_b_picks?: Top3TrustPick[];
+  active_watch_picks?: Top3TrustPick[];
+  mode_counts?: { C: number; D: number; B: number };
   top3_trust_picks?: Top3TrustPick[];
   trust_qualified_count?: number;
   watchlist: string[];

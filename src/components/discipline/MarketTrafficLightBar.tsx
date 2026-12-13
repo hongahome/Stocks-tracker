@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertTriangle, Flame, ShieldAlert, ShieldCheck, ShieldOff, Thermometer } from 'lucide-react';
+import { RULES_CONFIG } from '../../constants/rulesConfig';
 import { DisciplineState } from '../../types/warroom';
 import { DataStalenessInfo, TrafficLightEvaluation } from '../../utils/disciplineCalc';
 
@@ -32,20 +33,25 @@ export const MarketTrafficLightBar: React.FC<MarketTrafficLightBarProps> = ({
   onToggleHalfExperiment,
   onResetLossStreak,
 }) => {
+  const { regimeRule, tempEval } = trafficLight;
   const canViewPrivate = isSignedIn || cloudQuotaFallback;
   const completed = discipline.experimentTrades.length;
-  const target = discipline.experimentTarget || 20;
+  const target = discipline.experimentTarget || RULES_CONFIG.discipline.experimentTargetTrades;
   const progressPct = Math.min(100, Math.round((completed / target) * 100));
   const wins = discipline.experimentTrades.filter((t) => t.outcome === 'win').length;
   const winRate = completed > 0 ? Math.round((wins / completed) * 100) : null;
 
-  const isOverCap = discipline.totalCapital > 0 && currentExposurePct > trafficLight.exposureCapPct;
+  const expMult = discipline.halfPositionExperiment
+    ? RULES_CONFIG.discipline.experimentHalfRiskMultiplier
+    : 1;
+  const effectiveSingleRiskPct = Number((regimeRule.singleRiskPct * expMult).toFixed(2));
+
+  const isOverCap = discipline.totalCapital > 0 && currentExposurePct > regimeRule.exposureCapMaxPct;
   const isPaused =
-    discipline.consecutiveLosses >= 5 &&
+    discipline.consecutiveLosses >= RULES_CONFIG.discipline.lossStreakPauseAt &&
     Boolean(discipline.pauseUntilDate) &&
     new Date().toISOString().slice(0, 10) <= (discipline.pauseUntilDate || '');
 
-  const { tempEval } = trafficLight;
   const tempToneClass =
     tempEval.zone === 'extreme_cold'
       ? 'text-sky-700 dark:text-sky-400'
@@ -95,7 +101,7 @@ export const MarketTrafficLightBar: React.FC<MarketTrafficLightBarProps> = ({
   const style = lightStyles[trafficLight.light];
 
   return (
-    <section aria-label="大盤環境燈號與風控上限" className="space-y-3">
+    <section aria-label="第一層：頂部燈號摘要與風控參數" className="space-y-3">
       {/* 過期數據 / API 失敗警語（絕不用舊數據假裝新數據） */}
       {staleness.isStale && staleness.warningText && (
         <div className="px-4 py-3 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900 dark:text-amber-200">
@@ -117,10 +123,11 @@ export const MarketTrafficLightBar: React.FC<MarketTrafficLightBarProps> = ({
           <div className="flex items-center gap-2 font-medium">
             <Thermometer className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0" />
             <span>
-              MSBK 極冷保守（台股溫度 {tempEval.entry.twTemp.toFixed(1)} &lt; 20）—{' '}
+              MSBK 極冷保守（台股溫度 {tempEval.entry.twTemp.toFixed(1)} &lt;{' '}
+              {RULES_CONFIG.temperature.extremeColdLt}）—{' '}
               {trafficLight.downgradedByTemp
-                ? `環境燈號已自動降一級，總持股上限壓縮至 ≤ ${trafficLight.exposureCapPct}%。`
-                : '已處紅燈最低防守層級（≤ 30%），嚴控現金、切勿急接刀。'}
+                ? `環境燈號已自動降一級，總持股上限壓縮至 ${regimeRule.exposureDisplay}、單筆風險 ${regimeRule.singleRiskPct}%。`
+                : `已處紅燈最高防守（曝險 ${regimeRule.exposureDisplay}、禁用 C/D 僅開 B 純外資 1–2 檔）。`}
             </span>
           </div>
           <span className="font-mono text-[11px] text-sky-700 dark:text-sky-300">
@@ -134,7 +141,8 @@ export const MarketTrafficLightBar: React.FC<MarketTrafficLightBarProps> = ({
           <div className="flex items-center gap-2 font-medium">
             <Flame className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
             <span>
-              MSBK 市場偏熱（台股溫度 {tempEval.entry.twTemp.toFixed(1)} &gt; 60）— 提醒分批獲利了結、切勿追高放大部位。
+              MSBK 市場偏熱（台股溫度 {tempEval.entry.twTemp.toFixed(1)} &gt;{' '}
+              {RULES_CONFIG.temperature.overheatedGt}）— 提醒分批獲利了結、切勿追高放大部位。
             </span>
           </div>
           <span className="font-mono text-[11px] text-amber-700 dark:text-amber-300">
@@ -143,10 +151,10 @@ export const MarketTrafficLightBar: React.FC<MarketTrafficLightBarProps> = ({
         </div>
       )}
 
-      {/* 第一層主條：大盤環境燈號 + MSBK 市場溫度 + 20 筆半倉實驗進度 */}
+      {/* 第一層主卡片：燈號摘要 + 統一規則參數 + MSBK 市場溫度 + 20 筆實驗進度 */}
       <div className={`rounded-xl border ${style.bannerBorder} p-5`}>
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-          {/* 左側：燈號判定、MSBK 市場溫度與個股曝險上限 */}
+          {/* 左側：燈號判定、統一風控規則與 MSBK 溫度 */}
           <div className="xl:col-span-8 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-3">
@@ -156,8 +164,11 @@ export const MarketTrafficLightBar: React.FC<MarketTrafficLightBarProps> = ({
                     <h1 className={`text-lg font-display font-bold tracking-tight ${style.textTone}`}>
                       {trafficLight.label}
                     </h1>
-                    <span className="text-xs text-slate-500 dark:text-slate-400">
-                      僅用於個股曝險水位控管
+                    <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
+                      選股：{regimeRule.allowedModes.join('+')}
+                      {regimeRule.disabledModes.length > 0
+                        ? `（禁用 ${regimeRule.disabledModes.join('/')}）`
+                        : ''}
                     </span>
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">{trafficLight.reason}</p>
@@ -188,13 +199,13 @@ export const MarketTrafficLightBar: React.FC<MarketTrafficLightBarProps> = ({
                         : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
                     }`}
                   >
-                    {discipline.manualCrashMode ? '崩盤防禦中 (0.5%)' : '手動切換崩盤模式'}
+                    {discipline.manualCrashMode ? '紅燈防禦中 (0.5%)' : '手動切換紅燈防禦'}
                   </button>
                 )}
               </div>
             </div>
 
-            {/* 關鍵數字列（Tabular Numerals，無多餘卡片嵌套） */}
+            {/* 關鍵數字列（統一來自 rules_config.json，消除所有參數矛盾） */}
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 pt-3 border-t border-slate-100 dark:border-slate-800">
               <div>
                 <div className="text-[11px] text-slate-500 dark:text-slate-400">加權指數 / 20MA 月線</div>
@@ -241,63 +252,59 @@ export const MarketTrafficLightBar: React.FC<MarketTrafficLightBarProps> = ({
               </div>
 
               <div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400">個股總持股上限</div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400">曝險上限 / 檔數</div>
                 <div className={`mt-1 text-base font-mono tabular-nums font-bold ${style.textTone}`}>
-                  ≤ {trafficLight.exposureCapPct}%
+                  {regimeRule.exposureDisplay}
+                  <span className="ml-1 text-xs font-normal text-slate-500">
+                    ({regimeRule.maxHoldings}檔)
+                  </span>
                 </div>
                 <div
                   className={`text-[11px] font-mono tabular-nums ${
                     isOverCap ? 'text-red-600 dark:text-red-400 font-semibold' : 'text-slate-500'
                   }`}
                 >
-                  紅≤30% · 黃≤50% · 綠≤70%
+                  綠60-80 · 黃40 · 紅20%
                 </div>
               </div>
 
               <div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400">單筆風險上限</div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400">單筆風險（實驗減半）</div>
                 <div className="mt-1 text-base font-mono tabular-nums font-bold text-slate-900 dark:text-slate-100">
-                  {trafficLight.singleRiskPct}%
+                  {effectiveSingleRiskPct}%
                   {discipline.halfPositionExperiment && (
                     <span className="ml-1 text-xs font-medium text-amber-600 dark:text-amber-400">
-                      (半倉 {(trafficLight.singleRiskPct * 0.5).toFixed(2)}%)
+                      (原 {regimeRule.singleRiskPct}% × 0.5)
                     </span>
                   )}
                 </div>
-                <div className="text-[11px] text-slate-500">常態 0.8% · 崩盤 0.5%</div>
+                <div className="text-[11px] font-mono text-slate-500">
+                  綠1.0 · 黃0.8 · 紅0.5%
+                </div>
               </div>
 
               <div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400">目前持股曝險</div>
-                <div
-                  className={`mt-1 text-base font-mono tabular-nums font-bold ${
-                    canViewPrivate && isOverCap
-                      ? 'text-red-600 dark:text-red-400'
-                      : 'text-slate-900 dark:text-slate-100'
-                  }`}
-                >
-                  {!canViewPrivate
-                    ? '登入後顯示'
-                    : discipline.totalCapital > 0
-                      ? `${currentExposurePct.toFixed(1)}%`
-                      : '未設資金'}
+                <div className="text-[11px] text-slate-500 dark:text-slate-400">停利與移動防守</div>
+                <div className="mt-1 text-sm font-mono tabular-nums font-bold text-slate-900 dark:text-slate-100">
+                  {regimeRule.tp1RMultiple}R 賣半 · 守 {regimeRule.trailMaLabel}
                 </div>
                 <div className="text-[11px] text-slate-500">
-                  {canViewPrivate && isOverCap
-                    ? '已超標，禁止新增部位'
-                    : `來源：${staleness.fallbackLabel}`}
+                  +{regimeRule.breakevenTriggerPct}% 保本鎖
+                  {canViewPrivate && discipline.totalCapital > 0
+                    ? ` · 現曝險 ${currentExposurePct.toFixed(1)}%`
+                    : ''}
                 </div>
               </div>
             </div>
           </div>
 
-          {/* 右側：20 筆半倉實驗進度 & 連虧風控鎖（私密區，未登入不外露） */}
+          {/* 右側：20 筆半倉實驗進度 & 連虧風控鎖 */}
           <div className="xl:col-span-4 xl:border-l xl:border-slate-200 xl:dark:border-slate-800 xl:pl-5 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 {style.icon}
                 <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                  20 筆半倉實驗進度
+                  20 筆實驗期進度
                 </span>
               </div>
               {canViewPrivate ? (
@@ -306,7 +313,7 @@ export const MarketTrafficLightBar: React.FC<MarketTrafficLightBarProps> = ({
                   onClick={onToggleHalfExperiment}
                   className="text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 underline underline-offset-4"
                 >
-                  {discipline.halfPositionExperiment ? '半倉試算：開啟' : '半倉試算：關閉（全倉）'}
+                  {discipline.halfPositionExperiment ? '實驗期減半：開啟' : '實驗期減半：關閉（全倉）'}
                 </button>
               ) : (
                 <button
@@ -339,7 +346,6 @@ export const MarketTrafficLightBar: React.FC<MarketTrafficLightBarProps> = ({
                   </div>
                 </div>
 
-                {/* 連虧紀律狀態列 */}
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
                   <div className="font-mono tabular-nums">
                     連虧紀錄：
@@ -356,12 +362,12 @@ export const MarketTrafficLightBar: React.FC<MarketTrafficLightBarProps> = ({
                     </span>
                     {discipline.consecutiveLosses >= 3 && discipline.consecutiveLosses < 5 && (
                       <span className="ml-2 font-sans font-semibold text-amber-700 dark:text-amber-400">
-                        下一筆股數自動減半
+                        下一筆減半
                       </span>
                     )}
                     {isPaused && (
                       <span className="ml-2 font-sans font-semibold text-red-600 dark:text-red-400">
-                        連虧 5 筆停手至 {discipline.pauseUntilDate}
+                        停手至 {discipline.pauseUntilDate}
                       </span>
                     )}
                   </div>
@@ -372,16 +378,16 @@ export const MarketTrafficLightBar: React.FC<MarketTrafficLightBarProps> = ({
                       onClick={onResetLossStreak}
                       className="text-[11px] text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 underline underline-offset-2"
                     >
-                      手動歸零連虧
+                      歸零連虧
                     </button>
                   )}
                 </div>
               </>
             ) : (
               <div className="space-y-1.5 text-xs text-slate-500 dark:text-slate-400">
-                <p>實驗筆數、勝率、連虧風控鎖與個人資金皆儲存在個人 Firestore（僅本人 uid 可讀寫）。</p>
+                <p>個人資金、大綱卡進度與 20 筆實驗統計皆存於個人 Firestore（僅本人 uid 可讀寫）。</p>
                 <p className="font-mono text-[11px] text-slate-400">
-                  連虧 3 筆下一筆減半 · 連虧 5 筆停手 3 交易日
+                  實驗期風險 × 0.5 · 連虧 3 筆減半 · 連虧 5 筆停 3 日
                 </p>
               </div>
             )}

@@ -43,6 +43,7 @@ except ImportError:
 
 TZ_TAIPEI = dt.timezone(dt.timedelta(hours=8))
 ROOT_DIR = Path(__file__).resolve().parent
+RULES_CONFIG_PATH = ROOT_DIR / "rules_config.json"
 WATCHLIST_PATH = ROOT_DIR / "watchlist.json"
 CACHE_PATH = ROOT_DIR / "history_cache.json"
 OUTPUT_ROOT_PATH = ROOT_DIR / "data.json"
@@ -52,6 +53,86 @@ MAX_HISTORY_DAYS = 270
 TRUST_BACKFILL_DAYS = 10
 TRUST_KEEP_DAYS = 30
 REQ_TIMEOUT = 15
+
+DEFAULT_RULES_CONFIG: Dict[str, Any] = {
+    "version": 1,
+    "regimes": {
+        "green": {
+            "label": "綠燈・偏多推進",
+            "exposure_cap_min_pct": 60,
+            "exposure_cap_max_pct": 80,
+            "exposure_display": "60–80%",
+            "single_risk_pct": 1.0,
+            "tp1_r_multiple": 2.0,
+            "trail_ma_label": "10MA",
+            "trail_ma_key": "ma10",
+            "breakeven_trigger_pct": 6.0,
+            "max_holdings": 3,
+            "pick_limit": 3,
+            "allowed_modes": ["C", "D"],
+            "disabled_modes": [],
+        },
+        "yellow": {
+            "label": "黃燈・月線震盪",
+            "exposure_cap_min_pct": 40,
+            "exposure_cap_max_pct": 40,
+            "exposure_display": "≤40%",
+            "single_risk_pct": 0.8,
+            "tp1_r_multiple": 1.5,
+            "trail_ma_label": "5EMA",
+            "trail_ma_key": "ema5",
+            "breakeven_trigger_pct": 6.0,
+            "max_holdings": 3,
+            "pick_limit": 3,
+            "allowed_modes": ["C", "D"],
+            "disabled_modes": [],
+        },
+        "red": {
+            "label": "紅燈・月線下防禦",
+            "exposure_cap_min_pct": 20,
+            "exposure_cap_max_pct": 20,
+            "exposure_display": "≤20%",
+            "single_risk_pct": 0.5,
+            "tp1_r_multiple": 1.2,
+            "trail_ma_label": "3EMA",
+            "trail_ma_key": "ema3",
+            "breakeven_trigger_pct": 6.0,
+            "max_holdings": 2,
+            "pick_limit": 2,
+            "allowed_modes": ["B"],
+            "disabled_modes": ["C", "D"],
+        },
+        "unknown": {
+            "label": "資料不足・視同紅燈",
+            "exposure_cap_min_pct": 20,
+            "exposure_cap_max_pct": 20,
+            "exposure_display": "≤20%",
+            "single_risk_pct": 0.5,
+            "tp1_r_multiple": 1.2,
+            "trail_ma_label": "3EMA",
+            "trail_ma_key": "ema3",
+            "breakeven_trigger_pct": 6.0,
+            "max_holdings": 2,
+            "pick_limit": 2,
+            "allowed_modes": ["B"],
+            "disabled_modes": ["C", "D"],
+        },
+    },
+    "discipline": {
+        "consec_buy_min_days": 3,
+    },
+}
+
+
+def load_rules_config() -> Dict[str, Any]:
+    if RULES_CONFIG_PATH.exists():
+        try:
+            loaded = json.loads(RULES_CONFIG_PATH.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict) and isinstance(loaded.get("regimes"), dict):
+                return loaded
+        except Exception:
+            pass
+    return DEFAULT_RULES_CONFIG
 
 # 15 個固定族群名單（不可事後任意更換分母）
 FIXED_SECTORS: List[Dict[str, Any]] = [
@@ -577,15 +658,17 @@ def fetch_official_stock_metadata(target_tickers: List[str]) -> Dict[str, Dict[s
     return meta
 
 
-def fetch_official_trust_for_date(
+def fetch_official_insti_for_date(
     date_iso: str, target_set: set[str]
-) -> Dict[str, float]:
-    """從證交所 T86 與櫃買中心 dailyTrade 抓取指定交易日的個股投信買賣超（張數）"""
-    day_lots: Dict[str, float] = {}
+) -> Dict[str, List[float]]:
+    """從證交所 T86 與櫃買中心 dailyTrade 抓取指定交易日的個股法人買賣超（張數）：
+    回傳 {code: [外資不含自營張數, 投信張數, 三大法人合計張數]}
+    """
+    day_insti: Dict[str, List[float]] = {}
     ymd_compact = date_iso.replace("-", "")
     ymd_slash = date_iso.replace("-", "/")
 
-    # 1. 上市 TWSE T86 (欄位 10 = 投信買賣超股數)
+    # 1. 上市 TWSE T86: r[4]=外陸資(不含外資自營商), r[10]=投信, r[-1]=三大法人合計
     t86 = get_json(
         "https://www.twse.com.tw/rwd/zh/fund/T86",
         params={"response": "json", "date": ymd_compact, "selectType": "ALLBUT0999"},
@@ -596,11 +679,16 @@ def fetch_official_trust_for_date(
                 continue
             code = str(r[0]).strip()
             if code in target_set:
-                t_sh = safe_float(r[10])
-                if t_sh is not None:
-                    day_lots[code] = round(t_sh / 1000.0, 1)
+                f_sh = safe_float(r[4]) or 0.0
+                t_sh = safe_float(r[10]) or 0.0
+                tot_sh = safe_float(r[-1]) or 0.0
+                day_insti[code] = [
+                    round(f_sh / 1000.0, 1),
+                    round(t_sh / 1000.0, 1),
+                    round(tot_sh / 1000.0, 1),
+                ]
 
-    # 2. 上櫃 TPEX dailyTrade (欄位 13 = 投信買賣超股數)
+    # 2. 上櫃 TPEX dailyTrade: r[4]=外資及陸資(不含外資自營商), r[13]=投信, r[23]=三大法人合計
     tpex_d = get_json(
         "https://www.tpex.org.tw/www/zh-tw/insti/dailyTrade",
         params={"type": "Daily", "sect": "EW", "date": ymd_slash, "response": "json"},
@@ -608,15 +696,20 @@ def fetch_official_trust_for_date(
     if isinstance(tpex_d, dict) and isinstance(tpex_d.get("tables"), list) and tpex_d["tables"]:
         rows = tpex_d["tables"][0].get("data", [])
         for r in rows:
-            if len(r) <= 13:
+            if len(r) < 24:
                 continue
             code = str(r[0]).strip()
             if code in target_set:
-                t_sh = safe_float(r[13])
-                if t_sh is not None:
-                    day_lots[code] = round(t_sh / 1000.0, 1)
+                f_sh = safe_float(r[4]) or 0.0
+                t_sh = safe_float(r[13]) or 0.0
+                tot_sh = safe_float(r[23]) or 0.0
+                day_insti[code] = [
+                    round(f_sh / 1000.0, 1),
+                    round(t_sh / 1000.0, 1),
+                    round(tot_sh / 1000.0, 1),
+                ]
 
-    return day_lots
+    return day_insti
 
 
 # ==============================================================================
@@ -808,35 +901,43 @@ def fetch_finmind_taiex_history(fm: FinMindClient, ref_date: dt.date) -> List[Li
     return sorted(out, key=lambda x: x[0])[-MAX_HISTORY_DAYS:]
 
 
-def fetch_finmind_trust_for_date(
+def fetch_finmind_insti_for_date(
     fm: FinMindClient, date_iso: str, target_set: set[str]
-) -> Dict[str, float]:
+) -> Dict[str, List[float]]:
+    """從 FinMind 取得單日全市場法人買賣超（張數）：[外資不含自營, 投信, 三大法人合計]"""
     if not fm.token or fm.quota_exhausted:
         return {}
     rows = fm.query("TaiwanStockInstitutionalInvestorsBuySell", "", date_iso, end_date=date_iso)
     if not rows:
         return {}
-    acc: Dict[str, float] = {}
+    acc: Dict[str, List[float]] = {}
     for r in rows:
         code = str(r.get("stock_id", "")).strip()
         if code not in target_set:
             continue
-        if "Investment_Trust" not in str(r.get("name", "")):
-            continue
-        net_sh = (safe_float(r.get("buy")) or 0.0) - (safe_float(r.get("sell")) or 0.0)
-        acc[code] = acc.get(code, 0.0) + net_sh / 1000.0
-    return {k: round(v, 1) for k, v in acc.items()}
+        nm = str(r.get("name", ""))
+        net_lots = ((safe_float(r.get("buy")) or 0.0) - (safe_float(r.get("sell")) or 0.0)) / 1000.0
+        cur = acc.setdefault(code, [0.0, 0.0, 0.0])
+        if nm == "Foreign_Investor":
+            cur[0] += net_lots
+        elif "Investment_Trust" in nm:
+            cur[1] += net_lots
+        cur[2] += net_lots
+    return {k: [round(v[0], 1), round(v[1], 1), round(v[2], 1)] for k, v in acc.items()}
 
 
-def backfill_trust_history(
+def backfill_insti_history(
     fm: FinMindClient,
     cache: Dict[str, Any],
     all_tickers: List[str],
     trading_dates: List[str],
     meta_map: Dict[str, Dict[str, Any]],
     today_iso: str,
-) -> Dict[str, Dict[str, float]]:
-    """確保 trust_history 至少擁有近 10 個交易日投信買賣超（FinMind 優先，失敗自動切證交所 T86 + 櫃買 dailyTrade）"""
+) -> Tuple[Dict[str, Dict[str, List[float]]], Dict[str, Dict[str, float]]]:
+    """確保 insti_history 至少擁有近 10 個交易日三大法人明細（[外資不含自營, 投信, 三法人合計]），
+    並同步維持 trust_history 相容欄位。FinMind 優先，失敗自動切證交所 T86 + 櫃買 dailyTrade。
+    """
+    insti_hist: Dict[str, Dict[str, List[float]]] = cache.setdefault("insti_history", {})
     trust_hist: Dict[str, Dict[str, float]] = cache.setdefault("trust_history", {})
     target_set = set(all_tickers)
 
@@ -845,52 +946,61 @@ def backfill_trust_history(
         candidate_dates.append(today_iso)
         candidate_dates = sorted(set(candidate_dates))[-TRUST_BACKFILL_DAYS:]
 
-    # 先把當日官方 meta_map 的投信數寫入今日備援
-    today_meta_lots = {
-        t: float(meta_map[t]["inst_trust_net"])
-        for t in all_tickers
-        if meta_map.get(t, {}).get("inst_trust_net") is not None
-    }
-    if today_meta_lots and len(trust_hist.get(today_iso, {})) < len(today_meta_lots):
-        existing_today = dict(trust_hist.get(today_iso, {}))
-        existing_today.update(today_meta_lots)
-        trust_hist[today_iso] = existing_today
+    # 先把當日官方 meta_map 的三大法人數寫入今日備援
+    today_meta_insti: Dict[str, List[float]] = {}
+    for t in all_tickers:
+        m = meta_map.get(t, {})
+        if m.get("inst_foreign_net") is not None or m.get("inst_trust_net") is not None or m.get("inst_total_net") is not None:
+            today_meta_insti[t] = [
+                float(m.get("inst_foreign_net") or 0.0),
+                float(m.get("inst_trust_net") or 0.0),
+                float(m.get("inst_total_net") or 0.0),
+            ]
+    if today_meta_insti and len(insti_hist.get(today_iso, {})) < len(today_meta_insti):
+        existing_today = dict(insti_hist.get(today_iso, {}))
+        existing_today.update(today_meta_insti)
+        insti_hist[today_iso] = existing_today
 
     backfilled_count = 0
     for d_iso in candidate_dates:
-        existing_day = trust_hist.get(d_iso, {})
-        # 已有足夠資料且非最新一天時跳過，省 API 額度
+        existing_day = insti_hist.get(d_iso, {})
+        # 已有足夠三大法人明細且非最新一天時跳過，省 API 額度
         if len(existing_day) >= max(20, len(all_tickers) // 3) and d_iso != today_iso:
             continue
         if d_iso == today_iso and len(existing_day) >= max(40, len(all_tickers) // 2):
             continue
 
-        day_lots: Dict[str, float] = {}
+        day_insti: Dict[str, List[float]] = {}
         # 優先 1：FinMind（全市場單日 1 次呼叫）
         if fm.token and not fm.quota_exhausted:
-            day_lots = fetch_finmind_trust_for_date(fm, d_iso, target_set)
+            day_insti = fetch_finmind_insti_for_date(fm, d_iso, target_set)
 
         # 優先 2：證交所 T86 + 櫃買 dailyTrade 官方回補
-        if len(day_lots) < 10:
-            official_lots = fetch_official_trust_for_date(d_iso, target_set)
-            if official_lots:
-                merged = dict(day_lots)
-                merged.update(official_lots)
-                day_lots = merged
+        if len(day_insti) < 10:
+            official_insti = fetch_official_insti_for_date(d_iso, target_set)
+            if official_insti:
+                merged = dict(day_insti)
+                merged.update(official_insti)
+                day_insti = merged
             time.sleep(0.35)
 
-        if day_lots:
+        if day_insti:
             merged_day = dict(existing_day)
-            merged_day.update(day_lots)
-            trust_hist[d_iso] = merged_day
+            merged_day.update(day_insti)
+            insti_hist[d_iso] = merged_day
+            trust_hist[d_iso] = {c: v[1] for c, v in merged_day.items()}
             backfilled_count += 1
 
-    # 僅保留最近 TRUST_KEEP_DAYS 個有效交易日
-    valid_days = sorted([d for d, m in trust_hist.items() if isinstance(m, dict) and len(m) > 0])
+    # 確保 trust_history 與 insti_history 同步，且僅保留最近 TRUST_KEEP_DAYS 個有效交易日
+    valid_days = sorted([d for d, m in insti_hist.items() if isinstance(m, dict) and len(m) > 0])
     keep_set = set(valid_days[-TRUST_KEEP_DAYS:])
-    cache["trust_history"] = {d: trust_hist[d] for d in sorted(keep_set)}
-    print(f"投信多日歷史回補完成：本次補齊 {backfilled_count} 日，累積 {len(cache['trust_history'])} 個交易日")
-    return cache["trust_history"]
+    cache["insti_history"] = {d: insti_hist[d] for d in sorted(keep_set)}
+    cache["trust_history"] = {
+        d: {c: float(vals[1]) for c, vals in cache["insti_history"][d].items() if isinstance(vals, list) and len(vals) >= 2}
+        for d in sorted(keep_set)
+    }
+    print(f"三大法人多日歷史回補完成：本次補齊 {backfilled_count} 日，累積 {len(cache['insti_history'])} 個交易日")
+    return cache["insti_history"], cache["trust_history"]
 
 
 def enrich_with_finmind(
@@ -1125,43 +1235,106 @@ def determine_stage_and_resistance(
     return stage, first_res
 
 
-def compute_trust_streak(
+def compute_insti_streaks(
     code: str,
     bars_by_date: Dict[str, float],
     latest_close: float,
-    trust_history: Dict[str, Dict[str, float]],
-    sorted_trust_dates: List[str],
-) -> Tuple[Optional[int], Optional[float], Optional[float], int]:
-    """依真實多日投信買賣超歷史計算連買天數與買超金額（百萬）"""
-    hist_days = len(sorted_trust_dates)
-    if hist_days == 0:
-        return None, None, None, 0
+    insti_history: Dict[str, Dict[str, List[float]]],
+    sorted_insti_dates: List[str],
+) -> Dict[str, Any]:
+    """依真實多日三大法人歷史計算 Mode C（雙共振）、Mode D（三法人合計）、Mode B（純外資不含自營）與投信連買天數與金額（百萬）"""
+    hist_days = len(sorted_insti_dates)
+    if hist_days == 0 or latest_close <= 0:
+        return {
+            "insti_history_days": 0,
+            "trust_consec_buy_days": None,
+            "trust_net_buy_million": None,
+            "trust_consec_buy_million": None,
+            "foreign_consec_buy_days": None,
+            "foreign_net_buy_million": None,
+            "foreign_consec_buy_million": None,
+            "dual_consec_buy_days": None,
+            "dual_net_buy_million": None,
+            "dual_consec_buy_million": None,
+            "inst_total_consec_buy_days": None,
+            "inst_total_net_buy_million": None,
+            "inst_total_consec_buy_million": None,
+        }
 
-    latest_date = sorted_trust_dates[-1]
-    latest_lots = trust_history.get(latest_date, {}).get(code)
-    latest_million = (
-        round(latest_lots * 1000.0 * latest_close / 1e6, 2)
-        if latest_lots is not None and latest_close > 0
+    latest_date = sorted_insti_dates[-1]
+    latest_vec = insti_history.get(latest_date, {}).get(code)
+    latest_f = float(latest_vec[0]) if isinstance(latest_vec, list) and len(latest_vec) >= 3 else None
+    latest_t = float(latest_vec[1]) if isinstance(latest_vec, list) and len(latest_vec) >= 3 else None
+    latest_tot = float(latest_vec[2]) if isinstance(latest_vec, list) and len(latest_vec) >= 3 else None
+
+    def lots_to_m(lots: Optional[float], px: float) -> Optional[float]:
+        if lots is None or px <= 0:
+            return None
+        return round(lots * 1000.0 * px / 1e6, 2)
+
+    trust_days = foreign_days = dual_days = total_days = 0
+    trust_cum_m = foreign_cum_m = dual_cum_m = total_cum_m = 0.0
+    trust_open = foreign_open = dual_open = total_open = True
+
+    for d in reversed(sorted_insti_dates):
+        vec = insti_history.get(d, {}).get(code)
+        f_l = float(vec[0]) if isinstance(vec, list) and len(vec) >= 3 else 0.0
+        t_l = float(vec[1]) if isinstance(vec, list) and len(vec) >= 3 else 0.0
+        tot_l = float(vec[2]) if isinstance(vec, list) and len(vec) >= 3 else 0.0
+        px = bars_by_date.get(d, latest_close)
+
+        if trust_open:
+            if t_l > 0:
+                trust_days += 1
+                trust_cum_m += t_l * 1000.0 * px / 1e6
+            else:
+                trust_open = False
+
+        if foreign_open:
+            if f_l > 0:
+                foreign_days += 1
+                foreign_cum_m += f_l * 1000.0 * px / 1e6
+            else:
+                foreign_open = False
+
+        if dual_open:
+            if f_l > 0 and t_l > 0:
+                dual_days += 1
+                dual_cum_m += (f_l + t_l) * 1000.0 * px / 1e6
+            else:
+                dual_open = False
+
+        if total_open:
+            if tot_l > 0:
+                total_days += 1
+                total_cum_m += tot_l * 1000.0 * px / 1e6
+            else:
+                total_open = False
+
+        if not (trust_open or foreign_open or dual_open or total_open):
+            break
+
+    dual_latest_m = (
+        round((latest_f + latest_t) * 1000.0 * latest_close / 1e6, 2)
+        if latest_f is not None and latest_t is not None
         else None
     )
 
-    consec_days = 0
-    consec_million = 0.0
-    for d in reversed(sorted_trust_dates):
-        lots = trust_history.get(d, {}).get(code, 0.0)
-        if lots is not None and lots > 0:
-            consec_days += 1
-            px = bars_by_date.get(d, latest_close)
-            consec_million += lots * 1000.0 * px / 1e6
-        else:
-            break
-
-    return (
-        consec_days,
-        latest_million,
-        round(consec_million, 2) if consec_days > 0 else 0.0,
-        hist_days,
-    )
+    return {
+        "insti_history_days": hist_days,
+        "trust_consec_buy_days": trust_days,
+        "trust_net_buy_million": lots_to_m(latest_t, latest_close),
+        "trust_consec_buy_million": round(trust_cum_m, 2) if trust_days > 0 else 0.0,
+        "foreign_consec_buy_days": foreign_days,
+        "foreign_net_buy_million": lots_to_m(latest_f, latest_close),
+        "foreign_consec_buy_million": round(foreign_cum_m, 2) if foreign_days > 0 else 0.0,
+        "dual_consec_buy_days": dual_days,
+        "dual_net_buy_million": dual_latest_m,
+        "dual_consec_buy_million": round(dual_cum_m, 2) if dual_days > 0 else 0.0,
+        "inst_total_consec_buy_days": total_days,
+        "inst_total_net_buy_million": lots_to_m(latest_tot, latest_close),
+        "inst_total_consec_buy_million": round(total_cum_m, 2) if total_days > 0 else 0.0,
+    }
 
 
 def compute_stock_indicators(
@@ -1172,8 +1345,8 @@ def compute_stock_indicators(
     market_bars: List[List[Any]],
     meta_info: Dict[str, Any],
     fm_info: Dict[str, Any],
-    trust_history: Dict[str, Dict[str, float]],
-    sorted_trust_dates: List[str],
+    insti_history: Dict[str, Dict[str, List[float]]],
+    sorted_insti_dates: List[str],
 ) -> Dict[str, Any]:
     if not bars:
         return {
@@ -1205,7 +1378,9 @@ def compute_stock_indicators(
     prev_low = lows[-2] if n >= 2 else None
 
     mas: Dict[int, Dict[str, Any]] = {p: calc_sma_block(closes, p) for p in [5, 10, 20, 47, 60, 120, 240]}
+    ema3 = calc_ema(closes, 3)
     ema5 = calc_ema(closes, 5)
+    ma10 = mas[10]["value"]
     low_5d = round(min(lows[-5:]), 2) if n >= 5 else round(min(lows), 2)
 
     short_entangle: Optional[float] = None
@@ -1325,12 +1500,12 @@ def compute_stock_indicators(
         and vol_ma5 is not None and vol_ma5 > 0 and vols[-1] < vol_ma5 * 0.6
     )
 
-    consec_days, latest_trust_m, consec_trust_m, trust_hist_days = compute_trust_streak(
+    insti_streaks = compute_insti_streaks(
         code=code,
         bars_by_date=bars_by_date,
         latest_close=close,
-        trust_history=trust_history,
-        sorted_trust_dates=sorted_trust_dates,
+        insti_history=insti_history,
+        sorted_insti_dates=sorted_insti_dates,
     )
 
     return {
@@ -1352,17 +1527,28 @@ def compute_stock_indicators(
         "value_billion": round(vals[-1] / 1e8, 2),
         "vol_ma5_lots": int(round(vol_ma5 / 1000.0)) if vol_ma5 is not None else None,
         "mas": {str(k): v for k, v in mas.items()},
+        "ema3": ema3,
         "ema5": ema5,
+        "ma10": ma10,
         "low_5d": low_5d,
         "short_entangle_pct": short_entangle,
         "atr14": atr14,
         "atr14_pct": atr14_pct,
         "structural_stop_price": structural_stop_price,
         "upper_shadow_rate_pct": upper_shadow_rate_pct,
-        "trust_consec_buy_days": consec_days,
-        "trust_net_buy_million": latest_trust_m,
-        "trust_consec_buy_million": consec_trust_m,
-        "trust_history_days": trust_hist_days,
+        "trust_consec_buy_days": insti_streaks["trust_consec_buy_days"],
+        "trust_net_buy_million": insti_streaks["trust_net_buy_million"],
+        "trust_consec_buy_million": insti_streaks["trust_consec_buy_million"],
+        "trust_history_days": insti_streaks["insti_history_days"],
+        "foreign_consec_buy_days": insti_streaks["foreign_consec_buy_days"],
+        "foreign_net_buy_million": insti_streaks["foreign_net_buy_million"],
+        "foreign_consec_buy_million": insti_streaks["foreign_consec_buy_million"],
+        "dual_consec_buy_days": insti_streaks["dual_consec_buy_days"],
+        "dual_net_buy_million": insti_streaks["dual_net_buy_million"],
+        "dual_consec_buy_million": insti_streaks["dual_consec_buy_million"],
+        "inst_total_consec_buy_days": insti_streaks["inst_total_consec_buy_days"],
+        "inst_total_net_buy_million": insti_streaks["inst_total_net_buy_million"],
+        "inst_total_consec_buy_million": insti_streaks["inst_total_consec_buy_million"],
         "ma20_bias_pct": ma20_bias_pct,
         "bias_60d_p85": bias_60d_p85,
         "adaptive_bias_threshold": adaptive_bias_threshold,
@@ -1393,7 +1579,15 @@ def compute_stock_indicators(
     }
 
 
-def build_twii_summary(mb: List[List[Any]], broke_low: bool) -> Dict[str, Any]:
+def build_twii_summary(
+    mb: List[List[Any]], broke_low: bool, rules_cfg: Dict[str, Any]
+) -> Dict[str, Any]:
+    regimes = rules_cfg.get("regimes", DEFAULT_RULES_CONFIG["regimes"])
+    unk_rule = regimes["unknown"]
+    red_rule = regimes["red"]
+    yel_rule = regimes["yellow"]
+    grn_rule = regimes["green"]
+
     if not mb:
         return {
             "close": None,
@@ -1405,9 +1599,9 @@ def build_twii_summary(mb: List[List[Any]], broke_low: bool) -> Dict[str, Any]:
             "dist_ma20_pct": None,
             "traffic_light": "unknown",
             "crash_mode": False,
-            "exposure_cap_pct": 30,
-            "single_risk_pct": 0.8,
-            "traffic_light_reason": "尚未取得加權指數歷史資料，無法計算 20MA（保守套用紅燈 ≤30%）",
+            "exposure_cap_pct": unk_rule["exposure_cap_max_pct"],
+            "single_risk_pct": unk_rule["single_risk_pct"],
+            "traffic_light_reason": f"尚未取得加權指數歷史資料，無法計算 20MA（保守比照紅燈：曝險 ≤{unk_rule['exposure_cap_max_pct']}%、風險 {unk_rule['single_risk_pct']}%、僅開 B 純外資）",
         }
     closes = [float(x[4]) for x in mb]
     c = closes[-1]
@@ -1429,32 +1623,40 @@ def build_twii_summary(mb: List[List[Any]], broke_low: bool) -> Dict[str, Any]:
             "dist_ma20_pct": None,
             "traffic_light": "unknown",
             "crash_mode": False,
-            "exposure_cap_pct": 30,
-            "single_risk_pct": 0.8,
-            "traffic_light_reason": f"加權指數歷史僅 {len(closes)} 日，不足 20 日無法計算 20MA（保守套用 ≤30%）",
+            "exposure_cap_pct": unk_rule["exposure_cap_max_pct"],
+            "single_risk_pct": unk_rule["single_risk_pct"],
+            "traffic_light_reason": f"加權指數歷史僅 {len(closes)} 日，不足 20 日無法計算 20MA（保守比照紅燈 ≤{unk_rule['exposure_cap_max_pct']}%）",
         }
 
     crash_mode = bool((pct is not None and pct <= -3.5) or dist_pct <= -5.0)
     if crash_mode:
         light = "red"
-        cap = 30
-        risk = 0.5
-        reason = f"崩盤防禦觸發：加權 {c:,.2f}（日變動 {pct:+.2f}%），跌破 20MA ({ma20:,.2f}) 達 {dist_pct:+.2f}%，總持股 ≤30%、單筆風險降為 0.5%"
+        rule = red_rule
+        reason = (
+            f"紅燈月線下（崩盤防禦）：加權 {c:,.2f}（日變動 {pct:+.2f}%），低於 20MA ({ma20:,.2f}) {dist_pct:+.2f}%，"
+            f"曝險 ≤{rule['exposure_cap_max_pct']}%、單筆風險 {rule['single_risk_pct']}%、禁用 C/D 僅開放 B 純外資 1–2 檔"
+        )
     elif c < ma20 and (dist_pct <= -2.0 or broke_low or ma20_dir == "down"):
         light = "red"
-        cap = 30
-        risk = 0.8
-        reason = f"加權 {c:,.2f} 跌破 20MA ({ma20:,.2f}) {dist_pct:+.2f}%，啟動紅燈防守（總持股 ≤30%）"
+        rule = red_rule
+        reason = (
+            f"紅燈月線下防禦：加權 {c:,.2f} 跌破 20MA ({ma20:,.2f}) {dist_pct:+.2f}%，"
+            f"曝險 ≤{rule['exposure_cap_max_pct']}%、單筆風險 {rule['single_risk_pct']}%、禁用 C/D 僅開放 B 純外資 1–2 檔"
+        )
     elif c >= ma20 and ma20_dir != "down":
         light = "green"
-        cap = 70
-        risk = 0.8
-        reason = f"加權 {c:,.2f} 站穩 20MA ({ma20:,.2f}) 上方 {dist_pct:+.2f}%，綠燈偏多（總持股 ≤70%）"
+        rule = grn_rule
+        reason = (
+            f"綠燈偏多推進：加權 {c:,.2f} 站穩 20MA ({ma20:,.2f}) {dist_pct:+.2f}%，"
+            f"曝險 {rule['exposure_cap_min_pct']}–{rule['exposure_cap_max_pct']}%、單筆風險 {rule['single_risk_pct']}%、{rule['tp1_r_multiple']}R 賣半守 {rule['trail_ma_label']}"
+        )
     else:
         light = "yellow"
-        cap = 50
-        risk = 0.8
-        reason = f"加權 {c:,.2f} 於 20MA ({ma20:,.2f}) 附近震盪（乖離 {dist_pct:+.2f}%），黃燈控管（總持股 ≤50%）"
+        rule = yel_rule
+        reason = (
+            f"黃燈月線震盪：加權 {c:,.2f} 於 20MA ({ma20:,.2f}) 附近震盪（乖離 {dist_pct:+.2f}%），"
+            f"曝險 ≤{rule['exposure_cap_max_pct']}%、單筆風險 {rule['single_risk_pct']}%、{rule['tp1_r_multiple']}R 賣半守 {rule['trail_ma_label']}"
+        )
 
     return {
         "close": round(c, 2),
@@ -1466,8 +1668,8 @@ def build_twii_summary(mb: List[List[Any]], broke_low: bool) -> Dict[str, Any]:
         "dist_ma20_pct": dist_pct,
         "traffic_light": light,
         "crash_mode": crash_mode,
-        "exposure_cap_pct": cap,
-        "single_risk_pct": risk,
+        "exposure_cap_pct": rule["exposure_cap_max_pct"],
+        "single_risk_pct": rule["single_risk_pct"],
         "traffic_light_reason": reason,
     }
 
@@ -1643,10 +1845,11 @@ def main() -> None:
 
         bars_cache[t] = existing
 
-    # 4. 抓取官方免費基本面/籌碼/注意處置 + 投信多日歷史自動回補 + FinMind 補齊
+    # 4. 抓取官方免費基本面/籌碼/注意處置 + 三大法人多日歷史自動回補 + FinMind 補齊
+    rules_cfg = load_rules_config()
     meta_map = fetch_official_stock_metadata(all_tickers)
     trading_dates = [b[0] for b in mkt_bars_cache.get("TWII", [])][-120:]
-    trust_history = backfill_trust_history(
+    insti_history, _trust_history = backfill_insti_history(
         fm=fm_client,
         cache=cache,
         all_tickers=all_tickers,
@@ -1654,7 +1857,7 @@ def main() -> None:
         meta_map=meta_map,
         today_iso=today_iso,
     )
-    sorted_trust_dates = sorted([d for d in trust_history.keys() if d <= today_iso])
+    sorted_insti_dates = sorted([d for d in insti_history.keys() if d <= today_iso])
 
     fm_map = enrich_with_finmind(fm_client, all_tickers, cache, meta_map, today_iso)
     save_cache(cache)
@@ -1672,8 +1875,8 @@ def main() -> None:
             market_bars=mkt_bars,
             meta_info=meta_map[t],
             fm_info=fm_map[t],
-            trust_history=trust_history,
-            sorted_trust_dates=sorted_trust_dates,
+            insti_history=insti_history,
+            sorted_insti_dates=sorted_insti_dates,
         )
 
     # 6. 計算 15 個固定族群統計 + 族群內 10D/30D 前 3 名
@@ -1798,38 +2001,86 @@ def main() -> None:
             or (s.get("ret_30d") is not None and s["ret_30d"] <= -20.0)
         )
 
-    # 7. 篩選「投信連買 ≥ 3 天」依買超金額前三名（無資料不補齊假標的）
-    trust_qualified = [
-        s for s in stocks_out.values()
-        if s["has_data"]
-        and s.get("close") is not None
-        and (s.get("trust_consec_buy_days") or 0) >= 3
-        and (s.get("trust_net_buy_million") or 0) > 0
-    ]
-    trust_qualified.sort(key=lambda x: x.get("trust_net_buy_million") or 0.0, reverse=True)
-    top3_trust_picks = [
-        {
-            "rank": idx,
+    # 7. 依統一 rules_config 篩選三組法人籌碼池（C 雙共振 / D 三法人遞補 / B 純外資不含自營）
+    min_days = int(rules_cfg.get("discipline", {}).get("consec_buy_min_days", 3))
+
+    def build_pick_record(s: Dict[str, Any], rank: int, mode: str) -> Dict[str, Any]:
+        return {
+            "rank": rank,
+            "mode": mode,
             "code": s["code"],
             "name": s["name"],
             "market": s["market"],
             "sectors": s.get("sectors", []),
             "close": s["close"],
             "change_pct": s.get("change_pct"),
+            "ema3": s.get("ema3"),
             "ema5": s.get("ema5"),
+            "ma10": s.get("ma10"),
             "low_5d": s.get("low_5d"),
             "atr14": s.get("atr14"),
             "atr14_pct": s.get("atr14_pct"),
             "structural_stop_price": s.get("structural_stop_price"),
             "upper_shadow_rate_pct": s.get("upper_shadow_rate_pct"),
-            "trust_consec_buy_days": s["trust_consec_buy_days"],
-            "trust_net_buy_million": s["trust_net_buy_million"],
+            "trust_consec_buy_days": s.get("trust_consec_buy_days") or 0,
+            "trust_net_buy_million": s.get("trust_net_buy_million") or 0.0,
             "trust_consec_buy_million": s.get("trust_consec_buy_million"),
+            "foreign_consec_buy_days": s.get("foreign_consec_buy_days") or 0,
+            "foreign_net_buy_million": s.get("foreign_net_buy_million") or 0.0,
+            "foreign_consec_buy_million": s.get("foreign_consec_buy_million"),
+            "dual_consec_buy_days": s.get("dual_consec_buy_days") or 0,
+            "dual_net_buy_million": s.get("dual_net_buy_million") or 0.0,
+            "dual_consec_buy_million": s.get("dual_consec_buy_million"),
+            "inst_total_consec_buy_days": s.get("inst_total_consec_buy_days") or 0,
+            "inst_total_net_buy_million": s.get("inst_total_net_buy_million") or 0.0,
+            "inst_total_consec_buy_million": s.get("inst_total_consec_buy_million"),
+            "inst_foreign_net_lots": s.get("meta", {}).get("inst_foreign_net"),
             "inst_trust_net_lots": s.get("meta", {}).get("inst_trust_net"),
+            "inst_total_net_lots": s.get("meta", {}).get("inst_total_net"),
             "is_disposition": s.get("meta", {}).get("is_disposition"),
             "is_attention": s.get("meta", {}).get("is_attention"),
         }
-        for idx, s in enumerate(trust_qualified[:3], start=1)
+
+    # Mode C: 雙共振（投信 + 外資不含自營同步連買 ≥ 3 日）
+    mode_c_raw = [
+        s for s in stocks_out.values()
+        if s["has_data"]
+        and s.get("close") is not None
+        and (s.get("dual_consec_buy_days") or 0) >= min_days
+        and (s.get("dual_net_buy_million") or 0) > 0
+    ]
+    mode_c_raw.sort(key=lambda x: x.get("dual_net_buy_million") or 0.0, reverse=True)
+    mode_c_picks = [build_pick_record(s, idx, "C") for idx, s in enumerate(mode_c_raw[:6], start=1)]
+
+    # Mode D: 三法人合計連買 ≥ 3 日（供 C 不足時遞補）
+    mode_d_raw = [
+        s for s in stocks_out.values()
+        if s["has_data"]
+        and s.get("close") is not None
+        and (s.get("inst_total_consec_buy_days") or 0) >= min_days
+        and (s.get("inst_total_net_buy_million") or 0) > 0
+    ]
+    mode_d_raw.sort(key=lambda x: x.get("inst_total_net_buy_million") or 0.0, reverse=True)
+    mode_d_picks = [build_pick_record(s, idx, "D") for idx, s in enumerate(mode_d_raw[:6], start=1)]
+
+    # Mode B: 純外資（不含自營）連買 ≥ 3 日（紅燈月線下專屬）
+    mode_b_raw = [
+        s for s in stocks_out.values()
+        if s["has_data"]
+        and s.get("close") is not None
+        and (s.get("foreign_consec_buy_days") or 0) >= min_days
+        and (s.get("foreign_net_buy_million") or 0) > 0
+    ]
+    mode_b_raw.sort(key=lambda x: x.get("foreign_net_buy_million") or 0.0, reverse=True)
+    mode_b_picks = [build_pick_record(s, idx, "B") for idx, s in enumerate(mode_b_raw[:6], start=1)]
+
+    # 舊投信連買數量統計保留相容
+    trust_qualified = [
+        s for s in stocks_out.values()
+        if s["has_data"]
+        and s.get("close") is not None
+        and (s.get("trust_consec_buy_days") or 0) >= min_days
+        and (s.get("trust_net_buy_million") or 0) > 0
     ]
 
     def latest_twoii_summary() -> Dict[str, Any]:
@@ -1846,12 +2097,40 @@ def main() -> None:
             "broke_20d_low": market_broke_low.get("TWOII", False),
         }
 
-    twii_summary = build_twii_summary(mkt_bars_cache.get("TWII", []), market_broke_low.get("TWII", False))
+    twii_summary = build_twii_summary(
+        mkt_bars_cache.get("TWII", []), market_broke_low.get("TWII", False), rules_cfg
+    )
+    curr_light = twii_summary["traffic_light"]
+    curr_rule = rules_cfg.get("regimes", DEFAULT_RULES_CONFIG["regimes"]).get(
+        curr_light, DEFAULT_RULES_CONFIG["regimes"]["unknown"]
+    )
+    pick_limit = int(curr_rule.get("pick_limit", 2 if curr_light in ("red", "unknown") else 3))
+
+    active_watch_picks: List[Dict[str, Any]] = []
+    if curr_light in ("red", "unknown"):
+        active_watch_picks = [
+            {**p, "rank": idx} for idx, p in enumerate(mode_b_picks[:pick_limit], start=1)
+        ]
+    else:
+        used_codes = set()
+        for p in mode_c_picks:
+            if len(active_watch_picks) >= pick_limit:
+                break
+            active_watch_picks.append({**p, "rank": len(active_watch_picks) + 1})
+            used_codes.add(p["code"])
+        for p in mode_d_picks:
+            if len(active_watch_picks) >= pick_limit:
+                break
+            if p["code"] not in used_codes:
+                active_watch_picks.append({**p, "rank": len(active_watch_picks) + 1})
+                used_codes.add(p["code"])
+
+    top3_trust_picks = active_watch_picks
     valid_stock_count = sum(1 for s in stocks_out.values() if s["has_data"])
     fallback_mode = "finmind_and_official" if use_finmind else "official_t86_mi_index_fallback"
 
     output_payload = {
-        "schema_version": 2,
+        "schema_version": 3,
         "status": "ok" if valid_stock_count > 0 else "no_market_data",
         "last_updated_taipei": now_tpe.strftime("%Y-%m-%d %H:%M:%S"),
         "trade_date": today_iso,
@@ -1868,7 +2147,8 @@ def main() -> None:
             "finmind_status": fm_client.status,
             "finmind_requests_made": fm_client.requests_made,
             "fallback_mode": fallback_mode,
-            "trust_history_days": len(sorted_trust_dates),
+            "trust_history_days": len(sorted_insti_dates),
+            "insti_history_days": len(sorted_insti_dates),
             "is_stale": False,
             "stale_reason": None,
             "last_attempt_taipei": now_tpe.strftime("%Y-%m-%d %H:%M:%S"),
@@ -1877,6 +2157,15 @@ def main() -> None:
             "twii": twii_summary,
             "twoii": latest_twoii_summary(),
             "summary": market_summary,
+        },
+        "mode_c_picks": mode_c_picks,
+        "mode_d_picks": mode_d_picks,
+        "mode_b_picks": mode_b_picks,
+        "active_watch_picks": active_watch_picks,
+        "mode_counts": {
+            "C": len(mode_c_raw),
+            "D": len(mode_d_raw),
+            "B": len(mode_b_raw),
         },
         "top3_trust_picks": top3_trust_picks,
         "trust_qualified_count": len(trust_qualified),
@@ -1891,8 +2180,9 @@ def main() -> None:
     OUTPUT_PUBLIC_PATH.write_text(text, encoding="utf-8")
     print(
         f"完成！交易日 {today_iso} | TWII={twii_summary['close']} vs 20MA={twii_summary['ma20']} "
-        f"| 燈號={twii_summary['traffic_light']} | 投信歷史={len(sorted_trust_dates)}日 "
-        f"| 符合連買≥3日={len(trust_qualified)}檔 | 前三名={[p['code'] + p['name'] for p in top3_trust_picks]}"
+        f"| 燈號={twii_summary['traffic_light']} | 法人歷史={len(sorted_insti_dates)}日 "
+        f"| C雙共振={len(mode_c_raw)}檔 / D三法人={len(mode_d_raw)}檔 / B純外資={len(mode_b_raw)}檔 "
+        f"| 當日啟用觀察池={[p['mode'] + ':' + p['code'] + p['name'] for p in active_watch_picks]}"
     )
 
 

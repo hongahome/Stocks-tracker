@@ -1,0 +1,111 @@
+{
+  "version": 1,
+  "regimes": {
+    "green": {
+      "label": "綠燈・偏多推進",
+      "short_label": "綠燈",
+      "exposure_cap_min_pct": 60,
+      "exposure_cap_max_pct": 80,
+      "exposure_display": "60–80%",
+      "single_risk_pct": 1.0,
+      "tp1_r_multiple": 2.0,
+      "trail_ma_label": "10MA",
+      "trail_ma_key": "ma10",
+      "breakeven_trigger_pct": 6.0,
+      "max_holdings": 3,
+      "pick_limit": 3,
+      "allowed_modes": ["C", "D"],
+      "disabled_modes": [],
+      "screening_summary": "主選 C 雙共振（投信＋外資不含自營連買≥3日），不足由 D 三法人遞補（最多 3 檔）"
+    },
+    "yellow": {
+      "label": "黃燈・月線震盪",
+      "short_label": "黃燈",
+      "exposure_cap_min_pct": 40,
+      "exposure_cap_max_pct": 40,
+      "exposure_display": "≤40%",
+      "single_risk_pct": 0.8,
+      "tp1_r_multiple": 1.5,
+      "trail_ma_label": "5EMA",
+      "trail_ma_key": "ema5",
+      "breakeven_trigger_pct": 6.0,
+      "max_holdings": 3,
+      "pick_limit": 3,
+      "allowed_modes": ["C", "D"],
+      "disabled_modes": [],
+      "screening_summary": "主選 C 雙共振（投信＋外資不含自營連買≥3日），不足由 D 三法人遞補（最多 3 檔）"
+    },
+    "red": {
+      "label": "紅燈・月線下防禦",
+      "short_label": "紅燈",
+      "exposure_cap_min_pct": 20,
+      "exposure_cap_max_pct": 20,
+      "exposure_display": "≤20%",
+      "single_risk_pct": 0.5,
+      "tp1_r_multiple": 1.2,
+      "trail_ma_label": "3EMA",
+      "trail_ma_key": "ema3",
+      "breakeven_trigger_pct": 6.0,
+      "max_holdings": 2,
+      "pick_limit": 2,
+      "allowed_modes": ["B"],
+      "disabled_modes": ["C", "D"],
+      "screening_summary": "紅燈月線下禁用 C/D，僅開放 B 純外資（不含自營連買≥3日）最多 1–2 檔"
+    },
+    "unknown": {
+      "label": "資料不足・視同紅燈",
+      "short_label": "未知(紅)",
+      "exposure_cap_min_pct": 20,
+      "exposure_cap_max_pct": 20,
+      "exposure_display": "≤20%",
+      "single_risk_pct": 0.5,
+      "tp1_r_multiple": 1.2,
+      "trail_ma_label": "3EMA",
+      "trail_ma_key": "ema3",
+      "breakeven_trigger_pct": 6.0,
+      "max_holdings": 2,
+      "pick_limit": 2,
+      "allowed_modes": ["B"],
+      "disabled_modes": ["C", "D"],
+      "screening_summary": "資料不足保守比照紅燈：禁用 C/D，僅開放 B 純外資最多 1–2 檔"
+    }
+  },
+  "screening_modes": {
+    "C": {
+      "code": "C",
+      "name": "C 雙共振",
+      "description": "投信＋外資（不含自營）同步連買 ≥ 3 日"
+    },
+    "D": {
+      "code": "D",
+      "name": "D 三法人遞補",
+      "description": "三大法人合計連買 ≥ 3 日（C 不足時遞補）"
+    },
+    "B": {
+      "code": "B",
+      "name": "B 純外資",
+      "description": "外資（不含自營）連買 ≥ 3 日（紅燈月線下專屬）"
+    }
+  },
+  "discipline": {
+    "experiment_half_risk_multiplier": 0.5,
+    "experiment_target_trades": 20,
+    "consec_buy_min_days": 3,
+    "stop_buffer_options_pct": [1.5, 1.75, 2.0],
+    "default_stop_buffer_pct": 1.5,
+    "tranche_ratios": [0.2, 0.3, 0.5],
+    "probe_ratio": 0.2,
+    "day_check": 5,
+    "day_settle": 11,
+    "reclaim_plus_pct": 1.0,
+    "loss_streak_half_at": 3,
+    "loss_streak_pause_at": 5,
+    "loss_streak_pause_days": 3
+  },
+  "temperature": {
+    "extreme_cold_lt": 20,
+    "cold_lt": 40,
+    "neutral_lte": 60,
+    "overheated_gt": 60
+  }
+}

@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity,
   BookOpen,
-  Calculator,
   Cloud,
   Flame,
   LogOut,
@@ -15,7 +14,6 @@ import { BuyConfirmModal } from './components/BuyConfirmModal';
 import { MarketAndSectorsTab } from './components/MarketAndSectorsTab';
 import { MomentumRadarTab } from './components/MomentumRadarTab';
 import { SettingsBackupModal } from './components/SettingsBackupModal';
-import { StockEntryCalculatorTab } from './components/StockEntryCalculatorTab';
 import { TradingTrackTab } from './components/TradingTrackTab';
 import { WatchlistAndResearchTab } from './components/WatchlistAndResearchTab';
 import { DynamicBossQuotesFooter } from './components/discipline/DynamicBossQuotesFooter';
@@ -43,6 +41,8 @@ import {
 } from './types/warroom';
 import {
   calculateDisciplineSizing,
+  computeBreakevenPrice,
+  computeRegimeTp1Price,
   evaluateDataStaleness,
   evaluateTrafficLight,
   getTodayTaipeiIso,
@@ -72,11 +72,10 @@ import {
   saveLocalTemperatures,
 } from './utils/storageAndSync';
 
-type ActiveModule = 'discipline' | 'sectors' | 'research' | 'trading' | 'momentum' | 'calculator';
+type ActiveModule = 'discipline' | 'sectors' | 'research' | 'trading' | 'momentum';
 
 const NAV_ITEMS: { id: ActiveModule; label: string; icon: React.FC<{ className?: string }> }[] = [
   { id: 'discipline', label: '個股紀律戰情', icon: ShieldCheck },
-  { id: 'calculator', label: '進場計算器', icon: Calculator },
   { id: 'sectors', label: '15族群雷達', icon: Radar },
   { id: 'research', label: '自選與研究', icon: BookOpen },
   { id: 'trading', label: '個股均線診斷', icon: Activity },
@@ -530,8 +529,8 @@ export default function App() {
       tranche1Shares: pick.tranche1Shares,
       tranche2Shares: pick.tranche2Shares,
       tranche2Filled: false,
-      breakevenPrice: Number((pick.entryPrice * 1.05).toFixed(2)),
-      tp1Price: Number((pick.entryPrice * 1.075).toFixed(2)),
+      breakevenPrice: computeBreakevenPrice(pick.entryPrice, trafficLight.regimeRule),
+      tp1Price: computeRegimeTp1Price(pick.entryPrice, pick.hardStopPrice, trafficLight.regimeRule),
       livePriceOverride: null,
     };
     setUserState((prev) => ({
@@ -847,10 +846,10 @@ export default function App() {
           </div>
         )}
 
-        {/* 主分頁：四層式「老大框架停損紀律」個股一站式戰情室 */}
+        {/* 主分頁：一頁三層式「老大紀律」個股一站式戰情室（頂部燈號摘要 / 持股大綱卡 / 觀察池內嵌試算） */}
         {activeTab === 'discipline' && (
           <div className="space-y-6">
-            {/* 第一層：頂部大盤環境燈號條 + MSBK 市場溫度 + 20 筆半倉實驗進度 */}
+            {/* 第一層：頂部燈號摘要 + MSBK 市場溫度 + 20 筆實驗進度 */}
             <MarketTrafficLightBar
               trafficLight={trafficLight}
               staleness={staleness}
@@ -883,7 +882,7 @@ export default function App() {
               />
             )}
 
-            {/* 第二層：我的持股大綱卡（登入置頂，最多 3 檔） */}
+            {/* 第二層：我的持股大綱卡（登入置頂，依燈號上限 2–3 檔） */}
             <HoldingsBlueprintSection
               data={marketData}
               discipline={userState.discipline}
@@ -904,7 +903,7 @@ export default function App() {
               onReclaimAddCard={handleReclaimAddCard}
             />
 
-            {/* 第三層：籌碼前三名觀察池（投信連買≥3天依買超金額前三名 + MSBK 族群強弱提示） */}
+            {/* 第三層：觀察池內嵌試算（主 C 雙共振 / D 三法人遞補 / 紅燈僅 B 純外資 + 內嵌試算器） */}
             <Top3TrustWatchPool
               data={marketData}
               discipline={userState.discipline}
@@ -914,10 +913,11 @@ export default function App() {
               isSignedIn={Boolean(fbUser)}
               cloudQuotaFallback={cloudQuotaFallback}
               onSignInGoogle={() => void handleSignInGoogle()}
+              onUpdateCapital={handleUpdateCapital}
               onAddBlueprintCard={handleAddBlueprintCard}
             />
 
-            {/* 第四層：底部老大防呆語錄（依燈號動態顯示） + 隱藏緊急匯入入口 */}
+            {/* 底部老大防呆語錄（依燈號與統一規則動態顯示） + 隱藏緊急匯入入口 */}
             <DynamicBossQuotesFooter
               trafficLight={trafficLight}
               consecutiveLosses={fbUser || cloudQuotaFallback ? userState.discipline.consecutiveLosses : 0}
@@ -997,18 +997,6 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'calculator' && (
-          <StockEntryCalculatorTab
-            data={marketData}
-            discipline={userState.discipline}
-            trafficLight={trafficLight}
-            currentExposureNtd={currentExposureNtd}
-            isSignedIn={Boolean(fbUser)}
-            cloudQuotaFallback={cloudQuotaFallback}
-            onSignInGoogle={() => void handleSignInGoogle()}
-            onAddBlueprintCard={handleAddBlueprintCard}
-          />
-        )}
       </main>
 
       <SettingsBackupModal
