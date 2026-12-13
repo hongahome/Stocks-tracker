@@ -17,6 +17,7 @@ import { SettingsBackupModal } from './components/SettingsBackupModal';
 import { TradingTrackTab } from './components/TradingTrackTab';
 import { WatchlistAndResearchTab } from './components/WatchlistAndResearchTab';
 import { DynamicBossQuotesFooter } from './components/discipline/DynamicBossQuotesFooter';
+import { ExperimentLedgerSection } from './components/discipline/ExperimentLedgerSection';
 import {
   FullExitPayload,
   HoldingsBlueprintSection,
@@ -32,6 +33,7 @@ import { auth, signInWithGoogle, signOutGoogle } from './firebase';
 import {
   BlueprintCard,
   BossQuote,
+  ChipSource,
   DisciplineState,
   GitHubSyncConfig,
   HoldingPosition,
@@ -40,10 +42,12 @@ import {
   UserWarRoomState,
 } from './types/warroom';
 import {
+  buildFrozenEnvSnapshot,
   calculateDisciplineSizing,
   computeBreakevenPrice,
   computeRegimeTp1Price,
   evaluateDataStaleness,
+  evaluateExperimentAudit,
   evaluateTrafficLight,
   getTodayTaipeiIso,
 } from './utils/disciplineCalc';
@@ -54,6 +58,7 @@ import {
   createCloudExperimentTrade,
   createCloudReclaimWatch,
   deleteCloudBlueprintCard,
+  deleteCloudExperimentTrade,
   deleteCloudReclaimWatch,
   deleteMarketTemperatureEntry,
   loadAllUserCloudData,
@@ -102,6 +107,7 @@ export default function App() {
     loadLocalTemperatures(),
   );
   const [tempPanelOpen, setTempPanelOpen] = useState<boolean>(false);
+  const [ledgerOpen, setLedgerOpen] = useState<boolean>(false);
   const [tempSaving, setTempSaving] = useState<boolean>(false);
   const [tempFeedback, setTempFeedback] = useState<TemperatureFeedback | null>(null);
 
@@ -491,6 +497,23 @@ export default function App() {
   );
   const staleness = useMemo(() => evaluateDataStaleness(marketData), [marketData]);
 
+  // 20 筆實驗紀錄稽核（5 大門檻 + 滑價 + 同期 0050 + 影子模擬不停損抱 11 天）
+  const experimentAudit = useMemo(
+    () =>
+      evaluateExperimentAudit(
+        userState.discipline.experimentTrades,
+        marketData,
+        userState.discipline.totalCapital,
+        userState.discipline.experimentTarget || 20,
+      ),
+    [
+      userState.discipline.experimentTrades,
+      marketData,
+      userState.discipline.totalCapital,
+      userState.discipline.experimentTarget,
+    ],
+  );
+
   // 計算目前有效持股大綱卡的實際曝險金額與水位 %
   const { currentExposureNtd, currentExposurePct } = useMemo(() => {
     const active = userState.discipline.blueprintCards.filter(
@@ -515,7 +538,16 @@ export default function App() {
     hardStopPrice: number;
     tranche1Shares: number;
     tranche2Shares: number;
+    chipSource?: ChipSource;
   }) => {
+    const chipSource: ChipSource = pick.chipSource ?? 'manual';
+    const envSnapshot = buildFrozenEnvSnapshot({
+      code: pick.code,
+      chipSource,
+      data: marketData,
+      trafficLight,
+      latestTemp,
+    });
     const newCard: BlueprintCard = {
       id: `bp_${Date.now()}_${pick.code}`,
       code: pick.code,
@@ -525,6 +557,8 @@ export default function App() {
       createdAt: new Date().toISOString(),
       entryDate: null,
       entryPrice: pick.entryPrice,
+      plannedEntryPrice: pick.entryPrice,
+      actualEntryPrice: null,
       hardStopPrice: pick.hardStopPrice,
       tranche1Shares: pick.tranche1Shares,
       tranche2Shares: pick.tranche2Shares,
@@ -532,6 +566,8 @@ export default function App() {
       breakevenPrice: computeBreakevenPrice(pick.entryPrice, trafficLight.regimeRule),
       tp1Price: computeRegimeTp1Price(pick.entryPrice, pick.hardStopPrice, trafficLight.regimeRule),
       livePriceOverride: null,
+      chipSource,
+      envSnapshot,
     };
     setUserState((prev) => ({
       ...prev,
@@ -623,6 +659,7 @@ export default function App() {
       ...prev,
       discipline: nextDiscipline,
     }));
+    setLedgerOpen(true);
 
     if (fbUser && !cloudQuotaFallback) {
       void (async () => {
@@ -649,6 +686,21 @@ export default function App() {
         const resRisk = await updateCloudRiskSettings(fbUser.uid, nextDiscipline);
         applyCloudWriteResult(resRisk, '已結算並同步雲端');
       })();
+    }
+  };
+
+  const handleDeleteExperimentTrade = (tradeId: string) => {
+    setUserState((prev) => ({
+      ...prev,
+      discipline: {
+        ...prev.discipline,
+        experimentTrades: prev.discipline.experimentTrades.filter((t) => t.id !== tradeId),
+      },
+    }));
+    if (fbUser && !cloudQuotaFallback) {
+      void deleteCloudExperimentTrade(fbUser.uid, tradeId).then((res) =>
+        applyCloudWriteResult(res, '已刪除實驗紀錄'),
+      );
     }
   };
 
@@ -854,11 +906,14 @@ export default function App() {
               trafficLight={trafficLight}
               staleness={staleness}
               discipline={userState.discipline}
+              auditSummary={experimentAudit}
               currentExposurePct={currentExposurePct}
               isSignedIn={Boolean(fbUser)}
               cloudQuotaFallback={cloudQuotaFallback}
               tempPanelOpen={tempPanelOpen}
+              ledgerOpen={ledgerOpen}
               onToggleTempPanel={() => setTempPanelOpen((v) => !v)}
+              onToggleLedger={() => setLedgerOpen((v) => !v)}
               onSignInGoogle={() => void handleSignInGoogle()}
               onToggleCrashMode={handleToggleCrashMode}
               onToggleHalfExperiment={handleToggleHalfExperiment}
@@ -882,11 +937,23 @@ export default function App() {
               />
             )}
 
+            {/* 20 筆實驗紀錄與 5 大判定門檻稽核（展開顯示，含同期 0050 與影子模擬抱 11 天） */}
+            {(Boolean(fbUser) || cloudQuotaFallback) && ledgerOpen && (
+              <ExperimentLedgerSection
+                trades={userState.discipline.experimentTrades}
+                audit={experimentAudit}
+                data={marketData}
+                onDeleteTrade={handleDeleteExperimentTrade}
+                onClose={() => setLedgerOpen(false)}
+              />
+            )}
+
             {/* 第二層：我的持股大綱卡（登入置頂，依燈號上限 2–3 檔） */}
             <HoldingsBlueprintSection
               data={marketData}
               discipline={userState.discipline}
               trafficLight={trafficLight}
+              latestTemp={latestTemp}
               authReady={authReady}
               fbUser={fbUser}
               authBusy={authBusy}

@@ -147,6 +147,23 @@
           "type": "string",
           "maxLength": 300
         },
+        "plannedEntryPrice": {
+          "type": "number",
+          "description": "Original planned reference entry price captured when card was created."
+        },
+        "actualEntryPrice": {
+          "type": "number",
+          "description": "Actual confirmed buy fill price (0 when still in planned stage)."
+        },
+        "chipSource": {
+          "type": "string",
+          "enum": ["C", "D", "B", "manual"],
+          "description": "Institutional chip screening source when card was created."
+        },
+        "envSnapshot": {
+          "type": "object",
+          "description": "Zero-manual frozen environment snapshot captured automatically at card creation / buy confirmation."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time"
@@ -178,7 +195,7 @@
     },
     "ExperimentTradeDoc": {
       "title": "ExperimentTradeDoc",
-      "description": "Immutable record of a completed trade in the 20-trade half-position discipline experiment.",
+      "description": "Immutable record of a completed trade in the 20-trade half-position discipline experiment, including frozen environment snapshot, slippage audit, realized R, and 4-point discipline score.",
       "type": "object",
       "properties": {
         "ownerUid": {
@@ -216,6 +233,36 @@
         "exitPrice": {
           "type": "number"
         },
+        "plannedEntryPrice": {
+          "type": "number"
+        },
+        "actualEntryPrice": {
+          "type": "number"
+        },
+        "plannedExitPrice": {
+          "type": "number"
+        },
+        "actualExitPrice": {
+          "type": "number"
+        },
+        "hardStopPrice": {
+          "type": "number"
+        },
+        "entrySlippagePct": {
+          "type": "number"
+        },
+        "exitSlippagePct": {
+          "type": "number"
+        },
+        "totalSlippagePct": {
+          "type": "number"
+        },
+        "realizedR": {
+          "type": "number"
+        },
+        "capitalAtEntry": {
+          "type": "number"
+        },
         "shares": {
           "type": "number"
         },
@@ -235,6 +282,22 @@
         },
         "daysHeld": {
           "type": "number"
+        },
+        "disciplineScore": {
+          "type": "number",
+          "description": "4-point discipline score (0 to 4)."
+        },
+        "disciplineChecks": {
+          "type": "object",
+          "description": "4 binary discipline checklist items (entryRule, sizingRule, hardStopZeroHold, tpTimeRule)."
+        },
+        "envSnapshot": {
+          "type": "object",
+          "description": "Frozen 10-field environment snapshot captured at entry."
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
         },
         "createdAt": {
           "type": "string",

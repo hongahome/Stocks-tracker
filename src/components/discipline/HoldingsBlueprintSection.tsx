@@ -13,16 +13,22 @@ import { RULES_CONFIG } from '../../constants/rulesConfig';
 import { FIRESTORE_UPGRADE_URL } from '../../firebase';
 import {
   BlueprintCard,
+  DisciplineScoreChecks,
   DisciplineState,
   ExperimentTradeRecord,
   MarketDataPayload,
+  MarketTemperatureEntry,
   StoppedReclaimWatch,
+  TrafficLightState,
 } from '../../types/warroom';
 import {
   TrafficLightEvaluation,
   addTradingDaysEstimate,
+  buildFrozenEnvSnapshot,
   computeBreakevenPrice,
+  computeDisciplineScore,
   computeRegimeTp1Price,
+  computeSlippageAndR,
   countTradingDaysHeld,
   evaluateCardAlerts,
   evaluateReclaimList,
@@ -42,6 +48,7 @@ interface HoldingsBlueprintSectionProps {
   data: MarketDataPayload | null;
   discipline: DisciplineState;
   trafficLight: TrafficLightEvaluation;
+  latestTemp: MarketTemperatureEntry | null;
   authReady: boolean;
   fbUser: User | null;
   authBusy: boolean;
@@ -58,10 +65,25 @@ interface HoldingsBlueprintSectionProps {
   onReclaimAddCard: (code: string, name: string, refPrice: number) => void;
 }
 
+const LIGHT_SHORT: Record<TrafficLightState, string> = {
+  green: '綠燈',
+  yellow: '黃燈',
+  red: '紅燈',
+  unknown: '未知',
+};
+
+const DEFAULT_DISCIPLINE_CHECKS: DisciplineScoreChecks = {
+  entryRule: true,
+  sizingRule: true,
+  hardStopZeroHold: true,
+  tpTimeRule: true,
+};
+
 export const HoldingsBlueprintSection: React.FC<HoldingsBlueprintSectionProps> = ({
   data,
   discipline,
   trafficLight,
+  latestTemp,
   authReady,
   fbUser,
   authBusy,
@@ -78,10 +100,15 @@ export const HoldingsBlueprintSection: React.FC<HoldingsBlueprintSectionProps> =
   onReclaimAddCard,
 }) => {
   const { regimeRule } = trafficLight;
+  const [buyingCardId, setBuyingCardId] = useState<string | null>(null);
+  const [actualEntryInput, setActualEntryInput] = useState<string>('');
   const [exitingCardId, setExitingCardId] = useState<string | null>(null);
+  const [plannedExitInput, setPlannedExitInput] = useState<string>('');
   const [exitPriceInput, setExitPriceInput] = useState<string>('');
   const [exitTypeInput, setExitTypeInput] =
     useState<ExperimentTradeRecord['exitType']>('tp_ema5');
+  const [exitChecks, setExitChecks] = useState<DisciplineScoreChecks>(DEFAULT_DISCIPLINE_CHECKS);
+  const [exitNoteInput, setExitNoteInput] = useState<string>('');
   const [capitalDraft, setCapitalDraft] = useState<string>(
     discipline.totalCapital > 0 ? String(discipline.totalCapital) : '',
   );
@@ -111,16 +138,48 @@ export const HoldingsBlueprintSection: React.FC<HoldingsBlueprintSectionProps> =
     }
   };
 
-  const handleMarkBought = (card: BlueprintCard) => {
+  const openBuyConfirm = (card: BlueprintCard) => {
+    setExitingCardId(null);
+    if (card.stage !== 'planned') {
+      onUpdateCardStage({
+        ...card,
+        stage: 'bought',
+        entryDate: card.entryDate || data?.trade_date || getTodayTaipeiIso(),
+      });
+      return;
+    }
+    setBuyingCardId(card.id);
+    setActualEntryInput(String(card.actualEntryPrice ?? card.entryPrice));
+  };
+
+  const confirmBoughtFill = (card: BlueprintCard) => {
     const buyDate = data?.trade_date || getTodayTaipeiIso();
+    const plannedEntry = card.plannedEntryPrice ?? card.entryPrice;
+    const parsedActual = Number(actualEntryInput);
+    const actualEntry = Number.isFinite(parsedActual) && parsedActual > 0 ? parsedActual : plannedEntry;
+    const frozenSnapshot = buildFrozenEnvSnapshot({
+      code: card.code,
+      chipSource: card.chipSource ?? card.envSnapshot?.chipSource ?? 'manual',
+      data,
+      trafficLight,
+      latestTemp,
+    });
     onUpdateCardStage({
       ...card,
       stage: 'bought',
       entryDate: card.entryDate || buyDate,
+      plannedEntryPrice: plannedEntry,
+      actualEntryPrice: actualEntry,
+      entryPrice: actualEntry,
+      breakevenPrice: computeBreakevenPrice(actualEntry, regimeRule),
+      tp1Price: computeRegimeTp1Price(actualEntry, card.hardStopPrice, regimeRule),
+      envSnapshot: frozenSnapshot,
     });
+    setBuyingCardId(null);
   };
 
   const handleMarkHalfSold = (card: BlueprintCard) => {
+    setBuyingCardId(null);
     onUpdateCardStage({
       ...card,
       stage: 'half_sold',
@@ -135,46 +194,110 @@ export const HoldingsBlueprintSection: React.FC<HoldingsBlueprintSectionProps> =
     });
   };
 
-  const openExitDrawer = (card: BlueprintCard, refPrice: number | null) => {
+  const suggestPlannedExitPrice = (
+    card: BlueprintCard,
+    exitType: ExperimentTradeRecord['exitType'],
+    refPrice: number | null,
+    trailMaValue: number | null,
+  ): number => {
+    if (exitType === 'hard_stop') {
+      return card.stage === 'half_sold'
+        ? Math.max(card.hardStopPrice, card.entryPrice)
+        : card.hardStopPrice;
+    }
+    if (exitType === 'tp_ema5') {
+      return trailMaValue ?? card.tp1Price ?? refPrice ?? card.entryPrice;
+    }
+    return refPrice ?? card.entryPrice;
+  };
+
+  const openExitDrawer = (
+    card: BlueprintCard,
+    refPrice: number | null,
+    trailMaValue: number | null,
+  ) => {
+    setBuyingCardId(null);
+    const defaultType: ExperimentTradeRecord['exitType'] =
+      refPrice !== null && refPrice <= card.hardStopPrice ? 'hard_stop' : 'tp_ema5';
+    const suggestedPlan = suggestPlannedExitPrice(card, defaultType, refPrice, trailMaValue);
     setExitingCardId(card.id);
+    setExitTypeInput(defaultType);
+    setPlannedExitInput(String(Number(suggestedPlan.toFixed(2))));
     setExitPriceInput(String(refPrice ?? card.entryPrice));
-    setExitTypeInput(
-      refPrice !== null && refPrice <= card.hardStopPrice ? 'hard_stop' : 'tp_ema5',
-    );
+    setExitChecks({ ...DEFAULT_DISCIPLINE_CHECKS });
+    setExitNoteInput('');
   };
 
   const confirmFullExit = (card: BlueprintCard, daysHeld: number) => {
-    const exitPrice = Number(exitPriceInput) || card.entryPrice;
+    const plannedEntry = card.plannedEntryPrice ?? card.entryPrice;
+    const actualEntry = card.actualEntryPrice ?? card.entryPrice;
+    const actualExit = Number(exitPriceInput) || actualEntry;
+    const plannedExit = Number(plannedExitInput) || actualExit;
+
     const totalShares = card.tranche2Filled
       ? card.tranche1Shares + card.tranche2Shares
       : card.tranche1Shares > 0
         ? card.tranche1Shares
         : card.tranche1Shares + card.tranche2Shares;
     const effectiveShares = Math.max(1, totalShares);
-    const pnlNtd = Math.round((exitPrice - card.entryPrice) * effectiveShares);
+    const pnlNtd = Math.round((actualExit - actualEntry) * effectiveShares);
     const pnlPct =
-      card.entryPrice > 0
-        ? Number((((exitPrice - card.entryPrice) / card.entryPrice) * 100).toFixed(2))
+      actualEntry > 0
+        ? Number((((actualExit - actualEntry) / actualEntry) * 100).toFixed(2))
         : 0;
+
+    const { entrySlippagePct, exitSlippagePct, totalSlippagePct, realizedR } =
+      computeSlippageAndR({
+        plannedEntry,
+        actualEntry,
+        plannedExit,
+        actualExit,
+        hardStopPrice: card.hardStopPrice,
+      });
 
     const outcome: ExperimentTradeRecord['outcome'] =
       pnlPct > 0.2 ? 'win' : pnlPct < -0.2 ? 'loss' : 'breakeven';
 
     const exitDate = data?.trade_date || getTodayTaipeiIso();
+    const disciplineScore = computeDisciplineScore(exitChecks);
+    const envSnapshot =
+      card.envSnapshot ??
+      buildFrozenEnvSnapshot({
+        code: card.code,
+        chipSource: card.chipSource ?? 'manual',
+        data,
+        trafficLight,
+        latestTemp,
+      });
+
     const record: ExperimentTradeRecord = {
       id: `exp_${Date.now()}_${card.code}`,
       code: card.code,
       name: card.name,
       entryDate: card.entryDate || exitDate,
       exitDate,
-      entryPrice: card.entryPrice,
-      exitPrice,
+      entryPrice: actualEntry,
+      exitPrice: actualExit,
+      plannedEntryPrice: plannedEntry,
+      actualEntryPrice: actualEntry,
+      plannedExitPrice: plannedExit,
+      actualExitPrice: actualExit,
+      hardStopPrice: card.hardStopPrice,
+      entrySlippagePct,
+      exitSlippagePct,
+      totalSlippagePct,
+      realizedR,
+      capitalAtEntry: discipline.totalCapital,
       shares: effectiveShares,
       pnlNtd,
       pnlPct,
       outcome,
       exitType: exitTypeInput,
       daysHeld: Math.max(1, daysHeld),
+      disciplineScore,
+      disciplineChecks: { ...exitChecks },
+      envSnapshot,
+      note: exitNoteInput.trim() || undefined,
     };
 
     const nextConsecLosses = outcome === 'loss' ? discipline.consecutiveLosses + 1 : 0;
@@ -196,9 +319,9 @@ export const HoldingsBlueprintSection: React.FC<HoldingsBlueprintSectionProps> =
         code: card.code,
         name: card.name,
         stopOutDate: exitDate,
-        stopOutPrice: exitPrice,
+        stopOutPrice: actualExit,
         reclaimPrice: Number(
-          (exitPrice * (1 + RULES_CONFIG.discipline.reclaimPlusPct / 100)).toFixed(2),
+          (actualExit * (1 + RULES_CONFIG.discipline.reclaimPlusPct / 100)).toFixed(2),
         ),
       };
     }
@@ -584,76 +707,273 @@ export const HoldingsBlueprintSection: React.FC<HoldingsBlueprintSectionProps> =
                     </div>
                   </div>
 
-                  {/* 分批股數資訊 */}
-                  <div className="flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-400 pt-1">
-                    <span className="font-mono tabular-nums">
-                      首單 {card.tranche1Shares.toLocaleString()}
-                      {card.tranche2Shares > 0
-                        ? ` + 後續 ${card.tranche2Shares.toLocaleString()} 股（共 ${totalShares.toLocaleString()} 股）`
-                        : ' 股（試單）'}
-                    </span>
-                    {card.stage === 'bought' && card.tranche2Shares > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => handleToggleTranche2(card)}
-                        className="underline underline-offset-2 text-slate-700 dark:text-slate-300"
-                      >
-                        {card.tranche2Filled ? '已全批進場' : '目前首單'}
-                      </button>
+                  {/* 分批股數與自動凍結快照摘要 */}
+                  <div className="space-y-1.5 pt-1 text-[11px] text-slate-600 dark:text-slate-400">
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono tabular-nums">
+                        首單 {card.tranche1Shares.toLocaleString()}
+                        {card.tranche2Shares > 0
+                          ? ` + 後續 ${card.tranche2Shares.toLocaleString()} 股（共 ${totalShares.toLocaleString()} 股）`
+                          : ' 股（試單）'}
+                      </span>
+                      {card.stage === 'bought' && card.tranche2Shares > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => handleToggleTranche2(card)}
+                          className="underline underline-offset-2 text-slate-700 dark:text-slate-300"
+                        >
+                          {card.tranche2Filled ? '已全批進場' : '目前首單'}
+                        </button>
+                      )}
+                    </div>
+
+                    {card.envSnapshot && (
+                      <div className="rounded-md bg-slate-50 dark:bg-slate-800/60 px-2 py-1 font-mono tabular-nums text-[10px] text-slate-500 dark:text-slate-400 flex flex-wrap gap-x-2 gap-y-0.5">
+                        <span className="font-sans font-semibold text-slate-700 dark:text-slate-300">
+                          快照已凍結
+                        </span>
+                        <span>{LIGHT_SHORT[card.envSnapshot.light]}</span>
+                        <span>來源:{card.envSnapshot.chipSource}</span>
+                        <span>連買{card.envSnapshot.instiConsecBuyDays}天</span>
+                        {card.envSnapshot.atr14Pct !== null && (
+                          <span>ATR {card.envSnapshot.atr14Pct.toFixed(1)}%</span>
+                        )}
+                        {card.envSnapshot.msbkTemp !== null && (
+                          <span>溫度 {card.envSnapshot.msbkTemp.toFixed(0)}</span>
+                        )}
+                        {card.plannedEntryPrice &&
+                          card.actualEntryPrice &&
+                          card.plannedEntryPrice !== card.actualEntryPrice && (
+                            <span className="text-amber-700 dark:text-amber-400">
+                              計畫{card.plannedEntryPrice.toFixed(2)}→實{card.actualEntryPrice.toFixed(2)}
+                            </span>
+                          )}
+                      </div>
                     )}
                   </div>
                 </div>
 
-                {/* 底部三顆狀態操作鈕 或 全出結算確認區 */}
-                {isExiting ? (
-                  <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2.5 text-xs">
-                    <div className="font-semibold text-slate-800 dark:text-slate-200">
-                      確認全出並寫入 20 筆實驗紀錄
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <input
-                        type="number"
-                        step="0.05"
-                        value={exitPriceInput}
-                        onChange={(e) => setExitPriceInput(e.target.value)}
-                        placeholder="出場價"
-                        className="px-2.5 py-1.5 font-mono tabular-nums border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 rounded-lg"
-                      />
-                      <select
-                        value={exitTypeInput}
-                        onChange={(e) =>
-                          setExitTypeInput(e.target.value as ExperimentTradeRecord['exitType'])
-                        }
-                        className="px-2 py-1.5 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 rounded-lg"
-                      >
-                        <option value="tp_ema5">停利 / 破 {regimeRule.trailMaLabel}</option>
-                        <option value="hard_stop">硬停損（加買回監控）</option>
-                        <option value="day11_settle">Day 11 結算</option>
-                        <option value="manual">其他紀律出場</option>
-                      </select>
-                    </div>
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => confirmFullExit(card, daysHeld)}
-                        className="flex-1 py-1.5 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 font-semibold"
-                      >
-                        確認結算全出
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setExitingCardId(null)}
-                        className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300"
-                      >
-                        取消
-                      </button>
-                    </div>
-                  </div>
+                {/* 底部：確認買進成交價（計進場滑價＋凍結快照） 或 全出 4 分自評結算 或 三顆狀態鈕 */}
+                {buyingCardId === card.id ? (
+                  (() => {
+                    const planned = card.plannedEntryPrice ?? card.entryPrice;
+                    const actualVal = Number(actualEntryInput) || planned;
+                    const slipPct =
+                      planned > 0 ? Number((((actualVal - planned) / planned) * 100).toFixed(2)) : 0;
+                    return (
+                      <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2 text-xs">
+                        <div className="flex items-center justify-between">
+                          <span className="font-semibold text-slate-800 dark:text-slate-200">
+                            確認實際買進成交價（自動凍結快照）
+                          </span>
+                          <span className="font-mono text-[11px] text-slate-500">
+                            滑價 {slipPct > 0 ? '+' : ''}
+                            {slipPct.toFixed(2)}%
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 items-center">
+                          <div className="text-[11px] font-mono text-slate-500">
+                            計畫價：{planned.toFixed(2)}
+                          </div>
+                          <input
+                            type="number"
+                            step="0.05"
+                            value={actualEntryInput}
+                            onChange={(e) => setActualEntryInput(e.target.value)}
+                            placeholder="實際買進價"
+                            className="px-2.5 py-1.5 font-mono tabular-nums text-right border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 rounded-lg"
+                          />
+                        </div>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => confirmBoughtFill(card)}
+                            className="flex-1 py-1.5 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 font-semibold"
+                          >
+                            確認已買進
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setBuyingCardId(null)}
+                            className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300"
+                          >
+                            取消
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })()
+                ) : isExiting ? (
+                  (() => {
+                    const plannedEntry = card.plannedEntryPrice ?? card.entryPrice;
+                    const actualEntry = card.actualEntryPrice ?? card.entryPrice;
+                    const actualExit = Number(exitPriceInput) || actualEntry;
+                    const plannedExit = Number(plannedExitInput) || actualExit;
+                    const preview = computeSlippageAndR({
+                      plannedEntry,
+                      actualEntry,
+                      plannedExit,
+                      actualExit,
+                      hardStopPrice: card.hardStopPrice,
+                    });
+                    const liveScore = computeDisciplineScore(exitChecks);
+                    return (
+                      <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2.5 text-xs">
+                        <div className="flex items-center justify-between">
+                          <span className="font-semibold text-slate-800 dark:text-slate-200">
+                            全出結算與 4 分紀律自評
+                          </span>
+                          <span className="font-mono tabular-nums text-[11px] font-bold text-slate-700 dark:text-slate-300">
+                            {liveScore}/4 分 · {preview.realizedR > 0 ? '+' : ''}
+                            {preview.realizedR.toFixed(2)}R
+                          </span>
+                        </div>
+
+                        <select
+                          value={exitTypeInput}
+                          onChange={(e) => {
+                            const nextType = e.target.value as ExperimentTradeRecord['exitType'];
+                            setExitTypeInput(nextType);
+                            const nextPlan = suggestPlannedExitPrice(
+                              card,
+                              nextType,
+                              alert.refPrice,
+                              alert.trailMaValue,
+                            );
+                            setPlannedExitInput(String(Number(nextPlan.toFixed(2))));
+                          }}
+                          className="w-full px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 rounded-lg"
+                        >
+                          <option value="tp_ema5">停利 / 破 {regimeRule.trailMaLabel}</option>
+                          <option value="hard_stop">硬停損（加買回監控）</option>
+                          <option value="day11_settle">Day 11 結算</option>
+                          <option value="manual">其他紀律出場</option>
+                        </select>
+
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className="block text-[10px] text-slate-500 mb-0.5">計畫出場價</label>
+                            <input
+                              type="number"
+                              step="0.05"
+                              value={plannedExitInput}
+                              onChange={(e) => setPlannedExitInput(e.target.value)}
+                              className="w-full px-2 py-1 font-mono tabular-nums text-right border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 rounded-lg"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[10px] text-slate-500 mb-0.5">實際成交價</label>
+                            <input
+                              type="number"
+                              step="0.05"
+                              value={exitPriceInput}
+                              onChange={(e) => setExitPriceInput(e.target.value)}
+                              className="w-full px-2 py-1 font-mono tabular-nums text-right border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 rounded-lg"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap justify-between text-[10px] font-mono tabular-nums text-slate-500">
+                          <span>
+                            進滑 {preview.entrySlippagePct > 0 ? '+' : ''}
+                            {preview.entrySlippagePct.toFixed(2)}%
+                          </span>
+                          <span>
+                            出滑 {preview.exitSlippagePct > 0 ? '+' : ''}
+                            {preview.exitSlippagePct.toFixed(2)}%
+                          </span>
+                          <span>
+                            總滑價 {preview.totalSlippagePct > 0 ? '+' : ''}
+                            {preview.totalSlippagePct.toFixed(2)}%
+                          </span>
+                        </div>
+
+                        {/* 4 分紀律勾選 */}
+                        <div className="grid grid-cols-2 gap-1.5 pt-1 text-[11px]">
+                          <label className="flex items-center gap-1.5 cursor-pointer select-none">
+                            <input
+                              type="checkbox"
+                              checked={exitChecks.entryRule}
+                              onChange={(e) =>
+                                setExitChecks((prev) => ({ ...prev, entryRule: e.target.checked }))
+                              }
+                              className="rounded border-slate-300"
+                            />
+                            <span>進場規則 (1)</span>
+                          </label>
+                          <label className="flex items-center gap-1.5 cursor-pointer select-none">
+                            <input
+                              type="checkbox"
+                              checked={exitChecks.sizingRule}
+                              onChange={(e) =>
+                                setExitChecks((prev) => ({ ...prev, sizingRule: e.target.checked }))
+                              }
+                              className="rounded border-slate-300"
+                            />
+                            <span>部位上限 (1)</span>
+                          </label>
+                          <label className="flex items-center gap-1.5 cursor-pointer select-none">
+                            <input
+                              type="checkbox"
+                              checked={exitChecks.hardStopZeroHold}
+                              onChange={(e) =>
+                                setExitChecks((prev) => ({
+                                  ...prev,
+                                  hardStopZeroHold: e.target.checked,
+                                }))
+                              }
+                              className="rounded border-slate-300"
+                            />
+                            <span className="font-semibold text-red-700 dark:text-red-400">
+                              硬停損零凹單 (1)
+                            </span>
+                          </label>
+                          <label className="flex items-center gap-1.5 cursor-pointer select-none">
+                            <input
+                              type="checkbox"
+                              checked={exitChecks.tpTimeRule}
+                              onChange={(e) =>
+                                setExitChecks((prev) => ({ ...prev, tpTimeRule: e.target.checked }))
+                              }
+                              className="rounded border-slate-300"
+                            />
+                            <span>停利/時間 (1)</span>
+                          </label>
+                        </div>
+
+                        <input
+                          type="text"
+                          maxLength={120}
+                          value={exitNoteInput}
+                          onChange={(e) => setExitNoteInput(e.target.value)}
+                          placeholder="簡短備註（可留空）"
+                          className="w-full px-2.5 py-1 text-[11px] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 rounded-lg"
+                        />
+
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => confirmFullExit(card, daysHeld)}
+                            className="flex-1 py-1.5 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 font-semibold"
+                          >
+                            確認結算 ({liveScore}/4分)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setExitingCardId(null)}
+                            className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300"
+                          >
+                            取消
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })()
                 ) : (
                   <div className="grid grid-cols-3 gap-2 pt-3 border-t border-slate-200/80 dark:border-slate-800">
                     <button
                       type="button"
-                      onClick={() => handleMarkBought(card)}
+                      onClick={() => openBuyConfirm(card)}
                       className={`py-2 text-xs font-semibold rounded-lg border transition-colors ${
                         card.stage === 'bought'
                           ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 border-slate-900 dark:border-slate-100'
@@ -675,7 +995,7 @@ export const HoldingsBlueprintSection: React.FC<HoldingsBlueprintSectionProps> =
                     </button>
                     <button
                       type="button"
-                      onClick={() => openExitDrawer(card, alert.refPrice)}
+                      onClick={() => openExitDrawer(card, alert.refPrice, alert.trailMaValue)}
                       className="py-2 text-xs font-semibold rounded-lg border border-red-300 dark:border-red-800 text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
                     >
                       已全出

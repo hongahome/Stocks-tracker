@@ -22,11 +22,15 @@ import {
 import {
   BlueprintCard,
   BossQuote,
+  ChipSource,
+  DisciplineScoreChecks,
   DisciplineState,
   ExperimentTradeRecord,
+  FrozenEnvSnapshot,
   MarketRegimeId,
   MarketTemperatureEntry,
   StoppedReclaimWatch,
+  TrafficLightState,
   UserWarRoomState,
 } from '../types/warroom';
 import { getTodayTaipeiIso } from './disciplineCalc';
@@ -93,6 +97,88 @@ function sanitizeWatchlist(list: string[]): string[] {
     .map((c) => c.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12))
     .filter((c) => c.length > 0)
     .slice(0, 50);
+}
+
+const VALID_LIGHTS: readonly TrafficLightState[] = ['green', 'yellow', 'red', 'unknown'];
+const VALID_CHIP_SOURCES: readonly ChipSource[] = ['C', 'D', 'B', 'manual'];
+
+function serializeEnvSnapshot(snap: FrozenEnvSnapshot) {
+  const hasTwiiClose = snap.twiiClose !== null && Number.isFinite(snap.twiiClose);
+  const hasTwiiDistMa20 = snap.twiiDistMa20Pct !== null && Number.isFinite(snap.twiiDistMa20Pct);
+  const hasTwoiiRs = snap.twoiiRsPct !== null && Number.isFinite(snap.twoiiRsPct);
+  const hasAtr14 = snap.atr14Pct !== null && Number.isFinite(snap.atr14Pct);
+  const hasUpperShadow = snap.upperShadowRatePct !== null && Number.isFinite(snap.upperShadowRatePct);
+  const hasMsbkTemp = snap.msbkTemp !== null && Number.isFinite(snap.msbkTemp);
+
+  return {
+    capturedAt: (snap.capturedAt || getTodayTaipeiIso()).trim().slice(0, 32) || getTodayTaipeiIso(),
+    light: VALID_LIGHTS.includes(snap.light) ? snap.light : 'unknown',
+    hasTwiiClose,
+    twiiClose: hasTwiiClose ? Number(clampNum(snap.twiiClose!, 0, 1000000, 0).toFixed(2)) : 0,
+    hasTwiiDistMa20,
+    twiiDistMa20Pct: hasTwiiDistMa20
+      ? Number(clampNum(snap.twiiDistMa20Pct!, -100, 100, 0).toFixed(2))
+      : 0,
+    hasTwoiiRs,
+    twoiiRsPct: hasTwoiiRs ? Number(clampNum(snap.twoiiRsPct!, -100, 100, 0).toFixed(2)) : 0,
+    hasAtr14,
+    atr14Pct: hasAtr14 ? Number(clampNum(snap.atr14Pct!, 0, 100, 0).toFixed(2)) : 0,
+    hasUpperShadow,
+    upperShadowRatePct: hasUpperShadow
+      ? Number(clampNum(snap.upperShadowRatePct!, 0, 100, 0).toFixed(2))
+      : 0,
+    chipSource: VALID_CHIP_SOURCES.includes(snap.chipSource) ? snap.chipSource : 'manual',
+    instiConsecBuyDays: clampNum(Math.round(snap.instiConsecBuyDays || 0), 0, 365, 0),
+    sector: (snap.sector || '').trim().slice(0, 40),
+    hasMsbkTemp,
+    msbkTemp: hasMsbkTemp ? Number(clampNum(snap.msbkTemp!, 0, 100, 0).toFixed(2)) : 0,
+  };
+}
+
+function deserializeEnvSnapshot(raw: unknown): FrozenEnvSnapshot | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.capturedAt !== 'string') return undefined;
+  const light = VALID_LIGHTS.includes(r.light as TrafficLightState)
+    ? (r.light as TrafficLightState)
+    : 'unknown';
+  const chipSource = VALID_CHIP_SOURCES.includes(r.chipSource as ChipSource)
+    ? (r.chipSource as ChipSource)
+    : 'manual';
+  return {
+    capturedAt: r.capturedAt,
+    light,
+    twiiClose: r.hasTwiiClose === true ? Number(r.twiiClose) : null,
+    twiiDistMa20Pct: r.hasTwiiDistMa20 === true ? Number(r.twiiDistMa20Pct) : null,
+    twoiiRsPct: r.hasTwoiiRs === true ? Number(r.twoiiRsPct) : null,
+    atr14Pct: r.hasAtr14 === true ? Number(r.atr14Pct) : null,
+    upperShadowRatePct: r.hasUpperShadow === true ? Number(r.upperShadowRatePct) : null,
+    chipSource,
+    instiConsecBuyDays: Number(r.instiConsecBuyDays || 0),
+    sector: typeof r.sector === 'string' ? r.sector : '',
+    msbkTemp: r.hasMsbkTemp === true ? Number(r.msbkTemp) : null,
+  };
+}
+
+function serializeDisciplineChecks(checks: DisciplineScoreChecks) {
+  return {
+    entryRule: Boolean(checks.entryRule),
+    sizingRule: Boolean(checks.sizingRule),
+    hardStopZeroHold: Boolean(checks.hardStopZeroHold),
+    tpTimeRule: Boolean(checks.tpTimeRule),
+  };
+}
+
+function deserializeDisciplineChecks(raw: unknown): DisciplineScoreChecks | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.entryRule !== 'boolean') return undefined;
+  return {
+    entryRule: Boolean(r.entryRule),
+    sizingRule: Boolean(r.sizingRule),
+    hardStopZeroHold: Boolean(r.hardStopZeroHold),
+    tpTimeRule: Boolean(r.tpTimeRule),
+  };
 }
 
 function formatFirestoreErrorZh(err: unknown, op: OperationType): string {
@@ -258,6 +344,14 @@ export async function loadAllUserCloudData(uid: string): Promise<LoadedCloudPayl
           createdAt: createdIso,
           entryDate: data.entryDate ? String(data.entryDate) : null,
           entryPrice: Number(data.entryPrice || 0),
+          plannedEntryPrice:
+            typeof data.plannedEntryPrice === 'number' && data.plannedEntryPrice > 0
+              ? data.plannedEntryPrice
+              : Number(data.entryPrice || 0),
+          actualEntryPrice:
+            typeof data.actualEntryPrice === 'number' && data.actualEntryPrice > 0
+              ? data.actualEntryPrice
+              : null,
           hardStopPrice: Number(data.hardStopPrice || 0),
           tranche1Shares: Number(data.tranche1Shares || 0),
           tranche2Shares: Number(data.tranche2Shares || 0),
@@ -268,6 +362,8 @@ export async function loadAllUserCloudData(uid: string): Promise<LoadedCloudPayl
             typeof data.livePriceOverride === 'number' && data.livePriceOverride > 0
               ? data.livePriceOverride
               : null,
+          chipSource: VALID_CHIP_SOURCES.includes(data.chipSource) ? data.chipSource : undefined,
+          envSnapshot: deserializeEnvSnapshot(data.envSnapshot),
           note: typeof data.note === 'string' && data.note.length > 0 ? data.note : undefined,
         } satisfies BlueprintCard;
       })
@@ -276,6 +372,7 @@ export async function loadAllUserCloudData(uid: string): Promise<LoadedCloudPayl
     const experimentTrades: ExperimentTradeRecord[] = expSnap.docs
       .map((d) => {
         const data = d.data();
+        const disciplineChecks = deserializeDisciplineChecks(data.disciplineChecks);
         return {
           id: d.id,
           code: String(data.code || ''),
@@ -284,6 +381,23 @@ export async function loadAllUserCloudData(uid: string): Promise<LoadedCloudPayl
           exitDate: String(data.exitDate || ''),
           entryPrice: Number(data.entryPrice || 0),
           exitPrice: Number(data.exitPrice || 0),
+          plannedEntryPrice:
+            typeof data.plannedEntryPrice === 'number' ? data.plannedEntryPrice : undefined,
+          actualEntryPrice:
+            typeof data.actualEntryPrice === 'number' ? data.actualEntryPrice : undefined,
+          plannedExitPrice:
+            typeof data.plannedExitPrice === 'number' ? data.plannedExitPrice : undefined,
+          actualExitPrice:
+            typeof data.actualExitPrice === 'number' ? data.actualExitPrice : undefined,
+          hardStopPrice: typeof data.hardStopPrice === 'number' ? data.hardStopPrice : undefined,
+          entrySlippagePct:
+            typeof data.entrySlippagePct === 'number' ? data.entrySlippagePct : undefined,
+          exitSlippagePct:
+            typeof data.exitSlippagePct === 'number' ? data.exitSlippagePct : undefined,
+          totalSlippagePct:
+            typeof data.totalSlippagePct === 'number' ? data.totalSlippagePct : undefined,
+          realizedR: typeof data.realizedR === 'number' ? data.realizedR : undefined,
+          capitalAtEntry: typeof data.capitalAtEntry === 'number' ? data.capitalAtEntry : undefined,
           shares: Number(data.shares || 1),
           pnlNtd: Number(data.pnlNtd || 0),
           pnlPct: Number(data.pnlPct || 0),
@@ -296,6 +410,11 @@ export async function loadAllUserCloudData(uid: string): Promise<LoadedCloudPayl
             ? data.exitType
             : 'manual',
           daysHeld: Number(data.daysHeld || 1),
+          disciplineScore:
+            typeof data.disciplineScore === 'number' ? data.disciplineScore : undefined,
+          disciplineChecks,
+          envSnapshot: deserializeEnvSnapshot(data.envSnapshot),
+          note: typeof data.note === 'string' && data.note.length > 0 ? data.note : undefined,
         } satisfies ExperimentTradeRecord;
       })
       .sort((a, b) => b.exitDate.localeCompare(a.exitDate));
@@ -454,7 +573,20 @@ export async function createCloudBlueprintCard(
     const entryDate =
       stage === 'planned' ? sanitizeDateOpt(card.entryDate) : sanitizeDateReq(card.entryDate);
 
-    await setDoc(doc(db, 'users', uid, 'blueprints', safeId), {
+    const plannedEntryPrice = clampNum(
+      card.plannedEntryPrice && card.plannedEntryPrice > 0 ? card.plannedEntryPrice : entryPrice,
+      0.01,
+      1000000,
+      entryPrice,
+    );
+    const actualEntryPrice =
+      card.actualEntryPrice && card.actualEntryPrice > 0
+        ? clampNum(card.actualEntryPrice, 0, 1000000, 0)
+        : 0;
+    const chipSource: ChipSource =
+      card.chipSource && VALID_CHIP_SOURCES.includes(card.chipSource) ? card.chipSource : 'manual';
+
+    const payload: Record<string, unknown> = {
       ownerUid: uid,
       code: sanitizeTicker(card.code),
       name: (card.name || card.code).trim().slice(0, 40) || 'UNKNOWN',
@@ -462,6 +594,8 @@ export async function createCloudBlueprintCard(
       stage,
       entryDate,
       entryPrice,
+      plannedEntryPrice,
+      actualEntryPrice,
       hardStopPrice,
       tranche1Shares: clampNum(Math.round(card.tranche1Shares || 0), 0, 100000000, 0),
       tranche2Shares: clampNum(Math.round(card.tranche2Shares || 0), 0, 100000000, 0),
@@ -472,10 +606,16 @@ export async function createCloudBlueprintCard(
         card.livePriceOverride && card.livePriceOverride > 0
           ? clampNum(card.livePriceOverride, 0, 1000000, 0)
           : 0,
+      chipSource,
       note: (card.note || '').slice(0, 300),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
-    });
+    };
+    if (card.envSnapshot) {
+      payload.envSnapshot = serializeEnvSnapshot(card.envSnapshot);
+    }
+
+    await setDoc(doc(db, 'users', uid, 'blueprints', safeId), payload);
     return { ok: true };
   } catch (err) {
     return mapCloudError(err, OperationType.CREATE, path);
@@ -494,12 +634,31 @@ export async function updateCloudBlueprintStage(
       : 'bought';
     const entryDate =
       stage === 'planned' ? sanitizeDateOpt(card.entryDate) : sanitizeDateReq(card.entryDate);
-    await updateDoc(doc(db, 'users', uid, 'blueprints', safeId), {
+    const entryPrice = clampNum(card.entryPrice, 0.01, 1000000, 1);
+    const patch: Record<string, unknown> = {
       stage,
       entryDate,
+      entryPrice,
+      actualEntryPrice:
+        card.actualEntryPrice && card.actualEntryPrice > 0
+          ? clampNum(card.actualEntryPrice, 0, 1000000, 0)
+          : stage === 'planned'
+            ? 0
+            : entryPrice,
+      tp1Price: clampNum(card.tp1Price, 0.01, 1000000, Number((entryPrice * 1.075).toFixed(2))),
+      breakevenPrice: clampNum(
+        card.breakevenPrice,
+        0.01,
+        1000000,
+        Number((entryPrice * 1.06).toFixed(2)),
+      ),
       tranche2Filled: Boolean(card.tranche2Filled),
       updatedAt: serverTimestamp(),
-    });
+    };
+    if (card.envSnapshot) {
+      patch.envSnapshot = serializeEnvSnapshot(card.envSnapshot);
+    }
+    await updateDoc(doc(db, 'users', uid, 'blueprints', safeId), patch);
     return { ok: true };
   } catch (err) {
     return mapCloudError(err, OperationType.UPDATE, path);
@@ -563,14 +722,16 @@ export async function createCloudExperimentTrade(
   const safeId = sanitizeId(record.id, 'exp');
   const path = `users/${uid}/experimentTrades/${safeId}`;
   try {
-    await setDoc(doc(db, 'users', uid, 'experimentTrades', safeId), {
+    const entryPrice = clampNum(record.entryPrice, 0.01, 1000000, 1);
+    const exitPrice = clampNum(record.exitPrice, 0.01, 1000000, 1);
+    const payload: Record<string, unknown> = {
       ownerUid: uid,
       code: sanitizeTicker(record.code),
       name: (record.name || record.code).trim().slice(0, 40) || 'UNKNOWN',
       entryDate: sanitizeDateReq(record.entryDate),
       exitDate: sanitizeDateReq(record.exitDate),
-      entryPrice: clampNum(record.entryPrice, 0.01, 1000000, 1),
-      exitPrice: clampNum(record.exitPrice, 0.01, 1000000, 1),
+      entryPrice,
+      exitPrice,
       shares: clampNum(Math.round(record.shares || 1), 1, 100000000, 1),
       pnlNtd: clampNum(Math.round(record.pnlNtd || 0), -1000000000, 1000000000, 0),
       pnlPct: clampNum(record.pnlPct || 0, -100, 10000, 0),
@@ -584,10 +745,75 @@ export async function createCloudExperimentTrade(
         : 'manual',
       daysHeld: clampNum(Math.round(record.daysHeld || 1), 1, 3650, 1),
       createdAt: serverTimestamp(),
-    });
+    };
+
+    if (record.plannedEntryPrice && record.plannedEntryPrice > 0) {
+      payload.plannedEntryPrice = clampNum(record.plannedEntryPrice, 0.01, 1000000, entryPrice);
+    }
+    if (record.actualEntryPrice && record.actualEntryPrice > 0) {
+      payload.actualEntryPrice = clampNum(record.actualEntryPrice, 0.01, 1000000, entryPrice);
+    }
+    if (record.plannedExitPrice && record.plannedExitPrice > 0) {
+      payload.plannedExitPrice = clampNum(record.plannedExitPrice, 0.01, 1000000, exitPrice);
+    }
+    if (record.actualExitPrice && record.actualExitPrice > 0) {
+      payload.actualExitPrice = clampNum(record.actualExitPrice, 0.01, 1000000, exitPrice);
+    }
+    if (record.hardStopPrice && record.hardStopPrice > 0) {
+      payload.hardStopPrice = clampNum(record.hardStopPrice, 0.01, 1000000, entryPrice * 0.94);
+    }
+    if (typeof record.entrySlippagePct === 'number' && Number.isFinite(record.entrySlippagePct)) {
+      payload.entrySlippagePct = Number(clampNum(record.entrySlippagePct, -100, 100, 0).toFixed(3));
+    }
+    if (typeof record.exitSlippagePct === 'number' && Number.isFinite(record.exitSlippagePct)) {
+      payload.exitSlippagePct = Number(clampNum(record.exitSlippagePct, -100, 100, 0).toFixed(3));
+    }
+    if (typeof record.totalSlippagePct === 'number' && Number.isFinite(record.totalSlippagePct)) {
+      payload.totalSlippagePct = Number(clampNum(record.totalSlippagePct, -100, 100, 0).toFixed(3));
+    }
+    if (typeof record.realizedR === 'number' && Number.isFinite(record.realizedR)) {
+      payload.realizedR = Number(clampNum(record.realizedR, -50, 100, 0).toFixed(3));
+    }
+    if (typeof record.capitalAtEntry === 'number' && Number.isFinite(record.capitalAtEntry)) {
+      payload.capitalAtEntry = clampNum(Math.round(record.capitalAtEntry), 0, 100000000000, 0);
+    }
+    if (record.disciplineChecks) {
+      const checks = serializeDisciplineChecks(record.disciplineChecks);
+      payload.disciplineChecks = checks;
+      const computedScore =
+        (checks.entryRule ? 1 : 0) +
+        (checks.sizingRule ? 1 : 0) +
+        (checks.hardStopZeroHold ? 1 : 0) +
+        (checks.tpTimeRule ? 1 : 0);
+      payload.disciplineScore = computedScore;
+    } else if (typeof record.disciplineScore === 'number' && Number.isFinite(record.disciplineScore)) {
+      payload.disciplineScore = clampNum(Math.round(record.disciplineScore), 0, 4, 0);
+    }
+    if (record.envSnapshot) {
+      payload.envSnapshot = serializeEnvSnapshot(record.envSnapshot);
+    }
+    if (typeof record.note === 'string' && record.note.trim().length > 0) {
+      payload.note = record.note.trim().slice(0, 300);
+    }
+
+    await setDoc(doc(db, 'users', uid, 'experimentTrades', safeId), payload);
     return { ok: true };
   } catch (err) {
     return mapCloudError(err, OperationType.CREATE, path);
+  }
+}
+
+export async function deleteCloudExperimentTrade(
+  uid: string,
+  tradeId: string,
+): Promise<CloudWriteResult> {
+  const safeId = sanitizeId(tradeId, 'exp');
+  const path = `users/${uid}/experimentTrades/${safeId}`;
+  try {
+    await deleteDoc(doc(db, 'users', uid, 'experimentTrades', safeId));
+    return { ok: true };
+  } catch (err) {
+    return mapCloudError(err, OperationType.DELETE, path);
   }
 }
 

@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Calculator, ChevronDown, ChevronUp, Plus, Search, ShieldAlert } from 'lucide-react';
 import { RULES_CONFIG } from '../../constants/rulesConfig';
 import {
+  ChipSource,
   DisciplineState,
   MarketDataPayload,
   MarketTemperatureEntry,
@@ -36,6 +37,7 @@ interface Top3TrustWatchPoolProps {
     hardStopPrice: number;
     tranche1Shares: number;
     tranche2Shares: number;
+    chipSource: ChipSource;
   }) => void;
 }
 
@@ -194,6 +196,7 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
     hardStopPrice: number,
     tranche1: number,
     trancheRest: number,
+    chipSource: ChipSource,
   ) => {
     setFeedbackMsg('');
     if (!canWritePrivate) {
@@ -222,8 +225,11 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
       hardStopPrice,
       tranche1Shares: tranche1,
       tranche2Shares: trancheRest,
+      chipSource,
     });
-    setFeedbackMsg(`已將 ${code} ${name} 加入上方持股大綱卡（硬停損 ${hardStopPrice.toFixed(2)}）！`);
+    setFeedbackMsg(
+      `已將 ${code} ${name} 加入上方持股大綱卡並自動凍結環境快照（硬停損 ${hardStopPrice.toFixed(2)}）！`,
+    );
   };
 
   const formatBuyAmount = (million: number | null | undefined) => {
@@ -479,6 +485,7 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
               plan.hardStopPrice,
               plan.tranche1Shares,
               plan.tranche2Shares + plan.tranche3Shares,
+              mode,
             )
           }
           className={`w-full py-2.5 text-xs font-semibold rounded-lg inline-flex items-center justify-center gap-1.5 transition-colors ${
@@ -825,6 +832,7 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
                         customPlan.hardStopPrice,
                         customPlan.tranche1Shares,
                         customPlan.tranche2Shares + customPlan.tranche3Shares,
+                        'manual',
                       )
                     }
                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 font-semibold"

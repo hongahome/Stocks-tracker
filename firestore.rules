@@ -56,6 +56,49 @@ service cloud.firestore {
         (arr.size() < 3 || (arr[2] is string && arr[2].size() >= 1 && arr[2].size() <= 40));
     }
 
+    function isValidEnvSnapshot(snap) {
+      return snap is map &&
+        snap.keys().hasAll([
+          'capturedAt', 'light', 'hasTwiiClose', 'twiiClose',
+          'hasTwiiDistMa20', 'twiiDistMa20Pct', 'hasTwoiiRs', 'twoiiRsPct',
+          'hasAtr14', 'atr14Pct', 'hasUpperShadow', 'upperShadowRatePct',
+          'chipSource', 'instiConsecBuyDays', 'sector', 'hasMsbkTemp', 'msbkTemp'
+        ]) &&
+        snap.keys().hasOnly([
+          'capturedAt', 'light', 'hasTwiiClose', 'twiiClose',
+          'hasTwiiDistMa20', 'twiiDistMa20Pct', 'hasTwoiiRs', 'twoiiRsPct',
+          'hasAtr14', 'atr14Pct', 'hasUpperShadow', 'upperShadowRatePct',
+          'chipSource', 'instiConsecBuyDays', 'sector', 'hasMsbkTemp', 'msbkTemp'
+        ]) &&
+        snap.capturedAt is string && snap.capturedAt.size() >= 1 && snap.capturedAt.size() <= 32 &&
+        snap.light is string && snap.light.size() <= 10 && snap.light in ['green', 'yellow', 'red', 'unknown'] &&
+        snap.hasTwiiClose is bool &&
+        snap.twiiClose is number && snap.twiiClose >= 0 && snap.twiiClose <= 1000000 &&
+        snap.hasTwiiDistMa20 is bool &&
+        snap.twiiDistMa20Pct is number && snap.twiiDistMa20Pct >= -100 && snap.twiiDistMa20Pct <= 100 &&
+        snap.hasTwoiiRs is bool &&
+        snap.twoiiRsPct is number && snap.twoiiRsPct >= -100 && snap.twoiiRsPct <= 100 &&
+        snap.hasAtr14 is bool &&
+        snap.atr14Pct is number && snap.atr14Pct >= 0 && snap.atr14Pct <= 100 &&
+        snap.hasUpperShadow is bool &&
+        snap.upperShadowRatePct is number && snap.upperShadowRatePct >= 0 && snap.upperShadowRatePct <= 100 &&
+        snap.chipSource is string && snap.chipSource.size() <= 10 && snap.chipSource in ['C', 'D', 'B', 'manual'] &&
+        snap.instiConsecBuyDays is number && snap.instiConsecBuyDays >= 0 && snap.instiConsecBuyDays <= 365 &&
+        snap.sector is string && snap.sector.size() <= 40 &&
+        snap.hasMsbkTemp is bool &&
+        snap.msbkTemp is number && snap.msbkTemp >= 0 && snap.msbkTemp <= 100;
+    }
+
+    function isValidDisciplineChecks(checks) {
+      return checks is map &&
+        checks.keys().hasAll(['entryRule', 'sizingRule', 'hardStopZeroHold', 'tpTimeRule']) &&
+        checks.keys().hasOnly(['entryRule', 'sizingRule', 'hardStopZeroHold', 'tpTimeRule']) &&
+        checks.entryRule is bool &&
+        checks.sizingRule is bool &&
+        checks.hardStopZeroHold is bool &&
+        checks.tpTimeRule is bool;
+    }
+
     function parentUserExists(userId) {
       return exists(/databases/$(database)/documents/users/$(userId));
     }
@@ -101,7 +144,8 @@ service cloud.firestore {
           'ownerUid', 'code', 'name', 'market', 'stage', 'entryDate',
           'entryPrice', 'hardStopPrice', 'tranche1Shares', 'tranche2Shares',
           'tranche2Filled', 'tp1Price', 'breakevenPrice', 'livePriceOverride',
-          'note', 'createdAt', 'updatedAt'
+          'note', 'plannedEntryPrice', 'actualEntryPrice', 'chipSource', 'envSnapshot',
+          'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.ownerUid) &&
         data.ownerUid == request.auth.uid &&
@@ -121,6 +165,10 @@ service cloud.firestore {
         data.breakevenPrice is number && data.breakevenPrice > 0 && data.breakevenPrice <= 1000000 &&
         data.livePriceOverride is number && data.livePriceOverride >= 0 && data.livePriceOverride <= 1000000 &&
         data.note is string && data.note.size() <= 300 &&
+        (!('plannedEntryPrice' in data) || (data.plannedEntryPrice is number && data.plannedEntryPrice > 0 && data.plannedEntryPrice <= 1000000)) &&
+        (!('actualEntryPrice' in data) || (data.actualEntryPrice is number && data.actualEntryPrice >= 0 && data.actualEntryPrice <= 1000000)) &&
+        (!('chipSource' in data) || (data.chipSource is string && data.chipSource.size() <= 10 && data.chipSource in ['C', 'D', 'B', 'manual'])) &&
+        (!('envSnapshot' in data) || isValidEnvSnapshot(data.envSnapshot)) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -133,8 +181,12 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'ownerUid', 'code', 'name', 'entryDate', 'exitDate',
-          'entryPrice', 'exitPrice', 'shares', 'pnlNtd', 'pnlPct',
-          'outcome', 'exitType', 'daysHeld', 'createdAt'
+          'entryPrice', 'exitPrice', 'plannedEntryPrice', 'actualEntryPrice',
+          'plannedExitPrice', 'actualExitPrice', 'hardStopPrice',
+          'entrySlippagePct', 'exitSlippagePct', 'totalSlippagePct',
+          'realizedR', 'capitalAtEntry', 'shares', 'pnlNtd', 'pnlPct',
+          'outcome', 'exitType', 'daysHeld', 'disciplineScore', 'disciplineChecks',
+          'envSnapshot', 'note', 'createdAt'
         ]) &&
         isValidId(data.ownerUid) &&
         data.ownerUid == request.auth.uid &&
@@ -145,12 +197,26 @@ service cloud.firestore {
         isValidDateReq(data.exitDate) &&
         data.entryPrice is number && data.entryPrice > 0 && data.entryPrice <= 1000000 &&
         data.exitPrice is number && data.exitPrice > 0 && data.exitPrice <= 1000000 &&
+        (!('plannedEntryPrice' in data) || (data.plannedEntryPrice is number && data.plannedEntryPrice > 0 && data.plannedEntryPrice <= 1000000)) &&
+        (!('actualEntryPrice' in data) || (data.actualEntryPrice is number && data.actualEntryPrice > 0 && data.actualEntryPrice <= 1000000)) &&
+        (!('plannedExitPrice' in data) || (data.plannedExitPrice is number && data.plannedExitPrice > 0 && data.plannedExitPrice <= 1000000)) &&
+        (!('actualExitPrice' in data) || (data.actualExitPrice is number && data.actualExitPrice > 0 && data.actualExitPrice <= 1000000)) &&
+        (!('hardStopPrice' in data) || (data.hardStopPrice is number && data.hardStopPrice > 0 && data.hardStopPrice <= 1000000)) &&
+        (!('entrySlippagePct' in data) || (data.entrySlippagePct is number && data.entrySlippagePct >= -100 && data.entrySlippagePct <= 100)) &&
+        (!('exitSlippagePct' in data) || (data.exitSlippagePct is number && data.exitSlippagePct >= -100 && data.exitSlippagePct <= 100)) &&
+        (!('totalSlippagePct' in data) || (data.totalSlippagePct is number && data.totalSlippagePct >= -100 && data.totalSlippagePct <= 100)) &&
+        (!('realizedR' in data) || (data.realizedR is number && data.realizedR >= -50 && data.realizedR <= 100)) &&
+        (!('capitalAtEntry' in data) || (data.capitalAtEntry is number && data.capitalAtEntry >= 0 && data.capitalAtEntry <= 100000000000)) &&
         data.shares is number && data.shares >= 1 && data.shares <= 100000000 &&
         data.pnlNtd is number && data.pnlNtd >= -1000000000 && data.pnlNtd <= 1000000000 &&
         data.pnlPct is number && data.pnlPct >= -100 && data.pnlPct <= 10000 &&
         data.outcome is string && data.outcome.size() <= 20 && data.outcome in ['win', 'loss', 'breakeven'] &&
         data.exitType is string && data.exitType.size() <= 20 && data.exitType in ['tp_ema5', 'hard_stop', 'day11_settle', 'manual'] &&
         data.daysHeld is number && data.daysHeld >= 1 && data.daysHeld <= 3650 &&
+        (!('disciplineScore' in data) || (data.disciplineScore is number && data.disciplineScore >= 0 && data.disciplineScore <= 4)) &&
+        (!('disciplineChecks' in data) || isValidDisciplineChecks(data.disciplineChecks)) &&
+        (!('envSnapshot' in data) || isValidEnvSnapshot(data.envSnapshot)) &&
+        (!('note' in data) || (data.note is string && data.note.size() <= 300)) &&
         data.createdAt is timestamp;
     }
 
@@ -294,9 +360,10 @@ service cloud.firestore {
           incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time &&
           (
-            // Action: Transition trade stage / tranche / entry date
+            // Action: Transition trade stage / actual buy fill / frozen snapshot / tranche / entry date
             incoming().diff(existing()).affectedKeys().hasOnly([
-              'stage', 'entryDate', 'tranche2Filled', 'updatedAt'
+              'stage', 'entryDate', 'entryPrice', 'actualEntryPrice',
+              'tp1Price', 'breakevenPrice', 'tranche2Filled', 'envSnapshot', 'updatedAt'
             ]) ||
             // Action: Adjust price levels / live check price / shares / note
             incoming().diff(existing()).affectedKeys().hasOnly([

@@ -259,15 +259,24 @@ export interface MarketDataPayload {
     finmind_status: 'ok' | 'no_token' | 'quota_exhausted' | string;
     finmind_requests_made: number;
     fallback_mode?: string;
-    trust_history_days?: number;
+      trust_history_days?: number;
     insti_history_days?: number;
+    etf0050_history_days?: number;
     is_stale?: boolean;
     stale_reason?: string | null;
     last_attempt_taipei?: string | null;
   };
   market: {
     twii: TwiiSummary;
-    twoii: { close: number | null; change_pct: number | null; date: string | null; broke_20d_low: boolean | null };
+    twoii: {
+      close: number | null;
+      change_pct: number | null;
+      date: string | null;
+      broke_20d_low: boolean | null;
+      vs_twii_1d_pct?: number | null;
+      vs_twii_5d_pct?: number | null;
+      vs_twii_10d_pct?: number | null;
+    };
     summary: {
       twse_up: number | null;
       twse_flat: number | null;
@@ -286,6 +295,15 @@ export interface MarketDataPayload {
       vix: number | null;
     };
   };
+  benchmarks?: {
+    etf_0050?: {
+      close: number | null;
+      change_pct: number | null;
+      date: string | null;
+      history: [string, number][];
+    };
+  };
+  recent_closes?: Record<string, [string, number][]>;
   mode_c_picks?: Top3TrustPick[];
   mode_d_picks?: Top3TrustPick[];
   mode_b_picks?: Top3TrustPick[];
@@ -487,6 +505,29 @@ export interface GitHubSyncConfig {
 
 export type BlueprintStage = 'planned' | 'bought' | 'half_sold' | 'exited';
 
+export type ChipSource = ScreeningMode | 'manual';
+
+export interface FrozenEnvSnapshot {
+  capturedAt: string;
+  light: TrafficLightState;
+  twiiClose: number | null;
+  twiiDistMa20Pct: number | null;
+  twoiiRsPct: number | null;
+  atr14Pct: number | null;
+  upperShadowRatePct: number | null;
+  chipSource: ChipSource;
+  instiConsecBuyDays: number;
+  sector: string;
+  msbkTemp: number | null;
+}
+
+export interface DisciplineScoreChecks {
+  entryRule: boolean;
+  sizingRule: boolean;
+  hardStopZeroHold: boolean;
+  tpTimeRule: boolean;
+}
+
 export interface BlueprintCard {
   id: string;
   code: string;
@@ -496,6 +537,8 @@ export interface BlueprintCard {
   createdAt: string;
   entryDate: string | null;
   entryPrice: number;
+  plannedEntryPrice?: number;
+  actualEntryPrice?: number | null;
   hardStopPrice: number;
   tranche1Shares: number;
   tranche2Shares: number;
@@ -503,6 +546,8 @@ export interface BlueprintCard {
   tp1Price: number;
   breakevenPrice: number;
   livePriceOverride?: number | null;
+  chipSource?: ChipSource;
+  envSnapshot?: FrozenEnvSnapshot;
   note?: string;
 }
 
@@ -523,12 +568,26 @@ export interface ExperimentTradeRecord {
   exitDate: string;
   entryPrice: number;
   exitPrice: number;
+  plannedEntryPrice?: number;
+  actualEntryPrice?: number;
+  plannedExitPrice?: number;
+  actualExitPrice?: number;
+  hardStopPrice?: number;
+  entrySlippagePct?: number;
+  exitSlippagePct?: number;
+  totalSlippagePct?: number;
+  realizedR?: number;
+  capitalAtEntry?: number;
   shares: number;
   pnlNtd: number;
   pnlPct: number;
   outcome: 'win' | 'loss' | 'breakeven';
   exitType: 'tp_ema5' | 'hard_stop' | 'day11_settle' | 'manual';
   daysHeld: number;
+  disciplineScore?: number;
+  disciplineChecks?: DisciplineScoreChecks;
+  envSnapshot?: FrozenEnvSnapshot;
+  note?: string;
 }
 
 export interface DisciplineState {

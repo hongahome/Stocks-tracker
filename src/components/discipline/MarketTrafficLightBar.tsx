@@ -1,18 +1,33 @@
 import React from 'react';
-import { AlertTriangle, Flame, ShieldAlert, ShieldCheck, ShieldOff, Thermometer } from 'lucide-react';
+import {
+  AlertTriangle,
+  ClipboardCheck,
+  Flame,
+  ShieldAlert,
+  ShieldCheck,
+  ShieldOff,
+  Thermometer,
+} from 'lucide-react';
 import { RULES_CONFIG } from '../../constants/rulesConfig';
 import { DisciplineState } from '../../types/warroom';
-import { DataStalenessInfo, TrafficLightEvaluation } from '../../utils/disciplineCalc';
+import {
+  DataStalenessInfo,
+  ExperimentAuditSummary,
+  TrafficLightEvaluation,
+} from '../../utils/disciplineCalc';
 
 interface MarketTrafficLightBarProps {
   trafficLight: TrafficLightEvaluation;
   staleness: DataStalenessInfo;
   discipline: DisciplineState;
+  auditSummary: ExperimentAuditSummary;
   currentExposurePct: number;
   isSignedIn: boolean;
   cloudQuotaFallback: boolean;
   tempPanelOpen: boolean;
+  ledgerOpen: boolean;
   onToggleTempPanel: () => void;
+  onToggleLedger: () => void;
   onSignInGoogle: () => void;
   onToggleCrashMode: () => void;
   onToggleHalfExperiment: () => void;
@@ -23,11 +38,14 @@ export const MarketTrafficLightBar: React.FC<MarketTrafficLightBarProps> = ({
   trafficLight,
   staleness,
   discipline,
+  auditSummary,
   currentExposurePct,
   isSignedIn,
   cloudQuotaFallback,
   tempPanelOpen,
+  ledgerOpen,
   onToggleTempPanel,
+  onToggleLedger,
   onSignInGoogle,
   onToggleCrashMode,
   onToggleHalfExperiment,
@@ -381,6 +399,41 @@ export const MarketTrafficLightBar: React.FC<MarketTrafficLightBarProps> = ({
                       歸零連虧
                     </button>
                   )}
+                </div>
+
+                {/* 紀律遵守率快覽 + 開啟 20 筆實驗紀錄與判定門檻 */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+                  <div className="font-mono tabular-nums text-[11px] text-slate-600 dark:text-slate-300">
+                    遵守率{' '}
+                    <strong
+                      className={
+                        auditSummary.complianceRatePct === null
+                          ? 'text-slate-500'
+                          : auditSummary.complianceRatePct >= 85
+                            ? 'text-emerald-700 dark:text-emerald-400'
+                            : 'text-red-600 dark:text-red-400'
+                      }
+                    >
+                      {auditSummary.complianceRatePct !== null
+                        ? `${auditSummary.complianceRatePct}%`
+                        : '--'}
+                    </strong>
+                    <span className="ml-1.5 text-slate-400">
+                      ({auditSummary.earnedScore}/{auditSummary.maxPossibleScore}分)
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onToggleLedger}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors ${
+                      ledgerOpen
+                        ? 'border-slate-900 dark:border-slate-100 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900'
+                        : 'border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    <ClipboardCheck className="w-3.5 h-3.5" />
+                    {ledgerOpen ? '收合實驗紀錄' : '20筆紀錄與門檻'}
+                  </button>
                 </div>
               </>
             ) : (

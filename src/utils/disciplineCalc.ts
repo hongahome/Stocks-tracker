@@ -2,6 +2,10 @@ import { RULES_CONFIG, RegimeRule, getRegimeRule } from '../constants/rulesConfi
 import {
   BlueprintCard,
   BossQuote,
+  ChipSource,
+  DisciplineScoreChecks,
+  ExperimentTradeRecord,
+  FrozenEnvSnapshot,
   MarketDataPayload,
   MarketTemperatureEntry,
   ScreeningMode,
@@ -1187,4 +1191,531 @@ export function getDynamicQuotesForLight(
     }));
 
   return [...extras, ...customMatched, ...base].slice(0, 6);
+}
+
+// ============================================================================
+// 20 筆實驗紀錄：零手動環境快照凍結、滑價 / R 倍數、4 分紀律評分、5 大判定門檻、
+// 同期 0050 對照組與影子模擬（不停損抱 11 天）
+// ============================================================================
+
+export function buildFrozenEnvSnapshot(params: {
+  code: string;
+  chipSource: ChipSource;
+  data: MarketDataPayload | null;
+  trafficLight: TrafficLightEvaluation;
+  latestTemp: MarketTemperatureEntry | null;
+}): FrozenEnvSnapshot {
+  const { code, chipSource, data, trafficLight, latestTemp } = params;
+  const st = data?.stocks?.[code];
+  const twoii = data?.market?.twoii;
+
+  const twoiiRsPct =
+    twoii?.vs_twii_5d_pct !== undefined && twoii.vs_twii_5d_pct !== null
+      ? twoii.vs_twii_5d_pct
+      : twoii?.vs_twii_1d_pct !== undefined && twoii.vs_twii_1d_pct !== null
+        ? twoii.vs_twii_1d_pct
+        : null;
+
+  let instiConsecBuyDays = 0;
+  if (st) {
+    if (chipSource === 'C') {
+      instiConsecBuyDays = st.dual_consec_buy_days ?? 0;
+    } else if (chipSource === 'D') {
+      instiConsecBuyDays = st.inst_total_consec_buy_days ?? 0;
+    } else if (chipSource === 'B') {
+      instiConsecBuyDays = st.foreign_consec_buy_days ?? 0;
+    } else {
+      instiConsecBuyDays = Math.max(
+        st.dual_consec_buy_days ?? 0,
+        st.foreign_consec_buy_days ?? 0,
+        st.trust_consec_buy_days ?? 0,
+        st.inst_total_consec_buy_days ?? 0,
+      );
+    }
+  }
+
+  const sector =
+    st?.sectors && st.sectors.length > 0 ? st.sectors[0] : st?.market || '未分類';
+
+  return {
+    capturedAt: data?.trade_date || getTodayTaipeiIso(),
+    light: trafficLight.light,
+    twiiClose: trafficLight.twiiClose,
+    twiiDistMa20Pct: trafficLight.distMa20Pct,
+    twoiiRsPct,
+    atr14Pct: st?.atr14_pct ?? null,
+    upperShadowRatePct: st?.upper_shadow_rate_pct ?? null,
+    chipSource,
+    instiConsecBuyDays,
+    sector,
+    msbkTemp: latestTemp && Number.isFinite(latestTemp.twTemp) ? latestTemp.twTemp : null,
+  };
+}
+
+export function computeDisciplineScore(checks: DisciplineScoreChecks): number {
+  return (
+    (checks.entryRule ? 1 : 0) +
+    (checks.sizingRule ? 1 : 0) +
+    (checks.hardStopZeroHold ? 1 : 0) +
+    (checks.tpTimeRule ? 1 : 0)
+  );
+}
+
+export function computeSlippageAndR(params: {
+  plannedEntry: number;
+  actualEntry: number;
+  plannedExit: number;
+  actualExit: number;
+  hardStopPrice: number;
+}): {
+  entrySlippagePct: number;
+  exitSlippagePct: number;
+  totalSlippagePct: number;
+  realizedR: number;
+} {
+  const { plannedEntry, actualEntry, plannedExit, actualExit, hardStopPrice } = params;
+  // 買進滑價：實際買貴為正值（不利滑價），買便宜為負值（有利改善）
+  const entrySlippagePct =
+    plannedEntry > 0
+      ? Number((((actualEntry - plannedEntry) / plannedEntry) * 100).toFixed(2))
+      : 0;
+  // 賣出滑價：實際賣低為正值（不利滑價），賣更高為負值（有利改善）
+  const exitSlippagePct =
+    plannedExit > 0
+      ? Number((((plannedExit - actualExit) / plannedExit) * 100).toFixed(2))
+      : 0;
+  const totalSlippagePct = Number((entrySlippagePct + exitSlippagePct).toFixed(2));
+  const riskPerShare = actualEntry - hardStopPrice;
+  const realizedR =
+    riskPerShare > 0 ? Number(((actualExit - actualEntry) / riskPerShare).toFixed(2)) : 0;
+
+  return {
+    entrySlippagePct,
+    exitSlippagePct,
+    totalSlippagePct,
+    realizedR,
+  };
+}
+
+function lookupCloseNearDate(
+  history: [string, number][] | undefined,
+  targetDate: string,
+  maxCalendarGapDays = 5,
+): { date: string; close: number } | null {
+  if (!history || history.length === 0 || !targetDate) return null;
+  // 1. 先找精確日期
+  for (let i = 0; i < history.length; i += 1) {
+    if (history[i][0] === targetDate && history[i][1] > 0) {
+      return { date: history[i][0], close: history[i][1] };
+    }
+  }
+  const targetMs = Date.parse(`${targetDate}T00:00:00Z`);
+  if (Number.isNaN(targetMs)) return null;
+
+  // 2. 找 <= targetDate 最近一個交易日（差距在 maxCalendarGapDays 內）
+  let bestPrev: { date: string; close: number; diffDays: number } | null = null;
+  let bestNext: { date: string; close: number; diffDays: number } | null = null;
+  for (const [d, c] of history) {
+    if (c <= 0) continue;
+    const ms = Date.parse(`${d}T00:00:00Z`);
+    if (Number.isNaN(ms)) continue;
+    const diffDays = (ms - targetMs) / 86_400_000;
+    if (diffDays <= 0 && Math.abs(diffDays) <= maxCalendarGapDays) {
+      if (!bestPrev || Math.abs(diffDays) < bestPrev.diffDays) {
+        bestPrev = { date: d, close: c, diffDays: Math.abs(diffDays) };
+      }
+    } else if (diffDays > 0 && diffDays <= maxCalendarGapDays) {
+      if (!bestNext || diffDays < bestNext.diffDays) {
+        bestNext = { date: d, close: c, diffDays };
+      }
+    }
+  }
+  if (bestPrev) return { date: bestPrev.date, close: bestPrev.close };
+  if (bestNext) return { date: bestNext.date, close: bestNext.close };
+  return null;
+}
+
+export interface TradeControlMetrics {
+  etf0050EntryClose: number | null;
+  etf0050ExitClose: number | null;
+  etf0050ReturnPct: number | null;
+  alphaVs0050Pct: number | null;
+  shadowStatus: 'locked_day11' | 'tracking_live' | 'no_data';
+  shadowDayCount: number | null;
+  shadowDate: string | null;
+  shadowPrice: number | null;
+  shadowReturnPct: number | null;
+  shadowPnlNtd: number | null;
+  disciplineVsShadowNtd: number | null;
+}
+
+export function evaluateTradeControls(
+  trade: ExperimentTradeRecord,
+  data: MarketDataPayload | null,
+): TradeControlMetrics {
+  const actualEntry = trade.actualEntryPrice ?? trade.entryPrice;
+
+  // 1. 同期 0050 對照組
+  const hist0050 = data?.benchmarks?.etf_0050?.history;
+  const p0050In = lookupCloseNearDate(hist0050, trade.entryDate);
+  const p0050Out = lookupCloseNearDate(hist0050, trade.exitDate);
+  const etf0050ReturnPct =
+    p0050In && p0050Out && p0050In.close > 0
+      ? Number((((p0050Out.close - p0050In.close) / p0050In.close) * 100).toFixed(2))
+      : null;
+  const alphaVs0050Pct =
+    etf0050ReturnPct !== null ? Number((trade.pnlPct - etf0050ReturnPct).toFixed(2)) : null;
+
+  // 2. 影子模擬（沒停損直接抱 11 個交易日）
+  const stockCloses = data?.recent_closes?.[trade.code];
+  let shadowStatus: TradeControlMetrics['shadowStatus'] = 'no_data';
+  let shadowDayCount: number | null = null;
+  let shadowDate: string | null = null;
+  let shadowPrice: number | null = null;
+  let shadowReturnPct: number | null = null;
+  let shadowPnlNtd: number | null = null;
+  let disciplineVsShadowNtd: number | null = null;
+
+  if (stockCloses && stockCloses.length > 0 && actualEntry > 0) {
+    // 找出 >= entryDate 的交易日序列（優先用個股自身收盤日，確保價位真實存在）
+    const fromEntry = stockCloses.filter(([d, c]) => d >= trade.entryDate && c > 0);
+    if (fromEntry.length >= 11) {
+      const [d11, c11] = fromEntry[10]; // index 0 = Day 1, index 10 = Day 11
+      shadowStatus = 'locked_day11';
+      shadowDayCount = 11;
+      shadowDate = d11;
+      shadowPrice = c11;
+    } else if (fromEntry.length >= 1) {
+      const [dLast, cLast] = fromEntry[fromEntry.length - 1];
+      shadowStatus = 'tracking_live';
+      shadowDayCount = fromEntry.length;
+      shadowDate = dLast;
+      shadowPrice = cLast;
+    }
+  } else if (data?.stocks?.[trade.code]?.close && actualEntry > 0) {
+    const st = data.stocks[trade.code];
+    if (st.date && st.date >= trade.entryDate && st.close !== null) {
+      shadowStatus = 'tracking_live';
+      shadowDayCount = countTradingDaysHeld(trade.entryDate, data.trading_dates, data.trade_date);
+      shadowDate = st.date;
+      shadowPrice = st.close;
+    }
+  }
+
+  if (shadowPrice !== null && actualEntry > 0) {
+    shadowReturnPct = Number((((shadowPrice - actualEntry) / actualEntry) * 100).toFixed(2));
+    shadowPnlNtd = Math.round((shadowPrice - actualEntry) * trade.shares);
+    disciplineVsShadowNtd = trade.pnlNtd - shadowPnlNtd;
+  }
+
+  return {
+    etf0050EntryClose: p0050In?.close ?? null,
+    etf0050ExitClose: p0050Out?.close ?? null,
+    etf0050ReturnPct,
+    alphaVs0050Pct,
+    shadowStatus,
+    shadowDayCount,
+    shadowDate,
+    shadowPrice,
+    shadowReturnPct,
+    shadowPnlNtd,
+    disciplineVsShadowNtd,
+  };
+}
+
+export interface ExperimentGateResult {
+  key: 'compliance' | 'zero_hold' | 'max_loss_r' | 'payoff_ratio' | 'max_drawdown';
+  label: string;
+  thresholdText: string;
+  currentText: string;
+  subText: string;
+  status: 'pass' | 'fail' | 'pending';
+}
+
+export interface ExperimentAuditSummary {
+  completedCount: number;
+  targetCount: number;
+  maxPossibleScore: number; // targetCount * 4 = 80
+  scoredCount: number;
+  earnedScore: number;
+  currentMaxScore: number; // scoredCount * 4
+  complianceRatePct: number | null;
+  zeroHoldRatePct: number | null;
+  worstLossR: number | null;
+  payoffRatio: number | null;
+  maxDrawdownPct: number | null;
+  avgEntrySlippagePct: number | null;
+  avgExitSlippagePct: number | null;
+  avgTotalSlippagePct: number | null;
+  totalActualPnlNtd: number;
+  avgActualReturnPct: number | null;
+  winRatePct: number | null;
+  benchmark0050Count: number;
+  avg0050ReturnPct: number | null;
+  avgAlphaVs0050Pct: number | null;
+  shadowComparedCount: number;
+  shadowLockedCount: number;
+  shadowActualSumNtd: number;
+  shadowHold11dSumNtd: number;
+  shadowSavedNtd: number;
+  gates: ExperimentGateResult[];
+  allGatesPassed: boolean;
+  perTradeControls: Record<string, TradeControlMetrics>;
+}
+
+export function evaluateExperimentAudit(
+  trades: ExperimentTradeRecord[],
+  data: MarketDataPayload | null,
+  currentCapital: number,
+  targetCount = RULES_CONFIG.discipline.experimentTargetTrades,
+): ExperimentAuditSummary {
+  const completedCount = trades.length;
+  const maxPossibleScore = targetCount * 4;
+  const perTradeControls: Record<string, TradeControlMetrics> = {};
+
+  for (const t of trades) {
+    perTradeControls[t.id] = evaluateTradeControls(t, data);
+  }
+
+  // 1. 紀律評分（每筆 4 分，滿分 80）與零凹單率
+  const scoredTrades = trades.filter(
+    (t) => typeof t.disciplineScore === 'number' || Boolean(t.disciplineChecks),
+  );
+  const scoredCount = scoredTrades.length;
+  const earnedScore = scoredTrades.reduce((sum, t) => {
+    if (t.disciplineChecks) return sum + computeDisciplineScore(t.disciplineChecks);
+    return sum + (t.disciplineScore ?? 0);
+  }, 0);
+  const currentMaxScore = scoredCount * 4;
+  const complianceRatePct =
+    currentMaxScore > 0 ? Number(((earnedScore / currentMaxScore) * 100).toFixed(1)) : null;
+
+  const zeroHoldChecks = trades.filter((t) => Boolean(t.disciplineChecks));
+  const zeroHoldPassed = zeroHoldChecks.filter((t) => t.disciplineChecks?.hardStopZeroHold).length;
+  const zeroHoldRatePct =
+    zeroHoldChecks.length > 0
+      ? Number(((zeroHoldPassed / zeroHoldChecks.length) * 100).toFixed(1))
+      : null;
+
+  // 2. 單筆最大虧損 R 與賺賠比
+  const tradesWithR = trades.filter(
+    (t) => typeof t.realizedR === 'number' && Number.isFinite(t.realizedR),
+  );
+  const negativeRs = tradesWithR
+    .map((t) => t.realizedR!)
+    .filter((r) => r < 0);
+  const worstLossR =
+    tradesWithR.length > 0
+      ? negativeRs.length > 0
+        ? Number(Math.max(...negativeRs.map((r) => Math.abs(r))).toFixed(2))
+        : 0
+      : null;
+
+  const winTrades = trades.filter((t) => t.pnlNtd > 0);
+  const lossTrades = trades.filter((t) => t.pnlNtd < 0);
+  let payoffRatio: number | null = null;
+  let payoffInfinite = false;
+  if (tradesWithR.length > 0) {
+    const winRs = tradesWithR.filter((t) => t.realizedR! > 0).map((t) => t.realizedR!);
+    const lossRs = tradesWithR.filter((t) => t.realizedR! < 0).map((t) => Math.abs(t.realizedR!));
+    if (winRs.length > 0 && lossRs.length > 0) {
+      const avgWin = winRs.reduce((a, b) => a + b, 0) / winRs.length;
+      const avgLoss = lossRs.reduce((a, b) => a + b, 0) / lossRs.length;
+      payoffRatio = avgLoss > 0 ? Number((avgWin / avgLoss).toFixed(2)) : null;
+    } else if (winRs.length > 0 && lossRs.length === 0) {
+      payoffInfinite = true;
+    }
+  } else if (winTrades.length > 0 && lossTrades.length > 0) {
+    const avgWin = winTrades.reduce((s, t) => s + t.pnlNtd, 0) / winTrades.length;
+    const avgLoss = Math.abs(lossTrades.reduce((s, t) => s + t.pnlNtd, 0) / lossTrades.length);
+    payoffRatio = avgLoss > 0 ? Number((avgWin / avgLoss).toFixed(2)) : null;
+  } else if (winTrades.length > 0 && lossTrades.length === 0) {
+    payoffInfinite = true;
+  }
+
+  // 3. 累積最大回撤 %（按出場日期時間軸計算）
+  const chronological = [...trades].sort((a, b) => a.exitDate.localeCompare(b.exitDate));
+  const baseCapital =
+    chronological.find((t) => t.capitalAtEntry && t.capitalAtEntry > 0)?.capitalAtEntry ??
+    (currentCapital > 0 ? currentCapital : 0);
+
+  let maxDrawdownPct: number | null = null;
+  if (completedCount > 0 && baseCapital > 0) {
+    let equity = baseCapital;
+    let peak = baseCapital;
+    let maxDd = 0;
+    for (const t of chronological) {
+      equity += t.pnlNtd;
+      if (equity > peak) peak = equity;
+      const ddPct = peak > 0 ? ((peak - equity) / peak) * 100 : 0;
+      if (ddPct > maxDd) maxDd = ddPct;
+    }
+    maxDrawdownPct = Number(maxDd.toFixed(2));
+  }
+
+  // 4. 平均進出場滑價
+  const entrySlips = trades
+    .map((t) => t.entrySlippagePct)
+    .filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+  const exitSlips = trades
+    .map((t) => t.exitSlippagePct)
+    .filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+  const totalSlips = trades
+    .map((t) => t.totalSlippagePct)
+    .filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+
+  const avg = (arr: number[]) =>
+    arr.length > 0 ? Number((arr.reduce((a, b) => a + b, 0) / arr.length).toFixed(2)) : null;
+
+  // 5. 實際績效 / 同期 0050 / 影子模擬 11 天對照
+  const totalActualPnlNtd = trades.reduce((s, t) => s + t.pnlNtd, 0);
+  const avgActualReturnPct =
+    completedCount > 0
+      ? Number((trades.reduce((s, t) => s + t.pnlPct, 0) / completedCount).toFixed(2))
+      : null;
+  const winRatePct =
+    completedCount > 0
+      ? Number(((trades.filter((t) => t.outcome === 'win').length / completedCount) * 100).toFixed(1))
+      : null;
+
+  const bench0050Returns: number[] = [];
+  const alpha0050List: number[] = [];
+  let shadowComparedCount = 0;
+  let shadowLockedCount = 0;
+  let shadowActualSumNtd = 0;
+  let shadowHold11dSumNtd = 0;
+
+  for (const t of trades) {
+    const ctrl = perTradeControls[t.id];
+    if (ctrl.etf0050ReturnPct !== null) {
+      bench0050Returns.push(ctrl.etf0050ReturnPct);
+      if (ctrl.alphaVs0050Pct !== null) alpha0050List.push(ctrl.alphaVs0050Pct);
+    }
+    if (ctrl.shadowStatus !== 'no_data' && ctrl.shadowPnlNtd !== null) {
+      shadowComparedCount += 1;
+      if (ctrl.shadowStatus === 'locked_day11') shadowLockedCount += 1;
+      shadowActualSumNtd += t.pnlNtd;
+      shadowHold11dSumNtd += ctrl.shadowPnlNtd;
+    }
+  }
+
+  const gates: ExperimentGateResult[] = [
+    {
+      key: 'compliance',
+      label: '紀律遵守率',
+      thresholdText: '≥ 85%',
+      currentText: complianceRatePct !== null ? `${complianceRatePct}%` : '尚無評分',
+      subText:
+        scoredCount > 0
+          ? `${earnedScore} / ${currentMaxScore} 分（20筆滿分 ${maxPossibleScore}）`
+          : `每筆 4 分・目標 ≥ ${Math.ceil(maxPossibleScore * 0.85)}/${maxPossibleScore}`,
+      status:
+        complianceRatePct === null
+          ? 'pending'
+          : complianceRatePct >= 85
+            ? 'pass'
+            : 'fail',
+    },
+    {
+      key: 'zero_hold',
+      label: '硬停損零凹單',
+      thresholdText: '= 100%',
+      currentText: zeroHoldRatePct !== null ? `${zeroHoldRatePct}%` : '尚無評分',
+      subText:
+        zeroHoldChecks.length > 0
+          ? `${zeroHoldPassed} / ${zeroHoldChecks.length} 筆零凹單`
+          : '不得向下攤平或拖延硬停損',
+      status:
+        zeroHoldRatePct === null
+          ? 'pending'
+          : zeroHoldRatePct === 100
+            ? 'pass'
+            : 'fail',
+    },
+    {
+      key: 'max_loss_r',
+      label: '單筆最大虧損',
+      thresholdText: '≤ 1.2R',
+      currentText:
+        worstLossR !== null
+          ? worstLossR === 0
+            ? '0.00R'
+            : `-${worstLossR.toFixed(2)}R`
+          : '尚無樣本',
+      subText:
+        tradesWithR.length > 0
+          ? `已追蹤 ${tradesWithR.length} 筆實現 R 倍數`
+          : '結算自動依實際進出場算 R',
+      status:
+        worstLossR === null ? 'pending' : worstLossR <= 1.2 ? 'pass' : 'fail',
+    },
+    {
+      key: 'payoff_ratio',
+      label: '賺賠比',
+      thresholdText: '≥ 1.3',
+      currentText: payoffInfinite
+        ? '全勝 (∞)'
+        : payoffRatio !== null
+          ? `${payoffRatio.toFixed(2)}`
+          : '待盈虧樣本',
+      subText: `${winTrades.length} 勝 / ${lossTrades.length} 負`,
+      status: payoffInfinite
+        ? 'pass'
+        : payoffRatio === null
+          ? 'pending'
+          : payoffRatio >= 1.3
+            ? 'pass'
+            : 'fail',
+    },
+    {
+      key: 'max_drawdown',
+      label: '累積最大回撤',
+      thresholdText: '≤ 3.0%',
+      currentText: maxDrawdownPct !== null ? `-${maxDrawdownPct.toFixed(2)}%` : '待設定資金',
+      subText:
+        baseCapital > 0
+          ? `基準資金 NT$${baseCapital.toLocaleString()}`
+          : '請先設定總資金計算回撤',
+      status:
+        maxDrawdownPct === null
+          ? 'pending'
+          : maxDrawdownPct <= 3.0
+            ? 'pass'
+            : 'fail',
+    },
+  ];
+
+  const allGatesPassed =
+    completedCount >= targetCount && gates.every((g) => g.status === 'pass');
+
+  return {
+    completedCount,
+    targetCount,
+    maxPossibleScore,
+    scoredCount,
+    earnedScore,
+    currentMaxScore,
+    complianceRatePct,
+    zeroHoldRatePct,
+    worstLossR,
+    payoffRatio,
+    maxDrawdownPct,
+    avgEntrySlippagePct: avg(entrySlips),
+    avgExitSlippagePct: avg(exitSlips),
+    avgTotalSlippagePct: avg(totalSlips),
+    totalActualPnlNtd,
+    avgActualReturnPct,
+    winRatePct,
+    benchmark0050Count: bench0050Returns.length,
+    avg0050ReturnPct: avg(bench0050Returns),
+    avgAlphaVs0050Pct: avg(alpha0050List),
+    shadowComparedCount,
+    shadowLockedCount,
+    shadowActualSumNtd,
+    shadowHold11dSumNtd,
+    shadowSavedNtd: shadowActualSumNtd - shadowHold11dSumNtd,
+    gates,
+    allGatesPassed,
+    perTradeControls,
+  };
 }

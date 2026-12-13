@@ -444,6 +444,49 @@ def fetch_twse_official_taiex_history(ref_date: dt.date, months: int = 4) -> Lis
     return [by_date[k] for k in sorted(by_date.keys())][-MAX_HISTORY_DAYS:]
 
 
+def fetch_twse_official_stock_history(
+    stock_no: str, ref_date: dt.date, months: int = 4
+) -> List[List[Any]]:
+    """從證交所官方 STOCK_DAY 回補指定個股/ETF（如 0050）近 N 個月日收盤 OHLC"""
+    by_date: Dict[str, List[Any]] = {}
+    y, m = ref_date.year, ref_date.month
+    for i in range(months):
+        mm = m - i
+        yy = y
+        while mm <= 0:
+            mm += 12
+            yy -= 1
+        ym_str = f"{yy:04d}{mm:02d}01"
+        payload = get_json(
+            "https://www.twse.com.tw/rwd/zh/afterTrading/STOCK_DAY",
+            params={"response": "json", "date": ym_str, "stockNo": stock_no},
+        )
+        if isinstance(payload, dict) and payload.get("stat") == "OK":
+            for r in payload.get("data", []):
+                if len(r) < 7:
+                    continue
+                d_iso = roc_to_iso(str(r[0]))
+                vol = safe_float(r[1]) or 0.0
+                val = safe_float(r[2]) or 0.0
+                o = safe_float(r[3])
+                h = safe_float(r[4])
+                l = safe_float(r[5])
+                c = safe_float(r[6])
+                if d_iso and c is not None and c > 0:
+                    by_date[d_iso] = [
+                        d_iso,
+                        round(o if o is not None else c, 2),
+                        round(h if h is not None else c, 2),
+                        round(l if l is not None else c, 2),
+                        round(c, 2),
+                        int(round(vol)),
+                        round(val, 0),
+                    ]
+        time.sleep(0.25)
+    return [by_date[k] for k in sorted(by_date.keys())][-MAX_HISTORY_DAYS:]
+
+
+
 def fetch_official_market_summary(twse_quotes: Dict[str, Any], tpex_quotes: Dict[str, Any]) -> Dict[str, Any]:
     summary: Dict[str, Any] = {
         "twse_up": None, "twse_flat": None, "twse_down": None,
@@ -884,6 +927,30 @@ def fetch_finmind_taiex_history(fm: FinMindClient, ref_date: dt.date) -> List[Li
         return []
     start_d = (ref_date - dt.timedelta(days=160)).isoformat()
     rows = fm.query("TaiwanStockPrice", "TAIEX", start_d)
+    if not rows:
+        return []
+    out: List[List[Any]] = []
+    for r in rows:
+        d = str(r.get("date", "")).strip()
+        c = safe_float(r.get("close"))
+        if not d or c is None or c <= 0:
+            continue
+        o = safe_float(r.get("open")) or c
+        h = safe_float(r.get("max")) or c
+        l = safe_float(r.get("min")) or c
+        v = safe_float(r.get("Trading_Volume")) or 0.0
+        val = safe_float(r.get("Trading_money")) or 0.0
+        out.append([d, round(o, 2), round(h, 2), round(l, 2), round(c, 2), int(round(v)), round(val, 0)])
+    return sorted(out, key=lambda x: x[0])[-MAX_HISTORY_DAYS:]
+
+
+def fetch_finmind_stock_history(
+    fm: FinMindClient, stock_no: str, ref_date: dt.date
+) -> List[List[Any]]:
+    if not fm.token or fm.quota_exhausted:
+        return []
+    start_d = (ref_date - dt.timedelta(days=160)).isoformat()
+    rows = fm.query("TaiwanStockPrice", stock_no, start_d)
     if not rows:
         return []
     out: List[List[Any]] = []
@@ -1799,6 +1866,25 @@ def main() -> None:
                 })
     mkt_bars_cache["TWOII"] = twoii_bars
 
+    # 2b. 同步回補對照組 0050（元大台灣50）近 60~90 日收盤歷史，供 20 筆實驗紀錄同期績效比對
+    etf0050_bars = mkt_bars_cache.get("ETF0050", [])
+    if len(etf0050_bars) < 60 or (etf0050_bars and etf0050_bars[-1][0] < today_iso):
+        fm_0050 = fetch_finmind_stock_history(fm_client, "0050", ref_date)
+        if fm_0050:
+            etf0050_bars = merge_bars_batch(etf0050_bars, fm_0050)
+        if len(etf0050_bars) < 60 or (etf0050_bars and etf0050_bars[-1][0] < today_iso):
+            official_0050 = fetch_twse_official_stock_history("0050", ref_date, months=4)
+            if official_0050:
+                etf0050_bars = merge_bars_batch(etf0050_bars, official_0050)
+        if len(etf0050_bars) < 60:
+            yf_0050 = fetch_yf_history("0050.TW", period="200d")
+            if yf_0050:
+                etf0050_bars = merge_bars_batch(etf0050_bars, yf_0050)
+    q_0050 = twse_quotes.get("0050")
+    if q_0050 and q_0050.get("date") and q_0050.get("close"):
+        etf0050_bars = merge_bar(etf0050_bars, q_0050)
+    mkt_bars_cache["ETF0050"] = etf0050_bars
+
     market_broke_low = {"TWII": False, "TWOII": False}
     for m_key in ["TWII", "TWOII"]:
         mb = mkt_bars_cache.get(m_key, [])
@@ -2085,21 +2171,73 @@ def main() -> None:
 
     def latest_twoii_summary() -> Dict[str, Any]:
         mb = mkt_bars_cache.get("TWOII", [])
+        tw_mb = mkt_bars_cache.get("TWII", [])
         if not mb:
-            return {"close": None, "change_pct": None, "date": None, "broke_20d_low": None}
+            return {
+                "close": None,
+                "change_pct": None,
+                "date": None,
+                "broke_20d_low": None,
+                "vs_twii_1d_pct": None,
+                "vs_twii_5d_pct": None,
+                "vs_twii_10d_pct": None,
+            }
         c = float(mb[-1][4])
         prev = float(mb[-2][4]) if len(mb) >= 2 else None
         pct = round((c - prev) / prev * 100.0, 2) if prev else None
+
+        twoii_map = {row[0]: float(row[4]) for row in mb if row and len(row) >= 5 and float(row[4]) > 0}
+        twii_map = {row[0]: float(row[4]) for row in tw_mb if row and len(row) >= 5 and float(row[4]) > 0}
+        common_dates = sorted(set(twoii_map.keys()) & set(twii_map.keys()))
+
+        def calc_rel_strength(lookback: int) -> Optional[float]:
+            if len(common_dates) <= lookback:
+                return None
+            d_end = common_dates[-1]
+            d_start = common_dates[-(lookback + 1)]
+            if twoii_map[d_start] <= 0 or twii_map[d_start] <= 0:
+                return None
+            ret_twoii = (twoii_map[d_end] - twoii_map[d_start]) / twoii_map[d_start] * 100.0
+            ret_twii = (twii_map[d_end] - twii_map[d_start]) / twii_map[d_start] * 100.0
+            return round(ret_twoii - ret_twii, 2)
+
         return {
             "close": round(c, 2),
             "change_pct": pct,
             "date": mb[-1][0],
             "broke_20d_low": market_broke_low.get("TWOII", False),
+            "vs_twii_1d_pct": calc_rel_strength(1),
+            "vs_twii_5d_pct": calc_rel_strength(5),
+            "vs_twii_10d_pct": calc_rel_strength(10),
+        }
+
+    def build_etf0050_summary() -> Dict[str, Any]:
+        eb = mkt_bars_cache.get("ETF0050", [])
+        if not eb:
+            return {"close": None, "change_pct": None, "date": None, "history": []}
+        c = float(eb[-1][4])
+        prev = float(eb[-2][4]) if len(eb) >= 2 else None
+        pct = round((c - prev) / prev * 100.0, 2) if prev else None
+        return {
+            "close": round(c, 2),
+            "change_pct": pct,
+            "date": eb[-1][0],
+            "history": [[row[0], round(float(row[4]), 2)] for row in eb[-90:]],
         }
 
     twii_summary = build_twii_summary(
         mkt_bars_cache.get("TWII", []), market_broke_low.get("TWII", False), rules_cfg
     )
+    twoii_summary = latest_twoii_summary()
+    etf0050_summary = build_etf0050_summary()
+
+    # 精簡保留各追蹤個股近 35 交易日收盤價，供前端自動計算「影子模擬（不停損抱 11 天）」零額外 API 呼叫
+    recent_closes: Dict[str, List[List[Any]]] = {
+        t: [[row[0], round(float(row[4]), 2)] for row in bars_cache.get(t, [])[-35:]]
+        for t in all_tickers
+        if bars_cache.get(t)
+    }
+
     curr_light = twii_summary["traffic_light"]
     curr_rule = rules_cfg.get("regimes", DEFAULT_RULES_CONFIG["regimes"]).get(
         curr_light, DEFAULT_RULES_CONFIG["regimes"]["unknown"]
@@ -2130,7 +2268,7 @@ def main() -> None:
     fallback_mode = "finmind_and_official" if use_finmind else "official_t86_mi_index_fallback"
 
     output_payload = {
-        "schema_version": 3,
+        "schema_version": 4,
         "status": "ok" if valid_stock_count > 0 else "no_market_data",
         "last_updated_taipei": now_tpe.strftime("%Y-%m-%d %H:%M:%S"),
         "trade_date": today_iso,
@@ -2149,15 +2287,20 @@ def main() -> None:
             "fallback_mode": fallback_mode,
             "trust_history_days": len(sorted_insti_dates),
             "insti_history_days": len(sorted_insti_dates),
+            "etf0050_history_days": len(etf0050_summary["history"]),
             "is_stale": False,
             "stale_reason": None,
             "last_attempt_taipei": now_tpe.strftime("%Y-%m-%d %H:%M:%S"),
         },
         "market": {
             "twii": twii_summary,
-            "twoii": latest_twoii_summary(),
+            "twoii": twoii_summary,
             "summary": market_summary,
         },
+        "benchmarks": {
+            "etf_0050": etf0050_summary,
+        },
+        "recent_closes": recent_closes,
         "mode_c_picks": mode_c_picks,
         "mode_d_picks": mode_d_picks,
         "mode_b_picks": mode_b_picks,
@@ -2180,7 +2323,9 @@ def main() -> None:
     OUTPUT_PUBLIC_PATH.write_text(text, encoding="utf-8")
     print(
         f"完成！交易日 {today_iso} | TWII={twii_summary['close']} vs 20MA={twii_summary['ma20']} "
-        f"| 燈號={twii_summary['traffic_light']} | 法人歷史={len(sorted_insti_dates)}日 "
+        f"| 燈號={twii_summary['traffic_light']} | 櫃買相對強弱5D={twoii_summary['vs_twii_5d_pct']}% "
+        f"| 0050={etf0050_summary['close']} ({len(etf0050_summary['history'])}日) "
+        f"| 法人歷史={len(sorted_insti_dates)}日 "
         f"| C雙共振={len(mode_c_raw)}檔 / D三法人={len(mode_d_raw)}檔 / B純外資={len(mode_b_raw)}檔 "
         f"| 當日啟用觀察池={[p['mode'] + ':' + p['code'] + p['name'] for p in active_watch_picks]}"
     )
