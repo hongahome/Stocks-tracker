@@ -53,7 +53,8 @@ OUTPUT_PUBLIC_PATH = ROOT_DIR / "public" / "data.json"
 MAX_HISTORY_DAYS = 270
 TRUST_BACKFILL_DAYS = 10
 TRUST_KEEP_DAYS = 30
-REQ_TIMEOUT = 15
+REQ_TIMEOUT = 25
+REQ_RETRIES = 2
 
 DEFAULT_RULES_CONFIG: Dict[str, Any] = {
     "version": 2,
@@ -253,30 +254,82 @@ def roc_to_iso(roc_str: str) -> Optional[str]:
     return None
 
 
-def http_get_json(url: str, params: Optional[Dict[str, Any]] = None) -> Tuple[int, Optional[Any]]:
-    try:
-        if HAS_REQUESTS and SESSION is not None:
-            resp = SESSION.get(url, params=params, timeout=REQ_TIMEOUT, verify=False)
-            if resp.status_code != 200:
-                return resp.status_code, None
-            return 200, resp.json()
-        full_url = url
-        if params:
-            qs = urllib.parse.urlencode(params)
-            sep = "&" if "?" in url else "?"
-            full_url = f"{url}{sep}{qs}"
-        req = urllib.request.Request(full_url, headers=DEFAULT_HEADERS)
-        with urllib.request.urlopen(req, context=SSL_CTX, timeout=REQ_TIMEOUT) as r:
-            raw = r.read().decode("utf-8", errors="ignore")
-            return r.status, json.loads(raw)
-    except urllib.error.HTTPError as he:
-        return int(he.code), None
-    except Exception:
-        return 0, None
+def http_get_json_ex(
+    url: str,
+    params: Optional[Dict[str, Any]] = None,
+    timeout: int = REQ_TIMEOUT,
+    retries: int = REQ_RETRIES,
+) -> Tuple[int, Optional[Any], Optional[str]]:
+    last_status = 0
+    last_err: Optional[str] = None
+    attempts = max(1, int(retries) + 1)
+
+    for attempt in range(attempts):
+        try:
+            if HAS_REQUESTS and SESSION is not None:
+                resp = SESSION.get(url, params=params, timeout=timeout, verify=False)
+                last_status = int(resp.status_code)
+                if last_status == 200:
+                    try:
+                        return 200, resp.json(), None
+                    except Exception as je:
+                        last_err = f"json_decode_error:{type(je).__name__}"
+                else:
+                    body_snip = (resp.text or "").strip().replace("\n", " ")[:220]
+                    last_err = f"http_{last_status}:{body_snip}" if body_snip else f"http_{last_status}"
+                    # 400/401/403/404 屬確定性回應，不重試
+                    if last_status in (400, 401, 402, 403, 404):
+                        return last_status, None, last_err
+            else:
+                full_url = url
+                if params:
+                    qs = urllib.parse.urlencode(params)
+                    sep = "&" if "?" in url else "?"
+                    full_url = f"{url}{sep}{qs}"
+                req = urllib.request.Request(full_url, headers=DEFAULT_HEADERS)
+                with urllib.request.urlopen(req, context=SSL_CTX, timeout=timeout) as r:
+                    last_status = int(r.status)
+                    raw = r.read().decode("utf-8", errors="ignore")
+                    try:
+                        return last_status, json.loads(raw), None
+                    except Exception as je:
+                        last_err = f"json_decode_error:{type(je).__name__}"
+        except urllib.error.HTTPError as he:
+            last_status = int(he.code)
+            try:
+                body_snip = he.read().decode("utf-8", errors="ignore").strip().replace("\n", " ")[:220]
+            except Exception:
+                body_snip = ""
+            last_err = f"http_{last_status}:{body_snip}" if body_snip else f"http_{last_status}"
+            if last_status in (400, 401, 402, 403, 404):
+                return last_status, None, last_err
+        except Exception as exc:
+            last_status = 0
+            last_err = f"{type(exc).__name__}:{str(exc)[:140]}"
+
+        if attempt < attempts - 1:
+            time.sleep(0.8 * (attempt + 1))
+
+    return last_status, None, last_err
 
 
-def get_json(url: str, params: Optional[Dict[str, Any]] = None) -> Optional[Any]:
-    status, data = http_get_json(url, params=params)
+def http_get_json(
+    url: str,
+    params: Optional[Dict[str, Any]] = None,
+    timeout: int = REQ_TIMEOUT,
+    retries: int = REQ_RETRIES,
+) -> Tuple[int, Optional[Any]]:
+    status, data, _ = http_get_json_ex(url, params=params, timeout=timeout, retries=retries)
+    return status, data
+
+
+def get_json(
+    url: str,
+    params: Optional[Dict[str, Any]] = None,
+    timeout: int = REQ_TIMEOUT,
+    retries: int = REQ_RETRIES,
+) -> Optional[Any]:
+    status, data, _ = http_get_json_ex(url, params=params, timeout=timeout, retries=retries)
     return data if status == 200 else None
 
 
@@ -326,90 +379,356 @@ def save_cache(cache: Dict[str, Any]) -> None:
 # 1. 官方全市場資料與指數歷史抓取 (TWSE / TPEX)
 # ==============================================================================
 
-def fetch_twse_daily_all() -> Tuple[Optional[str], Dict[str, Dict[str, Any]]]:
-    res: Dict[str, Dict[str, Any]] = {}
-    trade_date: Optional[str] = None
-    data = get_json("https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL")
-    if isinstance(data, list) and len(data) > 0:
-        for row in data:
-            code = str(row.get("Code", "")).strip()
-            if not code:
-                continue
-            d_iso = roc_to_iso(str(row.get("Date", ""))) or trade_date
-            if d_iso:
-                trade_date = d_iso
-            close = safe_float(row.get("ClosingPrice"))
-            open_p = safe_float(row.get("OpeningPrice"))
-            high = safe_float(row.get("HighestPrice"))
-            low = safe_float(row.get("LowestPrice"))
-            vol = safe_float(row.get("TradeVolume"))
-            val = safe_float(row.get("TradeValue"))
-            chg = safe_float(row.get("Change"))
-            name = str(row.get("Name", "")).strip()
-            if close is not None and vol is not None:
-                res[code] = {
-                    "date": d_iso,
-                    "name": name,
-                    "market": "TWSE",
-                    "open": open_p if open_p is not None else close,
-                    "high": high if high is not None else close,
-                    "low": low if low is not None else close,
-                    "close": close,
-                    "volume": vol,
-                    "value": val if val is not None else close * vol,
-                    "change": chg,
-                }
-    return trade_date, res
+def _apply_twse_sign(sign_raw: Any, val: Optional[float]) -> Optional[float]:
+    if val is None:
+        return None
+    s = str(sign_raw or "")
+    if "X" in s or "x" in s:
+        return None
+    if "-" in s:
+        return -abs(val)
+    if "+" in s:
+        return abs(val)
+    return val
 
 
-def fetch_tpex_daily_all() -> Tuple[Optional[str], Dict[str, Dict[str, Any]]]:
-    res: Dict[str, Dict[str, Any]] = {}
-    trade_date: Optional[str] = None
-    data = get_json("https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes")
-    if isinstance(data, list) and len(data) > 0:
-        for row in data:
-            code = str(row.get("SecuritiesCompanyCode", "")).strip()
-            if not code:
-                continue
-            d_iso = roc_to_iso(str(row.get("Date", ""))) or trade_date
-            if d_iso:
-                trade_date = d_iso
-            close = safe_float(row.get("Close"))
-            open_p = safe_float(row.get("Open"))
-            high = safe_float(row.get("High"))
-            low = safe_float(row.get("Low"))
-            vol = safe_float(row.get("TradingShares"))
-            val = safe_float(row.get("TransactionAmount"))
-            chg = safe_float(row.get("Change"))
-            name = str(row.get("CompanyName", "")).strip()
-            if close is not None and vol is not None:
-                res[code] = {
-                    "date": d_iso,
-                    "name": name,
-                    "market": "TPEX",
-                    "open": open_p if open_p is not None else close,
-                    "high": high if high is not None else close,
-                    "low": low if low is not None else close,
-                    "close": close,
-                    "volume": vol,
-                    "value": val if val is not None else close * vol,
-                    "change": chg,
-                }
-    return trade_date, res
+def _fetch_twse_rwd_mi_index() -> Tuple[Optional[str], Dict[str, Dict[str, Any]], Optional[Dict[str, Any]], Optional[str]]:
+    url = "https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX"
+    status, payload, err = http_get_json_ex(
+        url,
+        params={"type": "ALLBUT0999", "response": "json"},
+        timeout=REQ_TIMEOUT,
+        retries=REQ_RETRIES,
+    )
+    if status != 200 or not isinstance(payload, dict):
+        return None, {}, None, err or f"twse_rwd_http_{status}"
+    if payload.get("stat") != "OK":
+        return None, {}, None, f"twse_rwd_stat:{payload.get('stat')}"
 
+    trade_date = roc_to_iso(str(payload.get("date", "")))
+    tables = payload.get("tables")
+    if not isinstance(tables, list) or not tables:
+        return trade_date, {}, None, "twse_rwd_empty_tables"
 
-def fetch_twse_tpex_indices() -> Dict[str, Optional[Dict[str, Any]]]:
-    out: Dict[str, Optional[Dict[str, Any]]] = {"TWII": None, "TWOII": None}
-    twse_idx = get_json("https://openapi.twse.com.tw/v1/exchangeReport/MI_INDEX")
-    if isinstance(twse_idx, list):
-        for row in twse_idx:
-            if "發行量加權股價指數" in str(row.get("指數", "")):
-                c = safe_float(row.get("收盤指數"))
-                d = roc_to_iso(str(row.get("日期", "")))
-                pct = safe_float(row.get("漲跌百分比"))
-                if c is not None:
-                    out["TWII"] = {"date": d, "close": c, "change_pct": pct}
+    # 1. 解析加權指數（價格指數表）
+    twii_row_out: Optional[Dict[str, Any]] = None
+    for tb in tables:
+        fields = [str(f).strip() for f in (tb.get("fields") or [])]
+        if "指數" in fields and "收盤指數" in fields:
+            idx_name = fields.index("指數")
+            idx_close = fields.index("收盤指數")
+            idx_sign = fields.index("漲跌(+/-)") if "漲跌(+/-)" in fields else -1
+            idx_pct = fields.index("漲跌百分比(%)") if "漲跌百分比(%)" in fields else -1
+            for row in tb.get("data") or []:
+                if len(row) > idx_close and "發行量加權股價指數" in str(row[idx_name]):
+                    c = safe_float(row[idx_close])
+                    pct = safe_float(row[idx_pct]) if (idx_pct >= 0 and len(row) > idx_pct) else None
+                    if pct is not None and idx_sign >= 0 and len(row) > idx_sign:
+                        pct = _apply_twse_sign(row[idx_sign], pct)
+                    if c is not None:
+                        twii_row_out = {"date": trade_date, "close": c, "change_pct": pct}
                     break
+            if twii_row_out:
+                break
+
+    # 2. 解析全部個股收盤行情（不含權證、牛熊證）
+    quotes_table = None
+    for tb in tables:
+        fields = [str(f).strip() for f in (tb.get("fields") or [])]
+        if "證券代號" in fields and "收盤價" in fields and "成交股數" in fields:
+            quotes_table = (fields, tb.get("data") or [])
+            break
+
+    if quotes_table is None:
+        return trade_date, {}, twii_row_out, "twse_rwd_missing_quotes_table"
+
+    fields, rows = quotes_table
+    i_code = fields.index("證券代號")
+    i_name = fields.index("證券名稱") if "證券名稱" in fields else -1
+    i_vol = fields.index("成交股數")
+    i_val = fields.index("成交金額") if "成交金額" in fields else -1
+    i_open = fields.index("開盤價") if "開盤價" in fields else -1
+    i_high = fields.index("最高價") if "最高價" in fields else -1
+    i_low = fields.index("最低價") if "最低價" in fields else -1
+    i_close = fields.index("收盤價")
+    i_sign = fields.index("漲跌(+/-)") if "漲跌(+/-)" in fields else -1
+    i_diff = fields.index("漲跌價差") if "漲跌價差" in fields else -1
+
+    res: Dict[str, Dict[str, Any]] = {}
+    for row in rows:
+        if len(row) <= i_close:
+            continue
+        code = str(row[i_code]).strip()
+        if not code:
+            continue
+        close = safe_float(row[i_close])
+        vol = safe_float(row[i_vol])
+        if close is None or vol is None:
+            continue
+        open_p = safe_float(row[i_open]) if (i_open >= 0 and len(row) > i_open) else None
+        high = safe_float(row[i_high]) if (i_high >= 0 and len(row) > i_high) else None
+        low = safe_float(row[i_low]) if (i_low >= 0 and len(row) > i_low) else None
+        val = safe_float(row[i_val]) if (i_val >= 0 and len(row) > i_val) else None
+        diff_raw = safe_float(row[i_diff]) if (i_diff >= 0 and len(row) > i_diff) else None
+        sign_raw = row[i_sign] if (i_sign >= 0 and len(row) > i_sign) else ""
+        chg = _apply_twse_sign(sign_raw, diff_raw)
+        name = str(row[i_name]).strip() if (i_name >= 0 and len(row) > i_name) else ""
+        res[code] = {
+            "date": trade_date,
+            "name": name,
+            "market": "TWSE",
+            "open": open_p if open_p is not None else close,
+            "high": high if high is not None else close,
+            "low": low if low is not None else close,
+            "close": close,
+            "volume": vol,
+            "value": val if val is not None else close * vol,
+            "change": chg,
+        }
+    return trade_date, res, twii_row_out, (None if res else "twse_rwd_zero_rows")
+
+
+def _fetch_twse_openapi_stock_day_all() -> Tuple[Optional[str], Dict[str, Dict[str, Any]], Optional[str]]:
+    res: Dict[str, Dict[str, Any]] = {}
+    trade_date: Optional[str] = None
+    status, data, err = http_get_json_ex(
+        "https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL",
+        timeout=REQ_TIMEOUT,
+        retries=REQ_RETRIES,
+    )
+    if status != 200 or not isinstance(data, list) or len(data) == 0:
+        return None, {}, err or f"twse_openapi_http_{status}"
+    for row in data:
+        code = str(row.get("Code", "")).strip()
+        if not code:
+            continue
+        d_iso = roc_to_iso(str(row.get("Date", ""))) or trade_date
+        if d_iso:
+            trade_date = d_iso
+        close = safe_float(row.get("ClosingPrice"))
+        open_p = safe_float(row.get("OpeningPrice"))
+        high = safe_float(row.get("HighestPrice"))
+        low = safe_float(row.get("LowestPrice"))
+        vol = safe_float(row.get("TradeVolume"))
+        val = safe_float(row.get("TradeValue"))
+        chg = safe_float(row.get("Change"))
+        name = str(row.get("Name", "")).strip()
+        if close is not None and vol is not None:
+            res[code] = {
+                "date": d_iso,
+                "name": name,
+                "market": "TWSE",
+                "open": open_p if open_p is not None else close,
+                "high": high if high is not None else close,
+                "low": low if low is not None else close,
+                "close": close,
+                "volume": vol,
+                "value": val if val is not None else close * vol,
+                "change": chg,
+            }
+    return trade_date, res, (None if res else "twse_openapi_zero_rows")
+
+
+def fetch_twse_daily_all() -> Tuple[Optional[str], Dict[str, Dict[str, Any]], Optional[Dict[str, Any]], Dict[str, Any]]:
+    """優先抓證交所官方 RWD MI_INDEX (ALLBUT0999)，失敗才降級 OpenAPI STOCK_DAY_ALL；日期較舊絕不覆蓋較新日期。"""
+    rwd_date, rwd_quotes, twii_rwd, rwd_err = _fetch_twse_rwd_mi_index()
+    if rwd_quotes and rwd_date:
+        return rwd_date, rwd_quotes, twii_rwd, {
+            "endpoint": "twse_rwd_mi_index",
+            "trade_date": rwd_date,
+            "error": None,
+        }
+
+    oa_date, oa_quotes, oa_err = _fetch_twse_openapi_stock_day_all()
+    if oa_quotes and oa_date:
+        # 若 RWD 雖部分缺失但有更新日期且足夠資料，不讓較舊 OpenAPI 蓋掉
+        if rwd_quotes and rwd_date and oa_date < rwd_date:
+            return rwd_date, rwd_quotes, twii_rwd, {
+                "endpoint": "twse_rwd_mi_index",
+                "trade_date": rwd_date,
+                "error": rwd_err,
+            }
+        return oa_date, oa_quotes, twii_rwd, {
+            "endpoint": "twse_openapi_stock_day_all_fallback",
+            "trade_date": oa_date,
+            "error": f"rwd_failed:{rwd_err}" if rwd_err else None,
+        }
+
+    combined_err = "; ".join([e for e in (rwd_err, oa_err) if e]) or "twse_all_endpoints_failed"
+    return None, {}, twii_rwd, {
+        "endpoint": "unavailable",
+        "trade_date": None,
+        "error": combined_err,
+    }
+
+
+def _fetch_tpex_openapi_mainboard_quotes() -> Tuple[Optional[str], Dict[str, Dict[str, Any]], Optional[str]]:
+    """櫃買官方輕量 OpenAPI tpex_mainboard_quotes（僅普通股/ETF 約 350KB，不含大量權證）。"""
+    res: Dict[str, Dict[str, Any]] = {}
+    trade_date: Optional[str] = None
+    status, data, err = http_get_json_ex(
+        "https://www.tpex.org.tw/openapi/v1/tpex_mainboard_quotes",
+        timeout=REQ_TIMEOUT,
+        retries=REQ_RETRIES,
+    )
+    if status != 200 or not isinstance(data, list) or len(data) == 0:
+        return None, {}, err or f"tpex_mainboard_quotes_http_{status}"
+    for row in data:
+        code = str(row.get("SecuritiesCompanyCode", "")).strip()
+        if not code:
+            continue
+        d_iso = roc_to_iso(str(row.get("Date", ""))) or trade_date
+        if d_iso:
+            trade_date = d_iso
+        close = safe_float(row.get("Close"))
+        open_p = safe_float(row.get("Open"))
+        high = safe_float(row.get("High"))
+        low = safe_float(row.get("Low"))
+        vol = safe_float(row.get("TradingShares"))
+        val = safe_float(row.get("TransactionAmount"))
+        chg = safe_float(row.get("Change"))
+        name = str(row.get("CompanyName", "")).strip()
+        if close is not None and vol is not None:
+            res[code] = {
+                "date": d_iso,
+                "name": name,
+                "market": "TPEX",
+                "open": open_p if open_p is not None else close,
+                "high": high if high is not None else close,
+                "low": low if low is not None else close,
+                "close": close,
+                "volume": vol,
+                "value": val if val is not None else close * vol,
+                "change": chg,
+            }
+    return trade_date, res, (None if res else "tpex_mainboard_quotes_zero_rows")
+
+
+def _fetch_tpex_web_stk_wn1430() -> Tuple[Optional[str], Dict[str, Dict[str, Any]], Optional[str]]:
+    """櫃買官網超輕量 JSON stk_wn1430_result.php?l=zh-tw&o=json&se=EW（約 140KB，不含權證）。"""
+    status, payload, err = http_get_json_ex(
+        "https://www.tpex.org.tw/web/stock/aftertrading/otc_quotes_no1430/stk_wn1430_result.php",
+        params={"l": "zh-tw", "o": "json", "se": "EW"},
+        timeout=REQ_TIMEOUT,
+        retries=REQ_RETRIES,
+    )
+    if status != 200 or not isinstance(payload, dict):
+        return None, {}, err or f"tpex_wn1430_http_{status}"
+
+    tables = payload.get("tables")
+    if not isinstance(tables, list) or not tables:
+        return None, {}, "tpex_wn1430_empty_tables"
+
+    tb = tables[0]
+    trade_date = roc_to_iso(str(tb.get("date") or payload.get("date") or ""))
+    fields = [str(f).strip() for f in (tb.get("fields") or [])]
+    rows = tb.get("data") or []
+    if not fields or not rows:
+        return trade_date, {}, "tpex_wn1430_zero_rows"
+
+    def find_col(candidates: List[str], fallback_idx: int) -> int:
+        for cand in candidates:
+            for idx, f in enumerate(fields):
+                if cand == f or cand in f:
+                    return idx
+        return fallback_idx
+
+    i_code = find_col(["代號"], 0)
+    i_name = find_col(["名稱"], 1)
+    i_close = find_col(["收盤"], 2)
+    i_chg = find_col(["漲跌"], 3)
+    i_open = find_col(["開盤"], 4)
+    i_high = find_col(["最高"], 5)
+    i_low = find_col(["最低"], 6)
+    i_vol = find_col(["成交股數"], 7)
+    i_val = find_col(["成交金額"], 8)
+
+    res: Dict[str, Dict[str, Any]] = {}
+    for row in rows:
+        if len(row) <= max(i_code, i_close, i_vol):
+            continue
+        code = str(row[i_code]).strip()
+        if not code:
+            continue
+        close = safe_float(row[i_close])
+        vol = safe_float(row[i_vol])
+        if close is None or vol is None:
+            continue
+        open_p = safe_float(row[i_open]) if len(row) > i_open else None
+        high = safe_float(row[i_high]) if len(row) > i_high else None
+        low = safe_float(row[i_low]) if len(row) > i_low else None
+        val = safe_float(row[i_val]) if len(row) > i_val else None
+        chg = safe_float(row[i_chg]) if len(row) > i_chg else None
+        name = str(row[i_name]).strip() if len(row) > i_name else ""
+        res[code] = {
+            "date": trade_date,
+            "name": name,
+            "market": "TPEX",
+            "open": open_p if open_p is not None else close,
+            "high": high if high is not None else close,
+            "low": low if low is not None else close,
+            "close": close,
+            "volume": vol,
+            "value": val if val is not None else close * vol,
+            "change": chg,
+        }
+    return trade_date, res, (None if res else "tpex_wn1430_zero_valid_rows")
+
+
+def fetch_tpex_daily_all(prefer_min_date: Optional[str] = None) -> Tuple[Optional[str], Dict[str, Dict[str, Any]], Dict[str, Any]]:
+    """優先使用櫃買輕量 OpenAPI tpex_mainboard_quotes，失敗或日期落後則自動切超輕量 stk_wn1430_result.php；停用易逾時的 tpex_mainboard_daily_close_quotes。"""
+    p_date, p_quotes, p_err = _fetch_tpex_openapi_mainboard_quotes()
+    if p_quotes and p_date and (not prefer_min_date or p_date >= prefer_min_date):
+        return p_date, p_quotes, {
+            "endpoint": "tpex_mainboard_quotes",
+            "trade_date": p_date,
+            "error": None,
+        }
+
+    w_date, w_quotes, w_err = _fetch_tpex_web_stk_wn1430()
+    if w_quotes and w_date:
+        # 若主端點有資料且日期比備援新，絕不讓較舊備援覆蓋
+        if p_quotes and p_date and p_date > w_date:
+            return p_date, p_quotes, {
+                "endpoint": "tpex_mainboard_quotes",
+                "trade_date": p_date,
+                "error": None,
+            }
+        return w_date, w_quotes, {
+            "endpoint": "tpex_web_stk_wn1430",
+            "trade_date": w_date,
+            "error": f"primary_fallback:{p_err}" if p_err else None,
+        }
+
+    if p_quotes and p_date:
+        return p_date, p_quotes, {
+            "endpoint": "tpex_mainboard_quotes",
+            "trade_date": p_date,
+            "error": f"lagging_or_fallback_err:{w_err}" if w_err else None,
+        }
+
+    combined_err = "; ".join([e for e in (p_err, w_err) if e]) or "tpex_all_light_endpoints_failed"
+    return None, {}, {
+        "endpoint": "unavailable",
+        "trade_date": None,
+        "error": combined_err,
+    }
+
+
+def fetch_twse_tpex_indices(rwd_twii: Optional[Dict[str, Any]] = None) -> Dict[str, Optional[Dict[str, Any]]]:
+    out: Dict[str, Optional[Dict[str, Any]]] = {"TWII": rwd_twii, "TWOII": None}
+
+    if out["TWII"] is None:
+        twse_idx = get_json("https://openapi.twse.com.tw/v1/exchangeReport/MI_INDEX")
+        if isinstance(twse_idx, list):
+            for row in twse_idx:
+                if "發行量加權股價指數" in str(row.get("指數", "")):
+                    c = safe_float(row.get("收盤指數"))
+                    d = roc_to_iso(str(row.get("日期", "")))
+                    pct = safe_float(row.get("漲跌百分比"))
+                    if c is not None:
+                        out["TWII"] = {"date": d, "close": c, "change_pct": pct}
+                        break
 
     tpex_idx = get_json("https://www.tpex.org.tw/openapi/v1/tpex_index")
     if isinstance(tpex_idx, list) and len(tpex_idx) > 0:
@@ -921,6 +1240,9 @@ class FinMindClient:
         self.status = "no_token" if not self.token else "ok"
         self.requests_made = 0
         self.quota_exhausted = False
+        self.all_market_blocked = False
+        self.daily_error: Optional[str] = "no_token" if not self.token else None
+        self.probe_date: Optional[str] = None
 
     def query(
         self,
@@ -930,6 +1252,9 @@ class FinMindClient:
         end_date: Optional[str] = None,
     ) -> Optional[List[Dict[str, Any]]]:
         if not self.token or self.quota_exhausted:
+            return None
+        # 免費方案不支援無 data_id 的全市場單日查詢，偵測後不再浪費額度重試
+        if not data_id and self.all_market_blocked:
             return None
         self.requests_made += 1
         params: Dict[str, Any] = {
@@ -941,17 +1266,34 @@ class FinMindClient:
             params["data_id"] = data_id
         if end_date:
             params["end_date"] = end_date
-        status, payload = http_get_json(self.BASE_URL, params=params)
+        status, payload, err_text = http_get_json_ex(self.BASE_URL, params=params, retries=1)
         if status in (402, 429):
             self.quota_exhausted = True
             self.status = "quota_exhausted"
+            if not data_id and not self.daily_error:
+                self.daily_error = "quota_exhausted"
+            return None
+        if status == 400:
+            err_lower = (err_text or "").lower()
+            if not data_id:
+                if "level is free" in err_lower or "sponsor" in err_lower or "update your user level" in err_lower:
+                    self.all_market_blocked = True
+                    self.daily_error = "free_tier_requires_data_id"
+                else:
+                    self.daily_error = (err_text or "http_400")[:140]
             return None
         if status != 200 or not isinstance(payload, dict):
+            if not data_id and not self.daily_error:
+                self.daily_error = (err_text or f"http_{status}")[:140]
             return None
         msg = str(payload.get("msg", "")).lower()
         if "limit" in msg or "quota" in msg or "upper" in msg:
             self.quota_exhausted = True
             self.status = "quota_exhausted"
+            return None
+        if not data_id and ("level is free" in msg or "sponsor" in msg or "update your user level" in msg):
+            self.all_market_blocked = True
+            self.daily_error = "free_tier_requires_data_id"
             return None
         data = payload.get("data")
         return data if isinstance(data, list) else None
@@ -961,10 +1303,13 @@ def fetch_finmind_daily_all(
     fm: FinMindClient, tickers: List[str], now_tpe: dt.datetime
 ) -> Tuple[Optional[str], Dict[str, Dict[str, Any]]]:
     if not fm.token:
+        fm.daily_error = "no_token"
         return None, {}
     probe_start = (now_tpe.date() - dt.timedelta(days=10)).isoformat()
     probe_rows = fm.query("TaiwanStockPrice", "2330", probe_start)
     if not probe_rows:
+        if not fm.daily_error:
+            fm.daily_error = "probe_2330_empty"
         return None, {}
     valid_dates = [
         str(r.get("date", ""))
@@ -972,10 +1317,18 @@ def fetch_finmind_daily_all(
         if str(r.get("date", "")) and (safe_float(r.get("close")) or 0) > 0
     ]
     if not valid_dates:
+        if not fm.daily_error:
+            fm.daily_error = "probe_2330_no_valid_date"
         return None, {}
     finmind_date = max(valid_dates)
+    fm.probe_date = finmind_date
+
     rows = fm.query("TaiwanStockPrice", "", finmind_date, end_date=finmind_date)
     if not rows:
+        if fm.daily_error == "free_tier_requires_data_id":
+            print(f"FinMind 單股探測 2330 最新日={finmind_date}；全市場單日查詢為免費方案限制（需指定 data_id），改用官方 TWSE/TPEX 行情")
+        elif not fm.daily_error:
+            fm.daily_error = "all_market_empty_response"
         return None, {}
     wanted = set(tickers)
     res: Dict[str, Dict[str, Any]] = {}
@@ -1004,8 +1357,10 @@ def fetch_finmind_daily_all(
             "change": safe_float(row.get("spread")),
         }
     if len(res) < max(1, len(tickers) // 2):
+        fm.daily_error = f"low_coverage:{len(res)}/{len(tickers)}"
         print(f"FinMind {finmind_date} 僅覆蓋 {len(res)}/{len(tickers)} 檔，退回官方資料")
         return None, {}
+    fm.daily_error = None
     return finmind_date, res
 
 
@@ -1876,6 +2231,20 @@ def build_twii_summary(
     }
 
 
+def expected_taipei_trade_date(now_tpe: dt.datetime) -> dt.date:
+    """依台北時間推算預期最新交易日：平日 15:00 後預期為今日；平日 15:00 前退回前一個平日；週末退回週五。"""
+    d = now_tpe.date()
+    wd = d.weekday()  # 0=Mon .. 6=Sun
+    if wd == 5:  # Sat
+        return d - dt.timedelta(days=1)
+    if wd == 6:  # Sun
+        return d - dt.timedelta(days=2)
+    if (now_tpe.hour, now_tpe.minute) >= (15, 0):
+        return d
+    # 平日 15:00 前，退回前一個平日
+    return d - dt.timedelta(days=3 if wd == 0 else 1)
+
+
 def preserve_stale_snapshot_if_exists(now_tpe: dt.datetime, reason: str) -> bool:
     """所有來源均失效時，保留最後成功快照並明確標註過期警告，絕不假裝新數據"""
     if not OUTPUT_ROOT_PATH.exists():
@@ -1885,7 +2254,16 @@ def preserve_stale_snapshot_if_exists(now_tpe: dt.datetime, reason: str) -> bool
         if not isinstance(prev, dict) or prev.get("status") != "ok":
             return False
         integ = prev.setdefault("data_integrity", {})
+        prev_td = prev.get("trade_date")
+        days_stale = None
+        if isinstance(prev_td, str) and len(prev_td) == 10:
+            try:
+                days_stale = max(0, (now_tpe.date() - dt.date.fromisoformat(prev_td)).days)
+            except Exception:
+                days_stale = None
         integ["is_stale"] = True
+        integ["days_stale"] = days_stale
+        integ["expected_trade_date"] = expected_taipei_trade_date(now_tpe).isoformat()
         integ["fallback_mode"] = "last_success_snapshot"
         integ["stale_reason"] = reason
         integ["last_attempt_taipei"] = now_tpe.strftime("%Y-%m-%d %H:%M:%S")
@@ -1915,10 +2293,10 @@ def main() -> None:
             if t not in all_sector_tickers:
                 all_sector_tickers.append(t)
 
-    # 1. 官方盤後全市場行情 & 大盤指數（先抓全市場再挑流動性前 100 檔普通股）
-    twse_date, twse_quotes = fetch_twse_daily_all()
-    tpex_date, tpex_quotes = fetch_tpex_daily_all()
-    indices_today = fetch_twse_tpex_indices()
+    # 1. 官方盤後全市場行情 & 大盤指數（TWSE 改用官方 RWD MI_INDEX；TPEX 改用輕量端點）
+    twse_date, twse_quotes, twii_from_rwd, twse_meta = fetch_twse_daily_all()
+    tpex_date, tpex_quotes, tpex_meta = fetch_tpex_daily_all(prefer_min_date=twse_date)
+    indices_today = fetch_twse_tpex_indices(rwd_twii=twii_from_rwd)
     market_summary = fetch_official_market_summary(twse_quotes, tpex_quotes)
 
     liquidity_top100 = select_liquidity_top_n(twse_quotes, tpex_quotes, top_n=liquidity_top_n)
@@ -1940,7 +2318,7 @@ def main() -> None:
             all_tickers.append(w)
             seen_tickers.add(w)
 
-    # 1b. FinMind 優先；無 Token / 失敗 / 落後則自動切換官方 TWSE/TPEX
+    # 1b. FinMind 優先；無 Token / 免費方案全市場受限 / 失敗 / 落後則自動切換官方 TWSE/TPEX
     fm_client = FinMindClient(os.environ.get("FINMIND_TOKEN"))
     finmind_date, finmind_quotes = fetch_finmind_daily_all(fm_client, all_tickers, now_tpe)
     official_date = max([d for d in (twse_date, tpex_date) if d], default=None)
@@ -1956,7 +2334,8 @@ def main() -> None:
     ref_date = dt.date.fromisoformat(today_iso)
     print(
         f"交易日來源：{'FinMind ' + str(finmind_date) if use_finmind else '官方 TWSE/TPEX ' + str(official_date)}"
-        f"（決定交易日 {today_iso}、追蹤池 {len(all_tickers)} 檔 = 固定族群 {len(all_sector_tickers)} + 流動性前{len(liquidity_top100)}去重、FinMind 覆蓋 {len(finmind_quotes)}/{len(all_tickers)} 檔）"
+        f"（TWSE={twse_meta.get('endpoint')}:{twse_date} | TPEX={tpex_meta.get('endpoint')}:{tpex_date} | "
+        f"決定交易日 {today_iso}、追蹤池 {len(all_tickers)} 檔 = 固定族群 {len(all_sector_tickers)} + 流動性前{len(liquidity_top100)}去重）"
     )
 
     # 2. 更新並自動回補大盤指數歷史快取（TWII 至少 60 交易日以確保 20MA 永遠可算）
@@ -2495,6 +2874,29 @@ def main() -> None:
     valid_stock_count = sum(1 for s in stocks_out.values() if s["has_data"])
     fallback_mode = "finmind_and_official" if use_finmind else "official_t86_mi_index_fallback"
 
+    expected_td = expected_taipei_trade_date(now_tpe)
+    expected_iso = expected_td.isoformat()
+    days_stale = max(0, (now_tpe.date() - ref_date).days)
+    stale_reasons: List[str] = []
+    if ref_date < expected_td:
+        if days_stale > 4:
+            stale_reasons.append(
+                f"數據交易日 {today_iso} 已落後 {days_stale} 天（預期最新交易日 {expected_iso}），請檢查盤後排程或官方來源"
+            )
+        else:
+            stale_reasons.append(
+                f"數據交易日 {today_iso} 落後預期交易日 {expected_iso}（距今 {days_stale} 天；若今日休市請忽略）"
+            )
+    if not twse_quotes:
+        stale_reasons.append(f"上市行情(TWSE)抓取失敗（{twse_meta.get('error') or 'unavailable'}）")
+    if not tpex_quotes:
+        stale_reasons.append(f"上櫃行情(TPEX)抓取失敗（{tpex_meta.get('error') or 'unavailable'}）")
+    if twse_date and tpex_date and twse_date != tpex_date:
+        stale_reasons.append(f"上市({twse_date})與上櫃({tpex_date})收盤日期不一致")
+
+    is_stale_flag = len(stale_reasons) > 0
+    stale_reason_text = "；".join(stale_reasons) if stale_reasons else None
+
     output_payload = {
         "schema_version": 6,
         "status": "ok" if valid_stock_count > 0 else "no_market_data",
@@ -2508,18 +2910,28 @@ def main() -> None:
             "valid_price_tickers": valid_stock_count,
             "missing_price_tickers": [t for t, s in stocks_out.items() if not s["has_data"]],
             "twse_source": "ok" if twse_quotes else "unavailable",
+            "twse_trade_date": twse_date,
+            "twse_endpoint": twse_meta.get("endpoint"),
+            "twse_error": twse_meta.get("error"),
             "tpex_source": "ok" if tpex_quotes else "unavailable",
+            "tpex_trade_date": tpex_date,
+            "tpex_endpoint": tpex_meta.get("endpoint"),
+            "tpex_error": tpex_meta.get("error"),
             "price_source": "finmind" if use_finmind else "official_twse_tpex",
             "finmind_trade_date": finmind_date,
+            "finmind_probe_date": fm_client.probe_date,
+            "finmind_daily_error": fm_client.daily_error,
             "official_trade_date": official_date,
+            "expected_trade_date": expected_iso,
             "finmind_status": fm_client.status,
             "finmind_requests_made": fm_client.requests_made,
             "fallback_mode": fallback_mode,
             "trust_history_days": len(sorted_insti_dates),
             "insti_history_days": len(sorted_insti_dates),
             "etf0050_history_days": len(etf0050_summary["history"]),
-            "is_stale": False,
-            "stale_reason": None,
+            "days_stale": days_stale,
+            "is_stale": is_stale_flag,
+            "stale_reason": stale_reason_text,
             "last_attempt_taipei": now_tpe.strftime("%Y-%m-%d %H:%M:%S"),
         },
         "market": {

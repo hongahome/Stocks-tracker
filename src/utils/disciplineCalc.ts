@@ -53,8 +53,20 @@ export interface TrafficLightEvaluation {
 
 export interface DataStalenessInfo {
   isStale: boolean;
+  severity: 'fresh' | 'warn' | 'critical';
   warningText: string | null;
   tradeDate: string | null;
+  expectedTradeDate: string | null;
+  daysStale: number | null;
+  lastUpdatedTaipei: string | null;
+  twseSource: string;
+  tpexSource: string;
+  twseTradeDate: string | null;
+  tpexTradeDate: string | null;
+  twseError: string | null;
+  tpexError: string | null;
+  finmindStatus: string;
+  finmindDailyError: string | null;
   fallbackLabel: string;
 }
 
@@ -180,11 +192,37 @@ export interface WatchPoolSelection {
   usedFallbackD: boolean;
 }
 
+function getTaipeiNowParts(): {
+  isoDate: string;
+  weekday: number;
+  hour: number;
+  minute: number;
+} {
+  const tpe = new Date(Date.now() + 8 * 3600_000);
+  return {
+    isoDate: tpe.toISOString().slice(0, 10),
+    weekday: tpe.getUTCDay(), // 0=Sun .. 6=Sat
+    hour: tpe.getUTCHours(),
+    minute: tpe.getUTCMinutes(),
+  };
+}
+
+function shiftIsoDateDays(isoDate: string, deltaDays: number): string {
+  const d = new Date(`${isoDate}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + deltaDays);
+  return d.toISOString().slice(0, 10);
+}
+
+export function getExpectedTaipeiTradeDate(): string {
+  const { isoDate, weekday, hour } = getTaipeiNowParts();
+  if (weekday === 6) return shiftIsoDateDays(isoDate, -1); // Sat -> Fri
+  if (weekday === 0) return shiftIsoDateDays(isoDate, -2); // Sun -> Fri
+  if (hour >= 15) return isoDate; // 平日 15:00 後預期應有今日收盤資料
+  return shiftIsoDateDays(isoDate, weekday === 1 ? -3 : -1); // 平日 15:00 前退回前一個平日
+}
+
 export function getTodayTaipeiIso(): string {
-  const now = new Date();
-  const utcMs = now.getTime() + now.getTimezoneOffset() * 60_000;
-  const tpe = new Date(utcMs + 8 * 3600_000);
-  return tpe.toISOString().slice(0, 10);
+  return getTaipeiNowParts().isoDate;
 }
 
 export function addTradingDaysEstimate(startIso: string, tradingDays: number): string {
@@ -879,58 +917,114 @@ export function selectWatchPoolByLight(
 }
 
 export function evaluateDataStaleness(data: MarketDataPayload | null): DataStalenessInfo {
+  const expectedTradeDate = getExpectedTaipeiTradeDate();
+
   if (!data || data.status !== 'ok') {
     return {
       isStale: true,
+      severity: 'critical',
       warningText: '尚未取得有效盤後市場數據（data.json 無資料），請先執行每日盤後更新或使用緊急匯入。',
       tradeDate: data?.trade_date ?? null,
+      expectedTradeDate,
+      daysStale: null,
+      lastUpdatedTaipei: data?.last_updated_taipei ?? null,
+      twseSource: data?.data_integrity?.twse_source ?? 'unavailable',
+      tpexSource: data?.data_integrity?.tpex_source ?? 'unavailable',
+      twseTradeDate: data?.data_integrity?.twse_trade_date ?? null,
+      tpexTradeDate: data?.data_integrity?.tpex_trade_date ?? null,
+      twseError: data?.data_integrity?.twse_error ?? null,
+      tpexError: data?.data_integrity?.tpex_error ?? null,
+      finmindStatus: data?.data_integrity?.finmind_status ?? 'unknown',
+      finmindDailyError: data?.data_integrity?.finmind_daily_error ?? null,
       fallbackLabel: '無資料',
     };
   }
 
+  const integ = data.data_integrity;
   const tradeDate = data.trade_date;
-  const fallbackMode = data.data_integrity?.fallback_mode;
+  const fallbackMode = integ?.fallback_mode;
   const fallbackLabel =
     fallbackMode === 'finmind_and_official'
       ? 'FinMind + 官方 T86/MI_INDEX'
       : fallbackMode === 'official_t86_mi_index_fallback'
-        ? '官方 T86/MI_INDEX 自動備援'
+        ? '官方 TWSE RWD / TPEX 輕量行情'
         : fallbackMode === 'last_success_snapshot'
           ? '最後成功快照（過期備援）'
-          : data.data_integrity?.finmind_status === 'ok'
+          : integ?.finmind_status === 'ok'
             ? 'FinMind + 官方資料'
             : '官方公開資料';
 
-  if (data.data_integrity?.is_stale) {
-    return {
-      isStale: true,
-      warningText:
-        data.data_integrity.stale_reason ||
-        `API 抓取異常，目前顯示最後成功數據（交易日 ${tradeDate ?? '未知'}），請勿誤當今日新數據。`,
-      tradeDate,
-      fallbackLabel,
-    };
-  }
-
+  const todayIso = getTodayTaipeiIso();
+  let daysStale: number | null =
+    typeof integ?.days_stale === 'number' ? integ.days_stale : null;
   if (tradeDate) {
-    const todayIso = getTodayTaipeiIso();
     const tDate = new Date(`${tradeDate}T00:00:00Z`);
     const nowDate = new Date(`${todayIso}T00:00:00Z`);
-    const diffDays = Math.floor((nowDate.getTime() - tDate.getTime()) / 86_400_000);
-    if (diffDays >= 4) {
-      return {
-        isStale: true,
-        warningText: `數據日期為 ${tradeDate}（已距今 ${diffDays} 天），可能尚未執行最新盤後排程，判讀前請留意時效。`,
-        tradeDate,
-        fallbackLabel,
-      };
+    if (!Number.isNaN(tDate.getTime()) && !Number.isNaN(nowDate.getTime())) {
+      daysStale = Math.max(0, Math.floor((nowDate.getTime() - tDate.getTime()) / 86_400_000));
     }
   }
 
+  const twseSource = integ?.twse_source ?? 'unknown';
+  const tpexSource = integ?.tpex_source ?? 'unknown';
+  const twseTradeDate = integ?.twse_trade_date ?? null;
+  const tpexTradeDate = integ?.tpex_trade_date ?? null;
+  const twseError = integ?.twse_error ?? null;
+  const tpexError = integ?.tpex_error ?? null;
+  const finmindStatus = integ?.finmind_status ?? 'unknown';
+  const finmindDailyError = integ?.finmind_daily_error ?? null;
+
+  const warnings: string[] = [];
+  let severity: 'fresh' | 'warn' | 'critical' = 'fresh';
+
+  if (tradeDate && daysStale !== null && daysStale > 4) {
+    severity = 'critical';
+    warnings.push(
+      `數據交易日為 ${tradeDate}（已落後 ${daysStale} 天，預期最新交易日 ${expectedTradeDate}），請檢查盤後排程或手動執行更新。`,
+    );
+  } else if (tradeDate && tradeDate < expectedTradeDate) {
+    severity = 'warn';
+    warnings.push(
+      `數據交易日為 ${tradeDate}，落後預期交易日 ${expectedTradeDate}${
+        daysStale !== null ? `（距今 ${daysStale} 天）` : ''
+      }；若今日休市請忽略。`,
+    );
+  }
+
+  if (twseSource !== 'ok') {
+    severity = 'critical';
+    warnings.push(`上市行情(TWSE)抓取異常${twseError ? `：${twseError}` : ''}`);
+  }
+  if (tpexSource !== 'ok') {
+    severity = 'critical';
+    warnings.push(`上櫃行情(TPEX)抓取異常${tpexError ? `：${tpexError}` : ''}`);
+  }
+
+  if (integ?.is_stale && warnings.length === 0) {
+    severity = daysStale !== null && daysStale > 4 ? 'critical' : 'warn';
+    warnings.push(
+      integ.stale_reason ||
+        `API 抓取異常，目前顯示最後成功數據（交易日 ${tradeDate ?? '未知'}），請勿誤當今日新數據。`,
+    );
+  }
+
+  const isStale = warnings.length > 0;
   return {
-    isStale: false,
-    warningText: null,
+    isStale,
+    severity: isStale ? severity : 'fresh',
+    warningText: isStale ? warnings.join(' ') : null,
     tradeDate,
+    expectedTradeDate,
+    daysStale,
+    lastUpdatedTaipei: data.last_updated_taipei ?? null,
+    twseSource,
+    tpexSource,
+    twseTradeDate,
+    tpexTradeDate,
+    twseError,
+    tpexError,
+    finmindStatus,
+    finmindDailyError,
     fallbackLabel,
   };
 }

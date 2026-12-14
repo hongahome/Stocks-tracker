@@ -118,19 +118,98 @@ export const MarketTrafficLightBar: React.FC<MarketTrafficLightBarProps> = ({
 
   const style = lightStyles[trafficLight.light];
 
+  const isCriticalStale = staleness.severity === 'critical';
+
   return (
     <section aria-label="第一層：頂部燈號摘要與風控參數" className="space-y-3">
-      {/* 過期數據 / API 失敗警語（絕不用舊數據假裝新數據） */}
+      {/* 數據日期與來源誠實摘要列（主頁常駐顯示，一眼辨識最新交易日與 TWSE/TPEX 狀態） */}
+      <div className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/70 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-xs">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono tabular-nums text-slate-700 dark:text-slate-300">
+          <span className="font-sans font-semibold text-slate-900 dark:text-slate-100">
+            數據交易日：{staleness.tradeDate ?? '無資料'}
+          </span>
+          {staleness.daysStale !== null && staleness.daysStale > 0 && (
+            <span
+              className={`font-sans font-semibold ${
+                staleness.isStale
+                  ? isCriticalStale
+                    ? 'text-red-600 dark:text-red-400'
+                    : 'text-amber-700 dark:text-amber-400'
+                  : 'text-slate-500 dark:text-slate-400'
+              }`}
+            >
+              （距今 {staleness.daysStale} 天）
+            </span>
+          )}
+          {staleness.lastUpdatedTaipei && (
+            <span className="text-[11px] text-slate-500 dark:text-slate-400">
+              更新：{staleness.lastUpdatedTaipei}
+            </span>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono text-slate-600 dark:text-slate-400">
+          <span>
+            上市 TWSE：
+            <strong
+              className={
+                staleness.twseSource === 'ok'
+                  ? 'text-emerald-700 dark:text-emerald-400'
+                  : 'text-red-600 dark:text-red-400'
+              }
+            >
+              {staleness.twseSource === 'ok'
+                ? staleness.twseTradeDate || 'ok'
+                : '失敗'}
+            </strong>
+          </span>
+          <span>
+            上櫃 TPEX：
+            <strong
+              className={
+                staleness.tpexSource === 'ok'
+                  ? 'text-emerald-700 dark:text-emerald-400'
+                  : 'text-red-600 dark:text-red-400'
+              }
+            >
+              {staleness.tpexSource === 'ok'
+                ? staleness.tpexTradeDate || 'ok'
+                : '失敗'}
+            </strong>
+          </span>
+          <span className="hidden sm:inline text-slate-400">
+            來源：{staleness.fallbackLabel}
+          </span>
+        </div>
+      </div>
+
+      {/* 過期數據 / API 失敗警語（平日 15:00 後落後即警告，落後 >4 天或來源失敗升紅框硬警告） */}
       {staleness.isStale && staleness.warningText && (
-        <div className="px-4 py-3 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900 dark:text-amber-200">
+        <div
+          className={`px-4 py-3 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-xs ${
+            isCriticalStale
+              ? 'border-red-300 dark:border-red-800 bg-red-50 dark:bg-red-950/35 text-red-900 dark:text-red-200'
+              : 'border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200'
+          }`}
+        >
           <div className="flex items-center gap-2 font-medium">
-            <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+            {isCriticalStale ? (
+              <ShieldAlert className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0" />
+            ) : (
+              <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+            )}
             <span>
-              過期數據警告（實際數據日：{staleness.tradeDate ?? '無資料'}）— {staleness.warningText}
+              {isCriticalStale ? '數據過期／來源異常警告' : '數據非最新交易日提醒'}（實際數據日：
+              {staleness.tradeDate ?? '無資料'}）— {staleness.warningText}
             </span>
           </div>
-          <span className="font-mono tabular-nums text-[11px] text-amber-700 dark:text-amber-300">
-            來源：{staleness.fallbackLabel}
+          <span
+            className={`font-mono tabular-nums text-[11px] ${
+              isCriticalStale
+                ? 'text-red-700 dark:text-red-300'
+                : 'text-amber-700 dark:text-amber-300'
+            }`}
+          >
+            預期交易日：{staleness.expectedTradeDate ?? '--'}
           </span>
         </div>
       )}
