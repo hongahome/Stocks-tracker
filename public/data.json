@@ -1,7 +1,7 @@
 {
   "schema_version": 6,
   "status": "ok",
-  "last_updated_taipei": "2026-12-14 23:30:33",
+  "last_updated_taipei": "2026-12-14 23:49:45",
   "trade_date": "2026-12-14",
   "trading_dates": [
     "2026-06-22",
@@ -156,7 +156,7 @@
     "days_stale": 0,
     "is_stale": false,
     "stale_reason": null,
-    "last_attempt_taipei": "2026-12-14 23:30:33"
+    "last_attempt_taipei": "2026-12-14 23:49:45"
   },
   "market": {
     "twii": {
