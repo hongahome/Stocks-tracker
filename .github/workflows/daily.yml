@@ -2,8 +2,8 @@ name: 台股盤後自動運算與 GitHub Pages 發佈
 
 on:
   schedule:
-    # 週一至週五 台北時間 22:00 (UTC 14:00)
-    - cron: '0 14 * * 1-5'
+    # 週二至週六 台北時間 02:00 (UTC 18:00)
+    - cron: '0 18 * * 1-5'
   workflow_dispatch:
   push:
     branches:
