@@ -1,7 +1,7 @@
 {
   "schema_version": 6,
   "status": "ok",
-  "last_updated_taipei": "2026-12-17 22:41:28",
+  "last_updated_taipei": "2026-12-18 07:05:43",
   "trade_date": "2026-12-17",
   "trading_dates": [
     "2026-06-25",
@@ -148,15 +148,15 @@
     "official_trade_date": "2026-12-17",
     "expected_trade_date": "2026-12-17",
     "finmind_status": "ok",
-    "finmind_requests_made": 71,
+    "finmind_requests_made": 69,
     "fallback_mode": "official_t86_mi_index_fallback",
     "trust_history_days": 14,
     "insti_history_days": 14,
     "etf0050_history_days": 90,
-    "days_stale": 0,
+    "days_stale": 1,
     "is_stale": false,
     "stale_reason": null,
-    "last_attempt_taipei": "2026-12-17 22:41:28"
+    "last_attempt_taipei": "2026-12-18 07:05:43"
   },
   "market": {
     "twii": {
@@ -48040,7 +48040,7 @@
       "volumeless_surge_flag": false,
       "is_limit_up": true,
       "meta": {
-        "capital_billion": 48.34,
+        "capital_billion": 49.33,
         "is_small_cap": true,
         "monthly_rev_yoy": null,
         "monthly_rev_period": null,
@@ -56066,7 +56066,7 @@
         "is_small_cap": true,
         "monthly_rev_yoy": null,
         "monthly_rev_period": null,
-        "is_disposition": false,
+        "is_disposition": true,
         "is_attention": false,
         "inst_foreign_net": 2103.6,
         "inst_trust_net": 826.0,
