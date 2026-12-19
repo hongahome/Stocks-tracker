@@ -16,6 +16,7 @@ import math
 import os
 import re
 import ssl
+import tempfile
 import time
 import urllib.parse
 import urllib.request
@@ -31,6 +32,11 @@ try:
 except ImportError:
     requests = None  # type: ignore
     HAS_REQUESTS = False
+
+try:
+    import numpy as np  # type: ignore
+except ImportError:
+    np = None  # type: ignore
 
 try:
     import pandas as pd  # type: ignore
@@ -55,6 +61,51 @@ TRUST_BACKFILL_DAYS = 10
 TRUST_KEEP_DAYS = 30
 REQ_TIMEOUT = 25
 REQ_RETRIES = 2
+
+
+def _clean_json_value(value: Any) -> Any:
+    if pd is not None and (value is pd.NA or value is pd.NaT):
+        return None
+    if isinstance(value, dict):
+        cleaned: Dict[Any, Any] = {}
+        for key, item in value.items():
+            if isinstance(key, float) and not math.isfinite(key):
+                raise ValueError("data.json dict key 不可為 NaN 或 Infinity")
+            if np is not None and isinstance(key, np.floating) and not math.isfinite(float(key)):
+                raise ValueError("data.json dict key 不可為 NaN 或 Infinity")
+            cleaned[key] = _clean_json_value(item)
+        return cleaned
+    if isinstance(value, (list, tuple)):
+        return [_clean_json_value(item) for item in value]
+    if np is not None:
+        if isinstance(value, np.bool_):
+            return bool(value)
+        if isinstance(value, np.integer):
+            return int(value)
+        if isinstance(value, np.floating):
+            value = float(value)
+    if isinstance(value, float):
+        return value if math.isfinite(value) else None
+    return value
+
+
+def _write_public_data_json(payload: Any) -> None:
+    cleaned = _clean_json_value(payload)
+    text = json.dumps(cleaned, ensure_ascii=False, indent=2, allow_nan=False)
+    for path in (OUTPUT_ROOT_PATH, OUTPUT_PUBLIC_PATH):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fd, tmp_name = tempfile.mkstemp(dir=str(path.parent), prefix=f".{path.name}.", suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as tmp_file:
+                tmp_file.write(text)
+            os.replace(tmp_name, path)
+        except BaseException:
+            try:
+                os.unlink(tmp_name)
+            except OSError:
+                pass
+            raise
+
 
 DEFAULT_RULES_CONFIG: Dict[str, Any] = {
     "version": 2,
@@ -2267,10 +2318,7 @@ def preserve_stale_snapshot_if_exists(now_tpe: dt.datetime, reason: str) -> bool
         integ["fallback_mode"] = "last_success_snapshot"
         integ["stale_reason"] = reason
         integ["last_attempt_taipei"] = now_tpe.strftime("%Y-%m-%d %H:%M:%S")
-        text = json.dumps(prev, ensure_ascii=False, indent=2)
-        OUTPUT_ROOT_PATH.write_text(text, encoding="utf-8")
-        OUTPUT_PUBLIC_PATH.parent.mkdir(parents=True, exist_ok=True)
-        OUTPUT_PUBLIC_PATH.write_text(text, encoding="utf-8")
+        _write_public_data_json(prev)
         print(f"已保留最後成功快照（交易日 {prev.get('trade_date')}）並標記過期警告：{reason}")
         return True
     except Exception:
@@ -2968,10 +3016,7 @@ def main() -> None:
         "stocks": stocks_out,
     }
 
-    text = json.dumps(output_payload, ensure_ascii=False, indent=2)
-    OUTPUT_ROOT_PATH.write_text(text, encoding="utf-8")
-    OUTPUT_PUBLIC_PATH.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT_PUBLIC_PATH.write_text(text, encoding="utf-8")
+    _write_public_data_json(output_payload)
     print(
         f"完成！交易日 {today_iso} | 追蹤池={len(all_tickers)}檔(固定{len(all_sector_tickers)}+流動性前{len(liquidity_top100)}去重) "
         f"| TWII={twii_summary['close']} vs 20MA={twii_summary['ma20']} | 燈號={twii_summary['traffic_light']} "
