@@ -3,7 +3,7 @@ import { Cloud, Download, KeyRound, LogOut, Moon, RefreshCw, Sun, Upload, X } fr
 import { User } from 'firebase/auth';
 import { FIRESTORE_PROJECT_ID, FIRESTORE_UPGRADE_URL } from '../firebase';
 import { GitHubSyncConfig, UserWarRoomState } from '../types/warroom';
-import { exportStateAsJson } from '../utils/storageAndSync';
+import { FullBackupExportSummary, exportStateAsJson } from '../utils/storageAndSync';
 
 interface SettingsBackupModalProps {
   open: boolean;
@@ -11,12 +11,14 @@ interface SettingsBackupModalProps {
   state: UserWarRoomState;
   fbUser: User | null;
   authBusy: boolean;
+  exportBusy?: boolean;
   cloudSyncStatus: string;
   cloudQuotaFallback: boolean;
   onSignInGoogle: () => Promise<void>;
   onSignOutGoogle: () => Promise<void>;
   onManualPullCloud: () => Promise<void>;
   onManualPushCloud: () => Promise<void>;
+  onExportFullBackup?: () => Promise<FullBackupExportSummary | null>;
   onUpdateCapital: (totalCapital: number) => void;
   onToggleTheme: () => void;
   onUpdateGitHubSync: (gh: GitHubSyncConfig) => void;
@@ -29,12 +31,14 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
   state,
   fbUser,
   authBusy,
+  exportBusy = false,
   cloudSyncStatus,
   cloudQuotaFallback,
   onSignInGoogle,
   onSignOutGoogle,
   onManualPullCloud,
   onManualPushCloud,
+  onExportFullBackup,
   onUpdateCapital,
   onToggleTheme,
   onUpdateGitHubSync,
@@ -145,6 +149,24 @@ export const SettingsBackupModal: React.FC<SettingsBackupModalProps> = ({
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
+                  {onExportFullBackup && (
+                    <button
+                      type="button"
+                      disabled={exportBusy}
+                      onClick={async () => {
+                        setStatusMsg('');
+                        const summary = await onExportFullBackup();
+                        if (summary) {
+                          setStatusMsg(
+                            `已下載 ${summary.fileName}（來源狀態：${summary.cloudFetchStatus}｜持倉大綱卡 ${summary.counts.blueprintCards} 筆、舊持倉 ${summary.counts.legacyHoldings} 筆、實驗紀錄 ${summary.counts.experimentTrades} 筆、研究筆記 ${summary.counts.researchNotes} 筆、日誌 ${summary.counts.journalEntries} 筆、劇本 ${summary.counts.scenarios} 筆、語錄 ${summary.counts.totalQuotes} 筆、觀察名單 ${summary.counts.watchlist} 檔）。`,
+                          );
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-emerald-600 text-white rounded-lg font-medium hover:bg-emerald-700 disabled:opacity-50"
+                    >
+                      <Download className="w-3 h-3" /> {exportBusy ? '匯出中...' : '匯出備份'}
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={async () => {

@@ -105,6 +105,7 @@ export function exportStateAsJson(state: UserWarRoomState): void {
   const safeCopy: UserWarRoomState = {
     ...state,
     githubSync: { ...state.githubSync, token: '' },
+    firebaseConfigJson: '',
   };
   const blob = new Blob([JSON.stringify(safeCopy, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
@@ -114,6 +115,150 @@ export function exportStateAsJson(state: UserWarRoomState): void {
   a.download = `tw-warroom-backup-${today}.json`;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+export interface FullBackupExportSummary {
+  fileName: string;
+  cloudFetchStatus: 'ok' | 'quota_exceeded' | 'offline' | 'fallback_local';
+  counts: {
+    blueprintCards: number;
+    legacyHoldings: number;
+    experimentTrades: number;
+    reclaimWatchlist: number;
+    researchNotes: number;
+    journalEntries: number;
+    scenarios: number;
+    customQuotes: number;
+    totalQuotes: number;
+    watchlist: number;
+    marketTemperatures: number;
+  };
+}
+
+export function triggerFullBackupDownload(params: {
+  firebaseProjectId: string;
+  firestoreDatabaseId: string;
+  uid: string;
+  email: string | null;
+  cloudFetchStatus: 'ok' | 'quota_exceeded' | 'offline' | 'fallback_local';
+  cloudProfile: Record<string, unknown> | null;
+  cloudBlueprintCards: UserWarRoomState['discipline']['blueprintCards'];
+  cloudExperimentTrades: UserWarRoomState['discipline']['experimentTrades'];
+  cloudReclaimWatchlist: UserWarRoomState['discipline']['reclaimWatchlist'];
+  cloudCustomQuotes: UserWarRoomState['quotes'];
+  cloudMarketTemperatures: MarketTemperatureEntry[];
+  localState: UserWarRoomState;
+}): FullBackupExportSummary {
+  const {
+    firebaseProjectId,
+    firestoreDatabaseId,
+    uid,
+    email,
+    cloudFetchStatus,
+    cloudProfile,
+    cloudBlueprintCards,
+    cloudExperimentTrades,
+    cloudReclaimWatchlist,
+    cloudCustomQuotes,
+    cloudMarketTemperatures,
+    localState,
+  } = params;
+
+  const blueprintCards =
+    cloudBlueprintCards.length > 0 ? cloudBlueprintCards : localState.discipline.blueprintCards;
+  const experimentTrades =
+    cloudExperimentTrades.length > 0
+      ? cloudExperimentTrades
+      : localState.discipline.experimentTrades;
+  const reclaimWatchlist =
+    cloudReclaimWatchlist.length > 0
+      ? cloudReclaimWatchlist
+      : localState.discipline.reclaimWatchlist;
+  const cloudWatchlist = Array.isArray(cloudProfile?.watchlist)
+    ? (cloudProfile.watchlist as unknown[]).map((x) => String(x))
+    : [];
+  const mergedWatchlist = Array.from(new Set([...cloudWatchlist, ...localState.watchlist]));
+
+  const safeLocalSnapshot = {
+    ...localState,
+    githubSync: {
+      owner: localState.githubSync.owner,
+      repo: localState.githubSync.repo,
+      branch: localState.githubSync.branch,
+      token: '',
+    },
+    firebaseConfigJson: '',
+  };
+
+  const counts = {
+    blueprintCards: blueprintCards.length,
+    legacyHoldings: localState.holdings.length,
+    experimentTrades: experimentTrades.length,
+    reclaimWatchlist: reclaimWatchlist.length,
+    researchNotes: Object.keys(localState.research || {}).length,
+    journalEntries: localState.journal.length,
+    scenarios: localState.scenarios.length,
+    customQuotes:
+      cloudCustomQuotes.length > 0
+        ? cloudCustomQuotes.length
+        : localState.quotes.filter((q) => q.isCustom).length,
+    totalQuotes: localState.quotes.length,
+    watchlist: mergedWatchlist.length,
+    marketTemperatures: cloudMarketTemperatures.length,
+  };
+
+  const payload = {
+    meta: {
+      exportedAt: new Date().toISOString(),
+      app: 'Stocks-tracker',
+      firebaseProjectId,
+      firestoreDatabaseId,
+      uid,
+      email,
+      cloudFetchStatus,
+      usstockPrivateIncluded: false,
+      usstockPrivateNote:
+        'Stocks-tracker 程式庫與 firestore.rules 未包含 usstock_private 規則或美股站 databaseId，未盲目讀取；待確認兩站實際 Firestore databaseId 與規則後再行合併匯出。',
+    },
+    counts,
+    holdings: {
+      cloudBlueprintCards: blueprintCards,
+      legacyLocalHoldings: localState.holdings,
+    },
+    experimentTrades,
+    reclaimWatchlist,
+    researchNotes: {
+      research: localState.research,
+      journal: localState.journal,
+      scenarios: localState.scenarios,
+    },
+    quotes: {
+      cloudCustomQuotes,
+      allQuotes: localState.quotes,
+    },
+    watchlist: {
+      mergedWatchlist,
+      cloudWatchlist,
+      localWatchlist: localState.watchlist,
+    },
+    profileAndSettings: {
+      cloudProfile,
+      localStateSnapshot: safeLocalSnapshot,
+    },
+    marketTemperatures: cloudMarketTemperatures,
+  };
+
+  const today = new Date().toISOString().slice(0, 10);
+  const fileName = `stocks-tracker-backup-${today}.json`;
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  a.click();
+  URL.revokeObjectURL(url);
+
+  return { fileName, cloudFetchStatus, counts };
 }
 
 // 一鍵同步個人觀察名單至 GitHub Repo 的 watchlist.json

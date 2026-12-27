@@ -5,7 +5,6 @@ import {
   ChipSource,
   DisciplineState,
   MarketDataPayload,
-  MarketTemperatureEntry,
   ScreeningMode,
   StockRecord,
   Top3TrustPick,
@@ -19,7 +18,6 @@ import {
   evaluateObvFilter,
   evaluatePatternType,
   getTrailMaValue,
-  matchStockTemperatureSector,
   selectWatchPoolByLight,
 } from '../../utils/disciplineCalc';
 
@@ -27,7 +25,6 @@ interface Top3TrustWatchPoolProps {
   data: MarketDataPayload | null;
   discipline: DisciplineState;
   trafficLight: TrafficLightEvaluation;
-  latestTemp: MarketTemperatureEntry | null;
   currentExposureNtd: number;
   isSignedIn: boolean;
   cloudQuotaFallback: boolean;
@@ -72,7 +69,6 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
   data,
   discipline,
   trafficLight,
-  latestTemp,
   currentExposureNtd,
   isSignedIn,
   cloudQuotaFallback,
@@ -123,13 +119,12 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
   );
 
   const prioritizedPicks = useMemo(() => {
-    const sectorOrder = { leading: 0, neutral: 1, lagging: 2 } as const;
     return poolSelection.picks
       .map((pick) => {
         const stockRecord = data?.stocks?.[pick.code];
         return {
           pick,
-          sectorMatch: matchStockTemperatureSector(pick.sectors, latestTemp),
+          sectorMatch: { status: 'neutral' as const, matchedSector: null },
           obvEval: evaluateObvFilter(pick, stockRecord),
           patternEval: evaluatePatternType(pick, stockRecord),
         };
@@ -141,11 +136,10 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
           tierA - tierB ||
           a.patternEval.priorityOrder - b.patternEval.priorityOrder ||
           a.obvEval.priorityOrder - b.obvEval.priorityOrder ||
-          sectorOrder[a.sectorMatch.status] - sectorOrder[b.sectorMatch.status] ||
           a.pick.rank - b.pick.rank
         );
       });
-  }, [poolSelection.picks, data, latestTemp]);
+  }, [poolSelection.picks, data]);
 
   const obvStats = useMemo(() => {
     let bullCount = 0;
@@ -747,29 +741,6 @@ export const Top3TrustWatchPool: React.FC<Top3TrustWatchPoolProps> = ({
           </div>
         </div>
       </div>
-
-      {/* MSBK 最新領先 / 落後族群提示列 */}
-      {latestTemp && (latestTemp.leadingSectors.length > 0 || latestTemp.laggingSectors.length > 0) && (
-        <div className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-wrap items-center justify-between gap-x-6 gap-y-1.5 text-xs">
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-            <div>
-              <span className="text-slate-500 dark:text-slate-400">MSBK 領先族群：</span>
-              <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                {latestTemp.leadingSectors.length > 0 ? latestTemp.leadingSectors.join('、') : '未填寫'}
-              </span>
-            </div>
-            <div>
-              <span className="text-slate-500 dark:text-slate-400">落後族群（降優先）：</span>
-              <span className="font-semibold text-amber-700 dark:text-amber-400">
-                {latestTemp.laggingSectors.length > 0 ? latestTemp.laggingSectors.join('、') : '未填寫'}
-              </span>
-            </div>
-          </div>
-          <span className="font-mono text-[11px] text-slate-400">
-            依據 {latestTemp.date} 溫度紀錄
-          </span>
-        </div>
-      )}
 
       {/* 折疊：自訂任意股價內嵌試算區（取代已廢除的獨立計算器頁） */}
       {showCustomCalc && (

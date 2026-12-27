@@ -391,9 +391,10 @@ export function computeBreakevenPrice(
 export function evaluateTrafficLight(
   data: MarketDataPayload | null,
   manualCrashMode: boolean,
-  latestTemp?: MarketTemperatureEntry | null,
+  _latestTemp?: MarketTemperatureEntry | null,
 ): TrafficLightEvaluation {
-  const tempEval = evaluateMarketTemperature(latestTemp);
+  // 已解耦手動市場溫度依賴（2026-12-27 溫度解耦）：環境燈號完全依大盤（加權 vs 20MA / 崩盤條件）與手動崩盤開關判定
+  const tempEval = evaluateMarketTemperature(null);
   const twii = data?.market?.twii;
   const close = twii?.close ?? null;
   const ma20 = twii?.ma20 ?? null;
@@ -443,36 +444,16 @@ export function evaluateTrafficLight(
     baseLight = 'red';
   }
 
-  let light: TrafficLightState = baseLight;
-  let downgradedByTemp = false;
-  if (tempEval.downgradesLight) {
-    if (baseLight === 'green') {
-      light = 'yellow';
-      downgradedByTemp = true;
-    } else if (baseLight === 'yellow') {
-      light = 'red';
-      downgradedByTemp = true;
-    } else if (baseLight === 'red') {
-      light = 'red';
-    }
-  }
+  const light: TrafficLightState = baseLight;
+  const downgradedByTemp = false;
 
   const regimeRule = getRegimeRule(light);
   const label =
     light === 'red' && crashMode
       ? '紅燈・崩盤停做空手'
-      : downgradedByTemp
-        ? `${regimeRule.shortLabel}・極冷降級防守`
-        : regimeRule.label;
+      : regimeRule.label;
 
-  const shortLightName: Record<TrafficLightState, string> = {
-    green: '綠燈',
-    yellow: '黃燈',
-    red: '紅燈',
-    unknown: '未知',
-  };
-
-  let reason =
+  const reason =
     manualCrashMode && !autoCrash
       ? '已手動啟用崩盤防禦（視同紅燈）：紅燈不適合操作／空手等待，全面停做新單'
       : light === 'red'
@@ -482,14 +463,6 @@ export function evaluateTrafficLight(
         : `加權 ${close.toLocaleString()} vs 20MA ${ma20.toLocaleString()}（乖離 ${
             distMa20Pct !== null ? `${distMa20Pct > 0 ? '+' : ''}${distMa20Pct.toFixed(2)}%` : '--'
           }）｜曝險 ${regimeRule.exposureDisplay} · 單筆風險 ${regimeRule.singleRiskPct}% · ${regimeRule.tp1RMultiple}R 賣半守 ${regimeRule.trailMaLabel}（收盤破才出）`;
-
-  if (tempEval.downgradesLight && tempEval.entry) {
-    if (downgradedByTemp) {
-      reason += `｜MSBK 溫度 ${tempEval.entry.twTemp} (<${RULES_CONFIG.temperature.extremeColdLt} 極冷保守)，燈號由${shortLightName[baseLight]}自動降一級至${shortLightName[light]}`;
-    } else {
-      reason += `｜MSBK 溫度 ${tempEval.entry.twTemp} (<${RULES_CONFIG.temperature.extremeColdLt} 極冷保守，已處最高防守層級)`;
-    }
-  }
 
   return {
     light,
@@ -1656,9 +1629,9 @@ export function buildFrozenEnvSnapshot(params: {
   chipSource: ChipSource;
   data: MarketDataPayload | null;
   trafficLight: TrafficLightEvaluation;
-  latestTemp: MarketTemperatureEntry | null;
+  latestTemp?: MarketTemperatureEntry | null;
 }): FrozenEnvSnapshot {
-  const { code, chipSource, data, trafficLight, latestTemp } = params;
+  const { code, chipSource, data, trafficLight } = params;
   const st = data?.stocks?.[code];
   const twoii = data?.market?.twoii;
 
@@ -1701,7 +1674,8 @@ export function buildFrozenEnvSnapshot(params: {
     chipSource,
     instiConsecBuyDays,
     sector,
-    msbkTemp: latestTemp && Number.isFinite(latestTemp.twTemp) ? latestTemp.twTemp : null,
+    // 已解耦手動市場溫度變數依賴，新凍結快照固定為 null（歷史紀錄若已有值仍如實顯示）
+    msbkTemp: null,
   };
 }
 

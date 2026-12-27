@@ -17,7 +17,6 @@ import {
   DisciplineState,
   ExperimentTradeRecord,
   MarketDataPayload,
-  MarketTemperatureEntry,
   StoppedReclaimWatch,
   TrafficLightState,
 } from '../../types/warroom';
@@ -49,7 +48,6 @@ interface HoldingsBlueprintSectionProps {
   data: MarketDataPayload | null;
   discipline: DisciplineState;
   trafficLight: TrafficLightEvaluation;
-  latestTemp: MarketTemperatureEntry | null;
   authReady: boolean;
   fbUser: User | null;
   authBusy: boolean;
@@ -84,7 +82,6 @@ export const HoldingsBlueprintSection: React.FC<HoldingsBlueprintSectionProps> =
   data,
   discipline,
   trafficLight,
-  latestTemp,
   authReady,
   fbUser,
   authBusy,
@@ -163,7 +160,6 @@ export const HoldingsBlueprintSection: React.FC<HoldingsBlueprintSectionProps> =
       chipSource: card.chipSource ?? card.envSnapshot?.chipSource ?? 'manual',
       data,
       trafficLight,
-      latestTemp,
     });
     onUpdateCardStage({
       ...card,
@@ -269,7 +265,6 @@ export const HoldingsBlueprintSection: React.FC<HoldingsBlueprintSectionProps> =
         chipSource: card.chipSource ?? 'manual',
         data,
         trafficLight,
-        latestTemp,
       });
 
     const record: ExperimentTradeRecord = {

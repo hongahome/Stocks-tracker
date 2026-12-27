@@ -3,6 +3,7 @@ import {
   Activity,
   BookOpen,
   Cloud,
+  Download,
   Flame,
   LogOut,
   Radar,
@@ -29,7 +30,13 @@ import {
 import { MarketTrafficLightBar } from './components/discipline/MarketTrafficLightBar';
 import { Top3TrustWatchPool } from './components/discipline/Top3TrustWatchPool';
 import { BUILTIN_BOSS_QUOTES } from './constants/warroomRules';
-import { auth, signInWithGoogle, signOutGoogle } from './firebase';
+import {
+  FIRESTORE_DATABASE_ID,
+  FIRESTORE_PROJECT_ID,
+  auth,
+  signInWithGoogle,
+  signOutGoogle,
+} from './firebase';
 import {
   BlueprintCard,
   BossQuote,
@@ -71,10 +78,12 @@ import {
   updateCloudRiskSettings,
 } from './utils/firestoreDisciplineSync';
 import {
+  FullBackupExportSummary,
   loadLocalState,
   loadLocalTemperatures,
   saveLocalState,
   saveLocalTemperatures,
+  triggerFullBackupDownload,
 } from './utils/storageAndSync';
 
 type ActiveModule = 'discipline' | 'sectors' | 'research' | 'trading' | 'momentum';
@@ -101,6 +110,7 @@ export default function App() {
   const [authError, setAuthError] = useState<string>('');
   const [cloudSyncStatus, setCloudSyncStatus] = useState<string>('');
   const [cloudQuotaFallback, setCloudQuotaFallback] = useState<boolean>(false);
+  const [exportBusy, setExportBusy] = useState<boolean>(false);
 
   // MSBK 市場溫度計（公開可讀、登入可寫入 Firebase；超限退回本機）
   const [marketTemps, setMarketTemps] = useState<MarketTemperatureEntry[]>(() =>
@@ -392,8 +402,6 @@ export default function App() {
     syncRiskIfSignedIn(nextDiscipline);
   };
 
-  const latestTemp = marketTemps[0] ?? null;
-
   const handleSaveMarketTemp = async (entry: MarketTemperatureEntry): Promise<boolean> => {
     setTempSaving(true);
     setTempFeedback(null);
@@ -490,10 +498,10 @@ export default function App() {
     }
   };
 
-  // 自動環境燈號（結合加權 vs 20MA + MSBK <20 降一級規則）與數據時效檢查
+  // 自動環境燈號（已解耦手動市場溫度，僅依大盤與手動崩盤開關判定）與數據時效檢查
   const trafficLight = useMemo(
-    () => evaluateTrafficLight(marketData, userState.discipline.manualCrashMode, latestTemp),
-    [marketData, userState.discipline.manualCrashMode, latestTemp],
+    () => evaluateTrafficLight(marketData, userState.discipline.manualCrashMode),
+    [marketData, userState.discipline.manualCrashMode],
   );
   const staleness = useMemo(() => evaluateDataStaleness(marketData), [marketData]);
 
@@ -546,7 +554,6 @@ export default function App() {
       chipSource,
       data: marketData,
       trafficLight,
-      latestTemp,
     });
     const newCard: BlueprintCard = {
       id: `bp_${Date.now()}_${pick.code}`,
@@ -775,6 +782,69 @@ export default function App() {
     }
   };
 
+  const handleExportFullBackup = useCallback(async (): Promise<FullBackupExportSummary | null> => {
+    if (!fbUser) return null;
+    setExportBusy(true);
+    setCloudSyncStatus('正在讀取雲端資料產生備份 JSON...');
+    try {
+      let cloudFetchStatus: 'ok' | 'quota_exceeded' | 'offline' | 'fallback_local' = 'ok';
+      let cloudProfile: Record<string, unknown> | null = null;
+      let cloudBlueprintCards = userStateRef.current.discipline.blueprintCards;
+      let cloudExperimentTrades = userStateRef.current.discipline.experimentTrades;
+      let cloudReclaimWatchlist = userStateRef.current.discipline.reclaimWatchlist;
+      let cloudCustomQuotes = userStateRef.current.quotes.filter((q) => q.isCustom);
+      let cloudMarketTemperatures = marketTemps;
+
+      try {
+        const loaded = await loadAllUserCloudData(fbUser.uid);
+        if (loaded.quotaExceeded) {
+          cloudFetchStatus = 'quota_exceeded';
+        } else if (loaded.offline) {
+          cloudFetchStatus = 'offline';
+        } else if (loaded.exists && loaded.profile) {
+          cloudProfile = loaded.profile as unknown as Record<string, unknown>;
+          cloudBlueprintCards = loaded.blueprintCards;
+          cloudExperimentTrades = loaded.experimentTrades;
+          cloudReclaimWatchlist = loaded.reclaimWatchlist;
+          cloudCustomQuotes = loaded.customQuotes;
+        }
+      } catch {
+        cloudFetchStatus = 'fallback_local';
+      }
+
+      try {
+        const tempRes = await loadMarketTemperatures();
+        if (!tempRes.quotaExceeded && !tempRes.offline && !tempRes.errorMessage) {
+          cloudMarketTemperatures = tempRes.entries;
+        }
+      } catch {
+        // fallback to cached marketTemps
+      }
+
+      const summary = triggerFullBackupDownload({
+        firebaseProjectId: FIRESTORE_PROJECT_ID,
+        firestoreDatabaseId: FIRESTORE_DATABASE_ID,
+        uid: fbUser.uid,
+        email: fbUser.email ?? null,
+        cloudFetchStatus,
+        cloudProfile,
+        cloudBlueprintCards,
+        cloudExperimentTrades,
+        cloudReclaimWatchlist,
+        cloudCustomQuotes,
+        cloudMarketTemperatures,
+        localState: userStateRef.current,
+      });
+
+      setCloudSyncStatus(
+        `已下載備份（大綱卡 ${summary.counts.blueprintCards}、實驗 ${summary.counts.experimentTrades}、研究 ${summary.counts.researchNotes}、語錄 ${summary.counts.totalQuotes}、觀察 ${summary.counts.watchlist}）`,
+      );
+      return summary;
+    } finally {
+      setExportBusy(false);
+    }
+  }, [fbUser, marketTemps]);
+
   const handleSelectStockForTrade = (code: string) => {
     setSelectedTradeCode(code);
     setActiveTab('trading');
@@ -827,6 +897,16 @@ export default function App() {
         <div className="flex items-center gap-2 shrink-0">
           {fbUser ? (
             <>
+              <button
+                type="button"
+                disabled={exportBusy}
+                onClick={() => void handleExportFullBackup()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50 whitespace-nowrap shrink-0"
+                title="匯出持倉、20 筆實驗紀錄、研究筆記、語錄與觀察名單為單一 JSON 備份"
+              >
+                <Download className="w-3.5 h-3.5" />
+                {exportBusy ? '匯出中...' : '匯出備份'}
+              </button>
               <button
                 type="button"
                 onClick={() => setSettingsOpen(true)}
@@ -953,7 +1033,6 @@ export default function App() {
               data={marketData}
               discipline={userState.discipline}
               trafficLight={trafficLight}
-              latestTemp={latestTemp}
               authReady={authReady}
               fbUser={fbUser}
               authBusy={authBusy}
@@ -975,7 +1054,6 @@ export default function App() {
               data={marketData}
               discipline={userState.discipline}
               trafficLight={trafficLight}
-              latestTemp={latestTemp}
               currentExposureNtd={currentExposureNtd}
               isSignedIn={Boolean(fbUser)}
               cloudQuotaFallback={cloudQuotaFallback}
@@ -1072,6 +1150,7 @@ export default function App() {
         state={userState}
         fbUser={fbUser}
         authBusy={authBusy}
+        exportBusy={exportBusy}
         cloudSyncStatus={cloudSyncStatus}
         cloudQuotaFallback={cloudQuotaFallback}
         onSignInGoogle={handleSignInGoogle}
@@ -1080,6 +1159,7 @@ export default function App() {
           if (fbUser) await pullUserCloudData(fbUser, false);
         }}
         onManualPushCloud={handleManualPushCloud}
+        onExportFullBackup={handleExportFullBackup}
         onUpdateCapital={handleUpdateCapital}
         onToggleTheme={handleToggleTheme}
         onUpdateGitHubSync={handleUpdateGitHubSync}
