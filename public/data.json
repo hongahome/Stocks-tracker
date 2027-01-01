@@ -1,7 +1,7 @@
 {
   "schema_version": 6,
   "status": "ok",
-  "last_updated_taipei": "2027-01-01 02:32:14",
+  "last_updated_taipei": "2027-01-02 02:26:12",
   "trade_date": "2026-12-31",
   "trading_dates": [
     "2026-07-08",
@@ -146,17 +146,17 @@
     "finmind_probe_date": "2026-12-31",
     "finmind_daily_error": "free_tier_requires_data_id",
     "official_trade_date": "2026-12-31",
-    "expected_trade_date": "2026-12-31",
+    "expected_trade_date": "2027-01-01",
     "finmind_status": "ok",
-    "finmind_requests_made": 70,
+    "finmind_requests_made": 68,
     "fallback_mode": "official_t86_mi_index_fallback",
     "trust_history_days": 23,
     "insti_history_days": 23,
     "etf0050_history_days": 90,
-    "days_stale": 1,
-    "is_stale": false,
-    "stale_reason": null,
-    "last_attempt_taipei": "2027-01-01 02:32:14"
+    "days_stale": 2,
+    "is_stale": true,
+    "stale_reason": "數據交易日 2026-12-31 落後預期交易日 2027-01-01（距今 2 天；若今日休市請忽略）",
+    "last_attempt_taipei": "2027-01-02 02:26:12"
   },
   "market": {
     "twii": {
@@ -33591,7 +33591,7 @@
         "monthly_rev_yoy": null,
         "monthly_rev_period": null,
         "is_disposition": false,
-        "is_attention": true,
+        "is_attention": false,
         "inst_foreign_net": -925.5,
         "inst_trust_net": -7.9,
         "inst_total_net": -965.5,
@@ -48443,7 +48443,7 @@
       "volumeless_surge_flag": false,
       "is_limit_up": false,
       "meta": {
-        "capital_billion": 13.08,
+        "capital_billion": 13.16,
         "is_small_cap": true,
         "monthly_rev_yoy": null,
         "monthly_rev_period": null,
@@ -57233,7 +57233,7 @@
         "monthly_rev_yoy": null,
         "monthly_rev_period": null,
         "is_disposition": false,
-        "is_attention": true,
+        "is_attention": false,
         "inst_foreign_net": -1936.7,
         "inst_trust_net": -4.0,
         "inst_total_net": -1978.9,
